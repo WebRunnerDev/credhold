@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { decryptString } from "./index";
 
-// Test vector of the Bitwarden SDK: KEY, ENCRYPTED and DECRYPTED in
+// Sample from the SDK's own unit tests: KEY, ENCRYPTED and DECRYPTED in
 // crates/bitwarden-wasm-internal/src/pure_crypto.rs of https://github.com/bitwarden/sdk-internal at
 // e5d44db24d3a9f49ada86a60b374036a38903b76, the commit the pinned npm version is built from.
 const KEY = Uint8Array.of(
@@ -13,6 +13,6 @@ const KEY = Uint8Array.of(
 const ENCRYPTED =
   "2.Dh7AFLXR+LXcxUaO5cRjpg==|uXyhubjAoNH8lTdy/zgJDQ==|cHEMboj0MYsU5yDRQ1rLCgxcjNbKRc1PWKuv8bpU5pM=";
 
-it("decrypts the test vector of the Bitwarden SDK", async () => {
+it("decrypts the sample from the SDK's own unit tests", async () => {
   await expect(decryptString(ENCRYPTED, KEY)).resolves.toBe("test");
 });

@@ -12,7 +12,7 @@
     }
   },
   "scripts": {
-    "typecheck": "tsc"
+    "typecheck": "tsc && tsc --customConditions browser"
   },
   "dependencies": {
     "@bitwarden/sdk-internal": "0.2.0-main.1389"

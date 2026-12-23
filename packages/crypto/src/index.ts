@@ -1,5 +1,5 @@
-// The only module that may talk to the vault encryption SDK (ADR 0001). The server must never import
-// it, because the server decrypts nothing: the web build fails if it does
+// This package is the only one that may talk to the vault encryption SDK (ADR 0001). The server must
+// never import it, because the server decrypts nothing: the web build fails if it does
 // (apps/web/build/forbid-crypto-in-server.ts).
 import { loadSdk } from "./sdk";
 
