@@ -5,7 +5,8 @@ own web vault and a CLI for developers and AI agents.
 
 **Status: scaffold.** There is no sign-up, sign-in or vault yet, so there is nothing to store
 passwords in. What works today: one Worker that serves an empty page and answers the server paths,
-a database with its first migration, and the checks below.
+a database, a log of the paths that clients asked for and the server does not have, and the checks
+below. On staging only, a temporary stub lets the official clients sign in to one public account.
 
 ## Layout
 
@@ -46,6 +47,22 @@ To try the production bundle locally, run `bun run build`, then `bun run --cwd a
 After changing `apps/web/src/server/db/schema.ts`, run `bun run --cwd apps/web db:generate` and
 commit the new migration. Migrations only ever add; never edit one that is already merged.
 
+## Unknown path log
+
+A request for a server path that does not exist is recorded in the D1 table `unknown_paths`: path,
+method, client name and version, and when it was last seen, to the hour. This is how we learn what a
+new release of an official client needs. Bodies, query strings and other headers are never recorded,
+and everything in a path that is not a plain lowercase word (ids, emails, site names) becomes `*`.
+The table holds at most 1000 rows: when it is full, a new request replaces the least recently seen
+one. To read it on staging:
+
+```sh
+cd apps/web
+bun run deploy:config staging   # after a build
+bun run wrangler d1 execute DB --remote --config dist/server/wrangler.staging.json \
+  --command "SELECT * FROM unknown_paths ORDER BY last_seen_at DESC"
+```
+
 ## Deployment
 
 Every merge into `main` is built once and deployed to the environments listed in
@@ -57,6 +74,9 @@ An environment is a file in `apps/web/environments`: Wrangler settings laid over
 least the Worker name and its D1 databases. To add one, create its database, add the file and put its
 name in the list in `deploy.yml`. The workflow needs the repository secrets `CLOUDFLARE_API_TOKEN`
 (Workers and D1 rights) and `CLOUDFLARE_ACCOUNT_ID`.
+
+The variable `STUB_ACCOUNT` belongs to staging only: it turns on the temporary stub in
+`apps/web/src/server/stub`. Without it the paths of the stub are unknown paths.
 
 ## License
 
