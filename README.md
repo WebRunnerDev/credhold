@@ -36,7 +36,10 @@ Run these before pushing:
 bun run typecheck
 bun run lint        # also checks formatting; lint:fix applies the fixes
 bun run test        # two workers by default
+bun run build       # also fails if server code imports packages/crypto
 ```
+
+CI runs the same four commands in every pull request.
 
 To try the production bundle locally, run `bun run build`, then `bun run --cwd apps/web preview`.
 

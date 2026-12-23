@@ -10,6 +10,7 @@ export default defineConfig(async () => ({
   ],
   test: {
     name: "web",
+    include: ["test/**/*.test.ts"],
     // Vitest ignores this limit in the root config; every project has to set it.
     maxWorkers: 2,
     setupFiles: ["./test/apply-migrations.ts"],
