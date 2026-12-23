@@ -12,11 +12,11 @@
 
 ### Issue tracker
 
-Issues and specs live in GitHub Issues of `WebRunnerDev/credhold`, operated via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+PlotOps project **credhold** (boards DEV and Bugs) via the `plotops` MCP server; a spec is an Epic, its tickets are tasks in it. Task key in branch, commits and PR title. GitHub Issues are only for outside reports, moved to PlotOps at triage. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
-The five canonical triage labels are used verbatim (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+`needs-triage` is the DEV board's `inbox` column (a label on Bugs); the other four roles are project labels with the canonical names. See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 
