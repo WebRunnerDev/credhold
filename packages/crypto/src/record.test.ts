@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { damage, vector, vectors } from "../test/vectors";
 import {
   type EncryptedRecord,
+  type Folder,
   loadCrypto,
   type OpenAccount,
   RecordType,
@@ -305,6 +306,13 @@ describe.each(versions)("a record in a %s account", (version, account) => {
   ])("does not repeat a value that it refuses: %s", async (_, wrong) => {
     const record = { ...fullLogin, ...wrong } as unknown as VaultRecord;
     const error = await account.encryptRecord(record).catch((error) => error);
+    expect(error).toBeInstanceOf(TypeError);
+    expect(inspect(error)).not.toContain("987654");
+  });
+
+  it("does not repeat a folder name that it refuses", async () => {
+    const folder = { name: 987654 } as unknown as Folder;
+    const error = await account.encryptFolder(folder).catch((error) => error);
     expect(error).toBeInstanceOf(TypeError);
     expect(inspect(error)).not.toContain("987654");
   });

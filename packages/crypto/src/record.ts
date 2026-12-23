@@ -94,12 +94,8 @@ export async function encryptRecord(
       ...{ type: record.type, key, favorite: record.favorite, reprompt: record.reprompt },
     } as unknown as SdkTypes.CipherView)
     .catch((error) => {
-      if (error?.name === "SdkConversionError") {
-        // Without the cause: its message repeats the value, which may be a secret.
-        throw new TypeError("The record has a value of the wrong type or out of range");
-      }
       if (error?.name === "EncryptError") assertOnlyItsSection(record.type, content);
-      throw error;
+      throw withoutValue(error, "record");
     });
   if (isSealed(cipher as unknown as EncryptedRecord)) assertOnlyItsSection(record.type, content);
   const encrypted = rename(cipher as unknown as Json, "fingerprint", "keyFingerprint");
@@ -137,12 +133,22 @@ export async function decryptFolder(openSdk: OpenSdk, encrypted: EncryptedFolder
 
 export function encryptFolder(openSdk: OpenSdk, folder: Folder): EncryptedFolder {
   assertKnownFields(folder, FOLDER, FOLDER_METADATA);
-  const { name } = openSdk.client
-    .vault()
-    .folders()
-    .encrypt({ id: undefined, name: folder.name, revisionDate: IRRELEVANT.revisionDate });
   const plain = folder as unknown as Json;
-  return { ...folder.otherFields, ...pick(plain, FOLDER_METADATA), name };
+  try {
+    const { name } = openSdk.client
+      .vault()
+      .folders()
+      .encrypt({ id: undefined, name: folder.name, revisionDate: IRRELEVANT.revisionDate });
+    return { ...folder.otherFields, ...pick(plain, FOLDER_METADATA), name };
+  } catch (error) {
+    throw withoutValue(error, "folder");
+  }
+}
+
+/** Replaces the SDK's error about a bad value: its message repeats the value, which may be a secret. */
+function withoutValue(error: unknown, what: string) {
+  if ((error as Error | undefined)?.name !== "SdkConversionError") return error;
+  return new TypeError(`The ${what} has a value of the wrong type or out of range`);
 }
 
 /** Whether the content of the record is one sealed string, as in the personal vault of a v2 account. */
