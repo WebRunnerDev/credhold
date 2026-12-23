@@ -1,4 +1,4 @@
-import { lt, sql } from "drizzle-orm";
+import { and, eq, lt, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { unknownPaths } from "./db/schema";
 
@@ -37,7 +37,8 @@ const REPEAT_AFTER_MS = 60 * 60_000;
  * Records that a client asked for a path the server does not have, which is how we learn what a new
  * release of an official client needs. Anyone can send such a request, with anything in it, so:
  * - only values of the expected form are kept, and the query string and the body are not looked at;
- * - a full table takes no new rows, and a repeated request writes at most once an hour.
+ * - a full table drops its least recently seen row for a new one, and a repeated request writes at
+ *   most once an hour.
  *
  * Never rejects: a failed write only goes to the console, with the masked values at most.
  */
@@ -49,27 +50,49 @@ export async function recordUnknownPath(db: D1Database, request: Request): Promi
     clientVersion: keepIf(CLIENT_VERSION, request.headers.get("Bitwarden-Client-Version")),
   };
   const now = Date.now();
-  const isKnown = sql`(${unknownPaths.path}, ${unknownPaths.method}, ${unknownPaths.clientName}, ${unknownPaths.clientVersion}) = (${row.path}, ${row.method}, ${row.clientName}, ${row.clientVersion})`;
+  const anHourAgo = new Date(now - REPEAT_AFTER_MS);
 
-  const write = drizzle(db)
-    .insert(unknownPaths)
-    .select(
-      sql`select ${row.path}, ${row.method}, ${row.clientName}, ${row.clientVersion}, ${now}
-        where exists (select 1 from ${unknownPaths} where ${isKnown})
-          or (select count(*) from ${unknownPaths}) < ${MAX_ROWS}`,
-    )
-    .onConflictDoUpdate({
-      target: [
-        unknownPaths.path,
-        unknownPaths.method,
-        unknownPaths.clientName,
-        unknownPaths.clientVersion,
-      ],
-      set: { lastSeenAt: new Date(now) },
-      setWhere: lt(unknownPaths.lastSeenAt, new Date(now - REPEAT_AFTER_MS)),
-    });
   try {
-    await write;
+    const log = drizzle(db);
+    const [known] = await log
+      .select({ lastSeenAt: unknownPaths.lastSeenAt })
+      .from(unknownPaths)
+      .where(
+        and(
+          eq(unknownPaths.path, row.path),
+          eq(unknownPaths.method, row.method),
+          eq(unknownPaths.clientName, row.clientName),
+          eq(unknownPaths.clientVersion, row.clientVersion),
+        ),
+      );
+    if (known && known.lastSeenAt >= anHourAgo) return;
+
+    // Still an upsert: the same request may have been written since the read above.
+    const write = log
+      .insert(unknownPaths)
+      .values({ ...row, lastSeenAt: new Date(now) })
+      .onConflictDoUpdate({
+        target: [
+          unknownPaths.path,
+          unknownPaths.method,
+          unknownPaths.clientName,
+          unknownPaths.clientVersion,
+        ],
+        set: { lastSeenAt: new Date(now) },
+        setWhere: lt(unknownPaths.lastSeenAt, anHourAgo),
+      });
+    if (known) {
+      await write;
+      return;
+    }
+
+    // Next to min(), SQLite reads the other columns from the row that has the minimum, so one pass
+    // both counts the rows and finds the least recently seen one.
+    const oldestIfFull = sql`(select
+      case when count(*) >= ${MAX_ROWS} and min(${unknownPaths.lastSeenAt}) is not null then rowid end
+      from ${unknownPaths})`;
+    // A batch is one transaction, so parallel requests cannot exceed the limit.
+    await log.batch([log.delete(unknownPaths).where(sql`rowid = ${oldestIfFull}`), write]);
   } catch (error) {
     console.error("Could not write to the unknown path log", error);
   }

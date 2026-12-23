@@ -1,4 +1,4 @@
-// The account "v2-argon2id-blob", wrapped keys and encrypted records only, from
+// The account "v2-argon2id-blob", wrapped keys and encrypted ciphers only, from
 // test-vectors/users/v2-argon2id-blob.json of https://github.com/bitwarden/sdk-internal at
 // e5d44db24d3a9f49ada86a60b374036a38903b76. Copyright Bitwarden Inc., licensed under GPL-3.0.
 // Everything about it is public there, the master password included.

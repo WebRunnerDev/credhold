@@ -1,6 +1,7 @@
 // THROWAWAY: answers the sign-in and sync of the official clients for one public account, to learn
 // which requests they make. The first ticket that adds real sign-in deletes this folder, its two
-// lines in app.ts and STUB_ACCOUNT in environments/staging.json.
+// lines in app.ts, STUB_ACCOUNT in environments/staging.json and the two mentions of the stub in
+// README.md: in "Status" and at the end of "Deployment".
 //
 // The shapes of the answers follow Vaultwarden 1.38.0 (src/api/identity.rs, src/api/core/,
 // src/api/user_decryption.rs, src/db/models/), https://github.com/dani-garcia/vaultwarden,
@@ -16,7 +17,8 @@ declare global {
   }
 }
 
-const VERSION = "2026.6.0";
+/** The version of the Bitwarden server that clients are told they talk to, not of our deployment. */
+const BITWARDEN_SERVER_VERSION = "2026.6.0";
 const TOKEN_LIFETIME_S = 2 * 60 * 60;
 const REFRESH_TOKEN = "stub-refresh-token";
 const SCOPE = "api offline_access";
@@ -143,8 +145,7 @@ const sends = account.sends.map((send) => ({
   object: "send",
 }));
 
-const base64Url = (value: unknown) =>
-  btoa(JSON.stringify(value)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+const base64Url = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
 
 /** Clients read the account and the expiry out of the token, so it has to look like a real one. */
 function tokens(issuer: string, clientId: string) {
@@ -173,12 +174,12 @@ function tokens(issuer: string, clientId: string) {
 }
 
 stub.get("/api/now", whenOn, (c) => c.json(new Date().toISOString()));
-stub.get("/api/version", whenOn, (c) => c.json(VERSION));
+stub.get("/api/version", whenOn, (c) => c.json(BITWARDEN_SERVER_VERSION));
 
 stub.get("/api/config", whenOn, (c) => {
   const { origin } = new URL(c.req.url);
   return c.json({
-    version: VERSION,
+    version: BITWARDEN_SERVER_VERSION,
     gitHash: null,
     server: { name: "Credhold", url: "https://github.com/WebRunnerDev/credhold" },
     settings: { disableUserRegistration: true, suppressOnboardingInterstitials: false },
@@ -223,14 +224,14 @@ stub.post("/identity/connect/token", whenOn, async (c) => {
     ]),
   );
   const { origin } = new URL(c.req.url);
-  const issued = tokens(origin, form.get("clientid") ?? "");
+  const clientId = form.get("clientid") ?? "";
 
   switch (form.get("granttype")) {
     case "refresh_token":
       if (form.get("refreshtoken") !== REFRESH_TOKEN) {
         return c.json({ error: "invalid_grant" }, 400);
       }
-      return c.json(issued);
+      return c.json(tokens(origin, clientId));
 
     case "password":
       if (
@@ -240,7 +241,7 @@ stub.post("/identity/connect/token", whenOn, async (c) => {
         return c.json(errorBody("Username or password is incorrect. Try again"), 400);
       }
       return c.json({
-        ...issued,
+        ...tokens(origin, clientId),
         Key: account.userKey,
         PrivateKey: account.privateKey,
         Kdf: kdf.kdfType,

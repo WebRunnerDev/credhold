@@ -53,7 +53,8 @@ A request for a server path that does not exist is recorded in the D1 table `unk
 method, client name and version, and when it was last seen, to the hour. This is how we learn what a
 new release of an official client needs. Bodies, query strings and other headers are never recorded,
 and everything in a path that is not a plain lowercase word (ids, emails, site names) becomes `*`.
-The table takes at most 1000 rows. To read it on staging:
+The table holds at most 1000 rows: when it is full, a new request replaces the least recently seen
+one. To read it on staging:
 
 ```sh
 cd apps/web

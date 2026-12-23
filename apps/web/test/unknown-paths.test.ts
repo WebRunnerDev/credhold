@@ -51,7 +51,7 @@ it("keeps the body, the query string and every other header out of the log", asy
 
 it.each([
   ["an id", "/api/ciphers/bc020600-0000-4000-8000-000000000000/new", "/api/ciphers/*/new"],
-  ["the site of a record", "/icons/intranet/icon.png", "/icons/*"],
+  ["the site of a cipher", "/icons/intranet/icon.png", "/icons/*"],
   ["an email", "/api/users/alice@example.com/keys", "/api/users/*/keys"],
   ["an encoded email", "/api/users/alice%40example.com", "/api/users/*"],
   ["the access id of a Send", "/api/sends/access/rg3iuoSxAkm2gqyxADRHmg", "/api/sends/access/*"],
@@ -124,21 +124,46 @@ it("notes at most once an hour that a request came again", async () => {
   expect(await lastSeen()).toBeGreaterThan(recently);
 });
 
-it("stops adding rows at 1000 but still notes the requests it has", async () => {
-  await env.DB.exec(
-    "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1000) INSERT INTO unknown_paths SELECT '/api/filler/' || i, 'GET', '*', '*', 0 FROM n",
+const fillLog = () =>
+  env.DB.exec(
+    "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1000) INSERT INTO unknown_paths SELECT '/api/filler/' || i, 'GET', '*', '*', i FROM n",
   );
 
-  const response = await sendAndSettle("/api/nope");
+it("makes room for a new request at 1000 rows by dropping the least recently seen one", async () => {
+  await fillLog();
+  // Asked for again, so the oldest row is no longer the least recently seen one.
+  await env.DB.exec("UPDATE unknown_paths SET path = '/api/known' WHERE path = '/api/filler/1'");
+  await sendAndSettle("/api/known");
+
+  const response = await sendAndSettle("/api/real-new-endpoint", {
+    headers: { "Bitwarden-Client-Name": "browser", "Bitwarden-Client-Version": "2026.12.0" },
+  });
+
   expect(response.status).toBe(404);
   const log = await readLog();
   expect(log).toHaveLength(1000);
-  expect(log.map(({ path }) => path)).not.toContain("/api/nope");
+  expect(log).toContainEqual({
+    path: "/api/real-new-endpoint",
+    method: "GET",
+    client_name: "browser",
+    client_version: "2026.12.0",
+    last_seen_at: expect.any(Number),
+  });
+  const paths = log.map(({ path }) => path);
+  expect(paths).toContain("/api/known");
+  expect(paths).not.toContain("/api/filler/2");
+  expect(paths).toContain("/api/filler/3");
+});
 
-  await env.DB.exec("UPDATE unknown_paths SET path = '/api/known' WHERE path = '/api/filler/1'");
-  await sendAndSettle("/api/known");
-  const known = (await readLog()).find(({ path }) => path === "/api/known");
-  expect(known?.last_seen_at).toBeGreaterThan(0);
+it("stays within 1000 rows when requests come in parallel", async () => {
+  await fillLog();
+  const paths = [..."abcdefghijklmnopqrst"].map((letter) => `/api/new-${letter}`);
+
+  await Promise.all(paths.map((path) => sendAndSettle(path)));
+
+  const log = await readLog();
+  expect(log).toHaveLength(1000);
+  expect(log.map(({ path }) => path)).toEqual(expect.arrayContaining(paths));
 });
 
 it("answers as usual when the log cannot be written", async () => {

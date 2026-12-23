@@ -110,6 +110,21 @@ describe("with the setting on", () => {
     });
   });
 
+  it.each([
+    ["an unknown grant", { grant_type: "nope" }, 400],
+    ["a wrong password", { grant_type: "password", username: EMAIL, password: "d3Jvbmc=" }, 400],
+    ["a wrong refresh token", { grant_type: "refresh_token", refresh_token: "other" }, 400],
+    [
+      "a valid sign-in",
+      { grant_type: "password", username: EMAIL, password: MASTER_PASSWORD_HASH },
+      200,
+    ],
+  ])("takes a client id in any script with %s", async (_, fields, status) => {
+    const response = await askForToken({ client_id: "ж", ...fields });
+
+    expect(response.status).toBe(status);
+  });
+
   it("exchanges its refresh token and refuses any other", async () => {
     const { refresh_token = "" } = await signIn();
     const refresh = (token: string) =>
