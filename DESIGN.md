@@ -1,0 +1,562 @@
+---
+version: alpha
+name: Credhold
+description: Dense password and secret manager interface for developers. Dark surfaces, monospace data, and one acid-green accent.
+x-zsd:
+  profile: "0.1"
+  kind: project
+  source:
+    method: authored
+    paths:
+      - docs/design/brief.md
+    captured: 2026-12-23
+  review:
+    status: draft
+  intent:
+    audience: Developers and their friends who keep real passwords and secrets, organization administrators, and visitors of the demo server.
+    primary-task: Find a record and copy a password or another field with the keyboard.
+    character: The tool of an actual security company. Strict grid, dense lists, almost square corners, monospace service labels and data.
+    density: compact
+    theme: dark
+    references:
+      - "Marathon (2025) graphic identity: large service labels and flat color plates. No colors, fonts, or marks from it."
+      - "Linear: density and keyboard operation."
+      - "1Password and Bitwarden: only the layout with a list and a record view side by side."
+  preferences:
+    must-use:
+      - One accent, acid yellow-green, only as a fill with dark text.
+      - Monospace type for service labels and for data.
+      - The dark mode as the primary mode and a light mode with the same states.
+      - Russian and English interface text from two dictionaries.
+      - Font files and all other assets from the project domain.
+      - Real product screens and terminal text on the landing page.
+      - A warning banner on each page of the demo server.
+    must-avoid:
+      - Neon glow, glitch effects, scan lines.
+      - Gradient blobs and glass surfaces.
+      - Illustrations of locks, shields, or keys. Generated images. Stock photos.
+      - Emoji as icons.
+      - The yellow of Cyberpunk 2077 and direct quotes of game interfaces.
+      - Large radii, pill shapes, the look of a friendly SaaS product.
+      - A second accent color.
+      - The blue of Bitwarden and its name or marks in the visual identity.
+    preserve: []
+  implementation:
+    token-source: DESIGN.md
+    component-sources: []
+    style-sources: []
+    font-assets: []
+    image-assets: []
+    icon-assets: []
+    shadcn-map:
+      background: surface
+      foreground: on-surface
+      card: surface
+      card-foreground: on-surface
+      popover: surface-raised
+      popover-foreground: on-surface
+      primary: primary
+      primary-foreground: on-primary
+      secondary: surface-muted
+      secondary-foreground: on-surface
+      muted: surface-muted
+      muted-foreground: on-surface-muted
+      accent: surface-muted
+      accent-foreground: on-surface
+      destructive: error
+      border: outline-variant
+      input: outline
+      ring: focus
+  unresolved:
+    - "Proposed, not selected by the developer: Geist and Martian Mono as the font families."
+    - "Proposed: the exact hex values of all colors. The developer selected only the accent family."
+    - "Proposed: 2px radius, text wordmark, Lucide icons, 120ms state transitions."
+    - "Missing: pictogram and site icon."
+    - "Missing: paths of font files, components, and styles. The project has no interface code at this time."
+    - "Proposed: type scale, spacing scale, control and row heights, layout widths, breakpoints, scrim, icon size, and the system default mode."
+    - "The focus color in the light mode is not the accent. The accent on light surfaces has a contrast of 1.17:1."
+    - "Missing: keyboard shortcuts for search, list movement, and copy."
+    - "Missing: timestamp format for the two languages."
+    - "Missing: product screens for the landing page. Use terminal text until they exist."
+    - "Missing: measured data from the reference interfaces."
+  layout:
+    viewport-min: 375px
+    content-max: 1280px
+    prose-max: 720px
+    nav-width: 240px
+    list-width: 360px
+    form-max: 400px
+    dialog-max: 480px
+  breakpoints:
+    md: 768px
+    lg: 1100px
+  border:
+    width-default: 1px
+    width-icon: 1.5px
+  elevation:
+    scrim: "#000000B3"
+  motion:
+    duration-fast: 120ms
+    easing-standard: ease-out
+  accessibility:
+    target-min: "{spacing.control-height-touch}"
+    focus-width: 2px
+    focus-offset: 2px
+    focus-color: "{colors.focus}"
+  modes:
+    light:
+      colors:
+        surface: "#F4F5EF"
+        on-surface: "#12140E"
+        surface-muted: "#E7E9DF"
+        on-surface-muted: "#474B3F"
+        surface-raised: "#FFFFFF"
+        outline: "#6A6F60"
+        outline-variant: "#CBCEC1"
+        primary: "#C6F432"
+        primary-hover: "#B3E31C"
+        on-primary: "#12140E"
+        focus: "#12140E"
+        error: "#B42318"
+        error-hover: "#912018"
+        on-error: "#FFFFFF"
+        warning: "#8A5700"
+        on-warning: "#FFFFFF"
+        success: "#156B3C"
+colors:
+  surface: "#0D0E0C"
+  on-surface: "#ECEEE6"
+  surface-muted: "#171915"
+  on-surface-muted: "#A9AD9F"
+  surface-raised: "#20231D"
+  outline: "#6B7062"
+  outline-variant: "#2B2E27"
+  primary: "#C6F432"
+  primary-hover: "#D7FA66"
+  on-primary: "#0D0E0C"
+  focus: "#C6F432"
+  error: "#FF6257"
+  error-hover: "#FF8279"
+  on-error: "#0D0E0C"
+  warning: "#FFB020"
+  on-warning: "#0D0E0C"
+  success: "#35D28A"
+typography:
+  headline-xl:
+    fontFamily: "Geist, system-ui, sans-serif"
+    fontSize: 48px
+    fontWeight: 600
+    lineHeight: 1.05
+    letterSpacing: -1px
+  headline-lg:
+    fontFamily: "Geist, system-ui, sans-serif"
+    fontSize: 28px
+    fontWeight: 600
+    lineHeight: 1.2
+    letterSpacing: -0.3px
+  headline-md:
+    fontFamily: "Geist, system-ui, sans-serif"
+    fontSize: 20px
+    fontWeight: 600
+    lineHeight: 1.3
+    letterSpacing: 0px
+  body-lg:
+    fontFamily: "Geist, system-ui, sans-serif"
+    fontSize: 16px
+    fontWeight: 400
+    lineHeight: 1.6
+    letterSpacing: 0px
+  body-md:
+    fontFamily: "Geist, system-ui, sans-serif"
+    fontSize: 14px
+    fontWeight: 400
+    lineHeight: 1.5
+    letterSpacing: 0px
+  label-md:
+    fontFamily: "Geist, system-ui, sans-serif"
+    fontSize: 14px
+    fontWeight: 500
+    lineHeight: 1.4
+    letterSpacing: 0px
+  label-mono:
+    fontFamily: "Martian Mono, ui-monospace, monospace"
+    fontSize: 11px
+    fontWeight: 500
+    lineHeight: 1.4
+    letterSpacing: 0.8px
+  data-md:
+    fontFamily: "Martian Mono, ui-monospace, monospace"
+    fontSize: 13px
+    fontWeight: 400
+    lineHeight: 1.5
+    letterSpacing: 0px
+  data-lg:
+    fontFamily: "Martian Mono, ui-monospace, monospace"
+    fontSize: 18px
+    fontWeight: 500
+    lineHeight: 1.4
+    letterSpacing: 0px
+spacing:
+  xs: 4px
+  sm: 8px
+  md: 12px
+  lg: 16px
+  xl: 24px
+  section: 40px
+  control-height: 36px
+  control-height-touch: 44px
+  row-height: 40px
+  icon: 16px
+rounded:
+  none: 0px
+  sm: 2px
+components:
+  button-primary:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.on-primary}"
+    typography: "{typography.label-md}"
+    rounded: "{rounded.sm}"
+    padding: "{spacing.md}"
+    height: "{spacing.control-height}"
+  button-primary-hover:
+    backgroundColor: "{colors.primary-hover}"
+    textColor: "{colors.on-primary}"
+    typography: "{typography.label-md}"
+    rounded: "{rounded.sm}"
+    padding: "{spacing.md}"
+    height: "{spacing.control-height}"
+  button-secondary:
+    backgroundColor: "{colors.surface-muted}"
+    textColor: "{colors.on-surface}"
+    typography: "{typography.label-md}"
+    rounded: "{rounded.sm}"
+    padding: "{spacing.md}"
+    height: "{spacing.control-height}"
+  button-secondary-hover:
+    backgroundColor: "{colors.surface-raised}"
+    textColor: "{colors.on-surface}"
+    typography: "{typography.label-md}"
+    rounded: "{rounded.sm}"
+    padding: "{spacing.md}"
+    height: "{spacing.control-height}"
+  button-danger:
+    backgroundColor: "{colors.error}"
+    textColor: "{colors.on-error}"
+    typography: "{typography.label-md}"
+    rounded: "{rounded.sm}"
+    padding: "{spacing.md}"
+    height: "{spacing.control-height}"
+  button-danger-hover:
+    backgroundColor: "{colors.error-hover}"
+    textColor: "{colors.on-error}"
+    typography: "{typography.label-md}"
+    rounded: "{rounded.sm}"
+    padding: "{spacing.md}"
+    height: "{spacing.control-height}"
+  button-disabled:
+    backgroundColor: "{colors.surface-muted}"
+    textColor: "{colors.on-surface-muted}"
+    typography: "{typography.label-md}"
+    rounded: "{rounded.sm}"
+    padding: "{spacing.md}"
+    height: "{spacing.control-height}"
+  input:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.on-surface}"
+    typography: "{typography.body-md}"
+    rounded: "{rounded.sm}"
+    padding: "{spacing.md}"
+    height: "{spacing.control-height}"
+  input-disabled:
+    backgroundColor: "{colors.surface-muted}"
+    textColor: "{colors.on-surface-muted}"
+    typography: "{typography.body-md}"
+    rounded: "{rounded.sm}"
+    padding: "{spacing.md}"
+    height: "{spacing.control-height}"
+  row:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.on-surface}"
+    typography: "{typography.body-md}"
+    rounded: "{rounded.none}"
+    padding: "{spacing.md}"
+    height: "{spacing.row-height}"
+  row-selected:
+    backgroundColor: "{colors.surface-muted}"
+    textColor: "{colors.on-surface}"
+    typography: "{typography.body-md}"
+    rounded: "{rounded.none}"
+    padding: "{spacing.md}"
+    height: "{spacing.row-height}"
+  nav-item:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.on-surface-muted}"
+    typography: "{typography.label-md}"
+    rounded: "{rounded.sm}"
+    padding: "{spacing.md}"
+    height: "{spacing.control-height}"
+  nav-item-hover:
+    backgroundColor: "{colors.surface-muted}"
+    textColor: "{colors.on-surface}"
+    typography: "{typography.label-md}"
+    rounded: "{rounded.sm}"
+    padding: "{spacing.md}"
+    height: "{spacing.control-height}"
+  nav-item-active:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.on-primary}"
+    typography: "{typography.label-md}"
+    rounded: "{rounded.sm}"
+    padding: "{spacing.md}"
+    height: "{spacing.control-height}"
+  secret:
+    backgroundColor: "{colors.surface-muted}"
+    textColor: "{colors.on-surface}"
+    typography: "{typography.data-md}"
+    rounded: "{rounded.sm}"
+    padding: "{spacing.md}"
+    height: "{spacing.control-height}"
+  secret-once:
+    backgroundColor: "{colors.surface-raised}"
+    textColor: "{colors.on-surface}"
+    typography: "{typography.data-lg}"
+    rounded: "{rounded.sm}"
+    padding: "{spacing.lg}"
+  tag:
+    backgroundColor: "{colors.surface-muted}"
+    textColor: "{colors.on-surface-muted}"
+    typography: "{typography.label-mono}"
+    rounded: "{rounded.none}"
+    padding: "{spacing.xs}"
+  code:
+    backgroundColor: "{colors.surface-muted}"
+    textColor: "{colors.on-surface}"
+    typography: "{typography.data-md}"
+    rounded: "{rounded.sm}"
+    padding: "{spacing.md}"
+  dialog:
+    backgroundColor: "{colors.surface-raised}"
+    textColor: "{colors.on-surface}"
+    typography: "{typography.body-md}"
+    rounded: "{rounded.sm}"
+    padding: "{spacing.xl}"
+  skip-link:
+    backgroundColor: "{colors.focus}"
+    textColor: "{colors.surface}"
+    typography: "{typography.label-md}"
+    rounded: "{rounded.sm}"
+    padding: "{spacing.md}"
+    height: "{spacing.control-height}"
+  alert-error:
+    backgroundColor: "{colors.error}"
+    textColor: "{colors.on-error}"
+    typography: "{typography.body-md}"
+    rounded: "{rounded.none}"
+    padding: "{spacing.md}"
+  alert-warning:
+    backgroundColor: "{colors.warning}"
+    textColor: "{colors.on-warning}"
+    typography: "{typography.body-md}"
+    rounded: "{rounded.none}"
+    padding: "{spacing.md}"
+  alert-success:
+    backgroundColor: "{colors.surface-raised}"
+    textColor: "{colors.success}"
+    typography: "{typography.body-md}"
+    rounded: "{rounded.none}"
+    padding: "{spacing.md}"
+---
+
+# Credhold
+
+## Overview
+
+The primary task is to find a record and copy a field with the keyboard.
+The dark mode is primary. The light mode has the same states.
+
+### Implementation
+
+Map shadcn/ui variables with `x-zsd.implementation.shadcn-map`.
+
+## Colors
+
+- `surface`: Use for the page, inputs, and list rows.
+- `on-surface`: Use for primary text and for underlined text links.
+- `surface-muted`: Use for hovered rows, selected rows, secondary actions, and secret fields.
+- `on-surface-muted`: Use for secondary text, helper text, placeholders, and column headings.
+- `surface-raised`: Use for dialogs, menus, and panels.
+- `outline`: Use for the boundary of controls, secret fields, dialogs, menus, and panels.
+- `outline-variant`: Use for dividers and tag boundaries.
+- `primary`: The accent. Use it only as a fill: main action, current navigation item, on-state controls.
+- `primary-hover`: Use for the hover state of a `primary` fill.
+- `on-primary`: Use for text, icons, and the boundary on `primary` fills.
+- `focus`: Use for the focus outline, the selected-row marker, and the skip link.
+- `error`: Use for error text, invalid boundaries, and destructive actions.
+- `error-hover`: Use for the hover state of an `error` fill.
+- `on-error`: Use for text on `error` fills.
+- `warning`: Use for warnings and the demo server banner.
+- `on-warning`: Use for text on `warning` fills.
+- `success`: Use for the text, icon, and boundary of a completed-action result.
+
+Follow the system mode until the user selects a mode.
+
+## Typography
+
+- `headline-xl`: Use for the landing page headline. Below `x-zsd.breakpoints.md`, use `headline-lg`.
+- `headline-lg`: Use for the one title of a page.
+- `headline-md`: Use for section titles, dialog titles, and the record name in the record view.
+- `body-lg`: Use for documentation text and for input text below `x-zsd.breakpoints.md`.
+- `body-md`: Use for interface text, input text, and feedback.
+- `label-md`: Use in sentence case for action labels and field labels.
+- `label-mono`: Use in uppercase for short service labels: record type, role, column heading.
+- `data-md`: Use for passwords, tokens, secret references, identifiers, timestamps, and code.
+- `data-lg`: Use for the fingerprint phrase, one-time values, and secret inputs below `x-zsd.breakpoints.md`.
+
+## Layout
+
+Wrap labels and do not set a width from their length.
+Shorten a long record name only in a row.
+
+Use `xs` between a label and its helper text and `sm` between related items.
+Use `md` inside controls, `lg` for page padding, `xl` between groups, and `section` between page regions.
+Controls use `control-height` and list rows use `row-height`.
+
+The header holds the wordmark, the menu action, and the language and mode switches.
+The footer holds a source code link.
+Forms for sign-up, sign-in, unlock, and settings use one column within `x-zsd.layout.form-max`.
+Pages without a record list use navigation and one content region.
+
+### Responsive behavior
+
+At `x-zsd.breakpoints.lg` and above, show navigation, the list, and the record view side by side.
+Navigation uses `x-zsd.layout.nav-width`. The list uses `x-zsd.layout.list-width`.
+Below `x-zsd.breakpoints.lg`, put navigation in a menu.
+
+Below `x-zsd.breakpoints.md`, show one pane: the list, then the record view with a back action.
+Below `x-zsd.breakpoints.md` and for coarse pointers, controls and rows use `control-height-touch`.
+
+Support `x-zsd.layout.viewport-min` with no horizontal page scroll.
+Put a wide table in its own labeled scroll region.
+Keep page content within `x-zsd.layout.content-max` and documentation text within `x-zsd.layout.prose-max`.
+
+## Elevation & Depth
+
+Do not use shadows.
+A dialog is above `x-zsd.elevation.scrim`. Boundaries use `x-zsd.border.width-default`.
+
+## Shapes
+
+- `none`: Use for regions, rows, tags, and alerts.
+- `sm`: Use for controls, dialogs, and panels.
+
+## Components
+
+### Button
+
+Use `button-primary` for the one main action of a view.
+Use `button-secondary` for other actions and `button-danger` for a destructive action.
+
+- On hover and press, use `button-primary-hover`, `button-secondary-hover`, or `button-danger-hover`.
+- During loading, keep the width, show a progress label, and prevent a second submission.
+- Use `button-disabled` only when an action cannot run. State the reason beside it.
+- An icon-only action is a `control-height` square with no fill.
+
+### Input
+
+Use `input` with a visible label above it. Put helper text and error text below it.
+Search, select, and multi-line fields use the same rules.
+
+- For an invalid value, use an `error` boundary and a message that tells how to correct it.
+- Keep the entered value during loading and after an error.
+- Use `input-disabled` for disabled and read-only fields. A read-only field stays focusable.
+- A secret in a form uses `input` with `data-md` and a reveal action.
+- A checkbox or switch in the on state uses `primary` with an `on-primary` mark.
+
+### Row
+
+Use `row` for records, members, tokens, and log entries.
+
+- On hover, use `surface-muted`.
+- For the selected row, use `row-selected` and a `focus` marker, `xs` wide, on its leading edge.
+- During loading, show placeholder rows of the same height. They do not move.
+- For an empty list or a search with no match, state the cause and give the next action.
+- For a load error, state what failed and give a retry action.
+
+The record view uses the same loading, empty, and error rules.
+
+### Nav
+
+Use `nav-item` for navigation items and `nav-item-active` for the current item.
+On hover, use `nav-item-hover`. Mark the current item for assistive technology.
+
+### Secret
+
+Use `secret` for a hidden value with reveal and copy actions.
+A revealed value wraps at any character.
+After a copy, show the result as text beside the action.
+
+Use `secret-once` with a copy action for a value that the server shows one time.
+State that the value does not appear again. Do not shorten it.
+Close the panel only after the user confirms the save.
+
+Show the fingerprint phrase in `data-lg` as five separate words above the confirm action.
+
+### Tag
+
+Use `tag` for a record type, a role, or a status. It has text and no states.
+
+### Code
+
+Use `code` for code blocks and terminal text. Give each block its own scroll region.
+
+### Dialog
+
+Use `dialog` for confirmations and short forms within `x-zsd.layout.dialog-max`.
+A destructive confirmation names the object and the result. Put the initial focus on the safe action.
+Escape and a scrim click close a dialog, but not a `secret-once` panel.
+Below `x-zsd.breakpoints.md`, the dialog fills the viewport.
+
+### Skip link
+
+Use `skip-link` as the first focusable item of each page. Show it only while it has focus.
+
+### Alert
+
+Use `alert-error` for a failed task. State what failed, keep the user's work, and give a recovery action.
+
+Use `alert-warning` for warnings and, on sign-up, above the master password field.
+On the demo server, show it above the header of each page. The user cannot close it.
+
+Use `alert-success` with a `success` boundary when no place beside the action can show the result.
+In an alert, links and the focus outline use the alert text color.
+
+## Do's and Don'ts
+
+- Do slow the user down before an action that the user cannot undo.
+- Do not use gradients, blur, glitch effects, illustrations, generated images, or emoji as icons.
+- Do not use the marks of Bitwarden. Use its name only in the text "compatible with Bitwarden clients".
+- Do not show a status with color only.
+- Do not load fonts or other assets from other domains.
+
+## Motion
+
+Use `x-zsd.motion.duration-fast` and `x-zsd.motion.easing-standard` only for state transitions.
+With reduced motion, change states immediately.
+
+## Iconography
+
+Icons use the `icon` size and `x-zsd.border.width-icon`. Give an icon-only control an accessible name and a tooltip.
+
+## Imagery
+
+On the landing page, use real product screens and terminal text.
+The wordmark is the text `CREDHOLD` in uppercase.
+
+## Accessibility
+
+All functions operate from the keyboard.
+Use `x-zsd.accessibility.focus-width`, `x-zsd.accessibility.focus-offset`, and `x-zsd.accessibility.focus-color` for the focus outline.
+Draw the outline inside rows and navigation items.
+Connect each error message to its field.
+
+Announce copy, save, and error results to assistive technology.
