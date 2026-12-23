@@ -4,5 +4,5 @@
     "jsx": "react-jsx",
     "types": ["vite/client", "node", "@cloudflare/vitest-plugin/types"]
   },
-  "include": ["src", "test", "*.config.ts", "worker-configuration.d.ts"]
+  "include": ["src", "test", "build", "*.config.ts", "worker-configuration.d.ts"]
 }
