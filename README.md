@@ -1,0 +1,48 @@
+# Credhold
+
+A password and secrets server for Cloudflare Workers, compatible with Bitwarden clients, with its
+own web vault and a CLI for developers and AI agents.
+
+**Status: scaffold.** There is no sign-up, sign-in or vault yet, so there is nothing to store
+passwords in. What works today: one Worker that serves an empty page and answers the server paths,
+a database with its first migration, and the checks below.
+
+## Layout
+
+| Path | What it is |
+| --- | --- |
+| `apps/web` | The Worker: web vault pages (TanStack Start) and the server API (Hono), one deployment |
+| `apps/cli` | The `credhold` CLI (placeholder) |
+| `packages/api` | Schemas and types of the Credhold API |
+| `packages/crypto` | The only place allowed to use the vault encryption SDK (placeholder) |
+
+Domain terms are in [`CONTEXT.md`](CONTEXT.md), design decisions in [`docs/adr`](docs/adr) (both in
+Russian).
+
+## Development
+
+You need [Bun](https://bun.sh) 1.5 and Node.js 22.19 or later. Everything runs locally, no
+Cloudflare account is needed.
+
+```sh
+bun install
+bun run --cwd apps/web db:migrate:local   # create the local database
+bun run dev                               # http://localhost:5173
+```
+
+Run these before pushing:
+
+```sh
+bun run typecheck
+bun run lint        # also checks formatting; lint:fix applies the fixes
+bun run test        # two workers by default
+```
+
+To try the production bundle locally, run `bun run build`, then `bun run --cwd apps/web preview`.
+
+After changing `apps/web/src/server/db/schema.ts`, run `bun run --cwd apps/web db:generate` and
+commit the new migration. Migrations only ever add; never edit one that is already merged.
+
+## License
+
+[AGPL-3.0-only](LICENSE)
