@@ -1,6 +1,6 @@
 import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 export default defineConfig(async () => ({
   plugins: [
@@ -10,7 +10,8 @@ export default defineConfig(async () => ({
   ],
   test: {
     name: "web",
-    include: ["test/**/*.test.ts"],
+    // Tests in build/ need Node.js, so vitest.build.config.ts runs them.
+    exclude: [...configDefaults.exclude, "build/**"],
     // Vitest ignores this limit in the root config; every project has to set it.
     maxWorkers: 2,
     setupFiles: ["./test/apply-migrations.ts"],

@@ -3,7 +3,8 @@ import type { Plugin } from "vite";
 
 const CRYPTO_PACKAGE = fileURLToPath(new URL("../../../packages/crypto/", import.meta.url));
 
-const isCrypto = (id: string) => id.startsWith(CRYPTO_PACKAGE) || /(^|\/)@bitwarden\//.test(id);
+// Not startsWith: the Cloudflare plugin wraps the path of a WASM file in its own markers.
+const isCrypto = (id: string) => id.includes(CRYPTO_PACKAGE) || /(^|\/)@bitwarden\//.test(id);
 
 /**
  * Fails the build when the Worker's module graph reaches the crypto package or the Bitwarden SDK,

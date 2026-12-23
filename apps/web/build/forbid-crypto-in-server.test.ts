@@ -21,9 +21,11 @@ async function buildWorkerWith(additions: Record<string, string>) {
       {
         name: "test:add-code",
         enforce: "pre",
-        // The SDK is not installed yet; this stands in for the path it will have.
-        resolveId: (source) =>
-          source.startsWith("@bitwarden/") ? repo(`node_modules/${source}/index.js`) : null,
+        // Neither the SDK nor a WASM file exists yet; these stand in for the paths they will have.
+        resolveId(source) {
+          if (source.startsWith("@bitwarden/")) return repo(`node_modules/${source}/index.js`);
+          if (source.endsWith("/planted.wasm")) return source;
+        },
         // On load, so that Start compiles the added code like the rest of the file.
         async load(id) {
           const file = id.split("?")[0] ?? id;
@@ -65,6 +67,14 @@ describe("crypto package in the Worker build", () => {
     const file = "apps/web/src/server/app.ts";
 
     await expect(buildWorkerWith({ [file]: 'import "@bitwarden/sdk-internal";' })).rejects.toThrow(
+      FORBIDDEN,
+    );
+  });
+
+  it("fails when the server imports a WASM file of the crypto package", async () => {
+    const code = importOf("packages/crypto/src/planted.wasm");
+
+    await expect(buildWorkerWith({ "apps/web/src/server/app.ts": code })).rejects.toThrow(
       FORBIDDEN,
     );
   });
