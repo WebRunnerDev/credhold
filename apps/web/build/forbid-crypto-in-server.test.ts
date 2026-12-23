@@ -7,6 +7,7 @@ const repo = (path: string) => fileURLToPath(new URL(`../../../${path}`, import.
 const importOf = (path: string) => `import ${JSON.stringify(repo(path))};`;
 
 const CRYPTO = "packages/crypto/src/index.ts";
+const SDK = repo("node_modules/@bitwarden/sdk-internal/index.js");
 const FORBIDDEN = /Server code must not import the crypto package/;
 
 /** Builds the Worker with the real Vite config, with the given code on top of the given files. */
@@ -21,15 +22,15 @@ async function buildWorkerWith(additions: Record<string, string>) {
       {
         name: "test:add-code",
         enforce: "pre",
-        // Neither the SDK nor a WASM file exists yet; these stand in for the paths they will have.
+        // Stand-ins: the web app does not depend on the SDK, and the WASM file is made up.
         resolveId(source) {
-          if (source.startsWith("@bitwarden/")) return repo(`node_modules/${source}/index.js`);
+          if (source === "@bitwarden/sdk-internal") return SDK;
           if (source.endsWith("/planted.wasm")) return source;
         },
         // On load, so that Start compiles the added code like the rest of the file.
         async load(id) {
           const file = id.split("?")[0] ?? id;
-          if (file.includes("/node_modules/@bitwarden/")) return "export {};";
+          if (file === SDK) return "export {};";
           const code = pending.get(file);
           if (code === undefined) return;
           unused.delete(file);
