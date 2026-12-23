@@ -1,0 +1,19 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "credhold",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-23",
+  "compatibility_flags": ["nodejs_compat"],
+  "upload_source_maps": true,
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true },
+    "traces": { "enabled": true }
+  },
+  // No database_id: remote databases are created by the staging deployment, not here.
+  "d1_databases": [
+    { "binding": "DB", "database_name": "credhold", "migrations_dir": "migrations" }
+  ],
+  "triggers": { "crons": ["0 3 * * *"] }
+  // assets.run_worker_first is set in vite.config.ts, from the same list the Worker uses.
+}
