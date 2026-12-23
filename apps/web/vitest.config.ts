@@ -10,6 +10,8 @@ export default defineConfig(async () => ({
   ],
   test: {
     name: "web",
+    // Vitest ignores this limit in the root config; every project has to set it.
+    maxWorkers: 2,
     setupFiles: ["./test/apply-migrations.ts"],
     provide: { d1Migrations: await readD1Migrations(`${import.meta.dirname}/migrations`) },
   },
