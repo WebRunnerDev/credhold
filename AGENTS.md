@@ -8,6 +8,14 @@
 - `docs/adr/` — решения, которые трудно откатить. Противоречие с ADR не обходи молча: назови ADR и факт.
 - Обзор проекта, MVP API, модель угроз и эксплуатация — в Notion: https://app.notion.com/p/3f373411f4018086ae6aecded84e52f8 (страница «Для плана» и подстраницы).
 
+## Language
+
+Everything written into the repo, GitHub or PlotOps is in English: code, identifiers, code comments, log and error messages, commit messages, branch names, PR titles, PR descriptions, review comments, tickets, specs and new docs. Name domain things by the English term in brackets after each `CONTEXT.md` entry (e.g. `machine account`, `secret reference`), never by a translation of your own.
+
+In a PR description, the decisions section is `## Decide` and the rest goes under `## Notes`, in place of `## Решить` / `## К сведению`.
+
+Exceptions, in Russian: talking to the user; `CONTEXT.md`, `docs/adr/` and Notion, which stay in Russian, a new entry or ADR included.
+
 ## Agent skills
 
 ### Issue tracker
