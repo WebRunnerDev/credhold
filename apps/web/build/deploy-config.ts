@@ -7,7 +7,7 @@ interface Database {
 }
 
 interface WranglerConfig {
-  name: string;
+  name?: string;
   d1_databases: Database[];
   [key: string]: unknown;
 }
@@ -19,6 +19,9 @@ interface WranglerConfig {
  * replaces the built one, and databases are matched by binding.
  */
 export function deployConfig(built: WranglerConfig, settings: WranglerConfig): WranglerConfig {
+  // The built name would stay, and the deployment would land on another environment's Worker.
+  if (!settings.name) throw new Error("The environment has no Worker name");
+
   const databases = built.d1_databases.map((database) => {
     const own = settings.d1_databases.find(({ binding }) => binding === database.binding);
     // Wrangler would create a new empty database for a binding that has no id.

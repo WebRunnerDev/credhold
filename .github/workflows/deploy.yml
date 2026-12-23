@@ -78,10 +78,10 @@ jobs:
         id: deploy
         run: |
           bun run wrangler deploy --config "$CONFIG" --message "$GITHUB_SHA"
-          # The first address, as a URL: Wrangler lists a custom domain as "host (custom domain)".
+          # The first address, as a URL: Wrangler lists others as "host (custom domain)" or "host/*".
           jq -r 'select(.type == "deploy")
             | "version=\(.version_id)",
-              "url=https://\(.targets[0] | ltrimstr("https://") | sub(" .*"; ""))"' \
+              "url=https://\(.targets[0] | ltrimstr("https://") | sub("[ /].*"; ""))"' \
             "$WRANGLER_OUTPUT_FILE_PATH" >> "$GITHUB_OUTPUT"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

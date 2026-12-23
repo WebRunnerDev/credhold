@@ -43,6 +43,17 @@ it("lays the settings of an environment over the build and keeps the rest", () =
   });
 });
 
+it("refuses settings without a Worker name", () => {
+  const settings = {
+    d1_databases: [
+      { binding: "DB", database_id: "id-db" },
+      { binding: "LOG", database_id: "id-log" },
+    ],
+  };
+
+  expect(() => deployConfig(built, settings)).toThrow("The environment has no Worker name");
+});
+
 it.each([
   ["is missing from the settings", []],
   ["has no id in the settings", [{ binding: "LOG", database_name: "demo-log" }]],
