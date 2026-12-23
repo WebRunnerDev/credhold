@@ -1,6 +1,7 @@
 {
   "name": "@credhold/crypto",
   "version": "0.0.0",
+  "description": "The only place where our clients encrypt: a wrapper over the Bitwarden SDK. The SDK version is pinned exactly; update it only in a change of its own that runs the test vectors (ADR 0001).",
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",

@@ -2,7 +2,13 @@
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
-    "includes": ["**", "!**/*.md", "!**/routeTree.gen.ts", "!apps/web/migrations/meta"]
+    "includes": [
+      "**",
+      "!**/*.md",
+      "!**/routeTree.gen.ts",
+      "!apps/web/migrations/meta",
+      "!packages/crypto/test-vectors"
+    ]
   },
   "formatter": { "indentStyle": "space", "lineWidth": 100 }
 }
