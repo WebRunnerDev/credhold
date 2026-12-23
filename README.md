@@ -15,7 +15,7 @@ below. On staging only, a temporary stub lets the official clients sign in to on
 | `apps/web` | The Worker: web vault pages (TanStack Start) and the server API (Hono), one deployment |
 | `apps/cli` | The `credhold` CLI (placeholder) |
 | `packages/api` | Schemas and types of the Credhold API |
-| `packages/crypto` | The only place allowed to use the vault encryption SDK; so far it loads it and decrypts a string |
+| `packages/crypto` | The only place allowed to use the vault encryption SDK; it creates and opens accounts, and encrypts records and folders |
 
 Domain terms are in [`CONTEXT.md`](CONTEXT.md), design decisions in [`docs/adr`](docs/adr) (both in
 Russian).
