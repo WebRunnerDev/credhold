@@ -14,7 +14,7 @@ a database with its first migration, and the checks below.
 | `apps/web` | The Worker: web vault pages (TanStack Start) and the server API (Hono), one deployment |
 | `apps/cli` | The `credhold` CLI (placeholder) |
 | `packages/api` | Schemas and types of the Credhold API |
-| `packages/crypto` | The only place allowed to use the vault encryption SDK (placeholder) |
+| `packages/crypto` | The only place allowed to use the vault encryption SDK; so far it loads it and decrypts a string |
 
 Domain terms are in [`CONTEXT.md`](CONTEXT.md), design decisions in [`docs/adr`](docs/adr) (both in
 Russian).
