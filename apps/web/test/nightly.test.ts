@@ -1,12 +1,11 @@
 import { createScheduledController } from "cloudflare:test";
-import { env, exports } from "cloudflare:workers";
+import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import worker from "../src/worker";
+import { send } from "./send";
 
 const readHealth = async () => {
-  const response = await exports.default.fetch(
-    new Request("https://vault.example.com/credhold/v1/health"),
-  );
+  const response = await send("/credhold/v1/health");
   expect(response.status).toBe(200);
   return response.json();
 };

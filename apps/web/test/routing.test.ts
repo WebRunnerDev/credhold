@@ -1,8 +1,5 @@
-import { exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-
-const send = (path: string, init?: RequestInit) =>
-  exports.default.fetch(new Request(`https://vault.example.com${path}`, init));
+import { send } from "./send";
 
 describe("routing between the server API and the pages", () => {
   it("answers a protocol service endpoint from Hono", async () => {

@@ -1,8 +1,5 @@
-import { exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-
-const send = (path: string, init?: RequestInit) =>
-  exports.default.fetch(new Request(`https://vault.example.com${path}`, init));
+import { send } from "./send";
 
 const preflight = (path: string, origin: string, method: string, requestHeaders: string) =>
   send(path, {
