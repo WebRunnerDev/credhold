@@ -27,7 +27,8 @@ export const unknownPaths = sqliteTable(
 export const emailAllowlist = sqliteTable(
   "email_allowlist",
   { email: text("email").primaryKey() },
-  // Refuses an address that would never match, instead of keeping it silently.
+  // Refuses ASCII capitals and spaces around the address: with them it would never match. SQLite
+  // lets through other capitals (É), tabs and line breaks, and such an address never matches either.
   (table) => [check("email_normalized", sql`${table.email} = lower(trim(${table.email}))`)],
 );
 

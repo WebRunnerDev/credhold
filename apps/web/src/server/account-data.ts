@@ -1,22 +1,28 @@
 import { z } from "zod";
+import { inEitherCase } from "./protocol";
 
 // What the server keeps of an account as the client sent it. The objects are loose: a field that we
 // do not know is stored and goes back to the client. Everything in them is opaque to the server
 // except the KDF and whether the keys are complete.
 
+const looseObject = <Shape extends z.ZodRawShape>(shape: Shape) =>
+  inEitherCase(z.looseObject(shape));
+
 /** Kept exactly as sent, so only checked for not being blank. */
 const opaque = z.string().regex(/\S/);
 
 // Nothing weaker than Vaultwarden takes, and nothing slower than the official server does.
-const kdf = z.discriminatedUnion("kdfType", [
-  z.looseObject({ kdfType: z.literal(0), iterations: z.int().min(600_000).max(2_000_000) }),
-  z.looseObject({
-    kdfType: z.literal(1),
-    iterations: z.int().min(1).max(10),
-    memory: z.int().min(15).max(1024),
-    parallelism: z.int().min(1).max(16),
-  }),
-]);
+const kdf = inEitherCase(
+  z.discriminatedUnion("kdfType", [
+    z.looseObject({ kdfType: z.literal(0), iterations: z.int().min(600_000).max(2_000_000) }),
+    z.looseObject({
+      kdfType: z.literal(1),
+      iterations: z.int().min(1).max(10),
+      memory: z.int().min(15).max(1024),
+      parallelism: z.int().min(1).max(16),
+    }),
+  ]),
+);
 
 type Kdf = z.infer<typeof kdf>;
 
@@ -26,13 +32,13 @@ export const sameKdf = (a: Kdf, b: Kdf) =>
   (a.memory ?? null) === (b.memory ?? null) &&
   (a.parallelism ?? null) === (b.parallelism ?? null);
 
-export const masterPasswordAuthentication = z.looseObject({
+export const masterPasswordAuthentication = looseObject({
   kdf,
   salt: z.string(),
   masterPasswordAuthenticationHash: opaque,
 });
 
-export const masterPasswordUnlock = z.looseObject({
+export const masterPasswordUnlock = looseObject({
   kdf,
   salt: z.string(),
   masterKeyWrappedUserKey: opaque,
@@ -42,18 +48,19 @@ export const masterPasswordUnlock = z.looseObject({
 
 export type MasterPasswordUnlock = z.infer<typeof masterPasswordUnlock>;
 
-export const accountKeys = z
-  .looseObject({
-    publicKeyEncryptionKeyPair: z.looseObject({
-      wrappedPrivateKey: opaque,
-      publicKey: opaque,
-      signedPublicKey: opaque.nullish(),
-    }),
-    signatureKeyPair: z
-      .looseObject({ signatureAlgorithm: opaque, wrappedSigningKey: opaque, verifyingKey: opaque })
-      .nullish(),
-    securityState: z.looseObject({ securityState: opaque, securityVersion: z.int() }).nullish(),
-  })
+export const accountKeys = looseObject({
+  publicKeyEncryptionKeyPair: looseObject({
+    wrappedPrivateKey: opaque,
+    publicKey: opaque,
+    signedPublicKey: opaque.nullish(),
+  }),
+  signatureKeyPair: looseObject({
+    signatureAlgorithm: opaque,
+    wrappedSigningKey: opaque,
+    verifyingKey: opaque,
+  }).nullish(),
+  securityState: looseObject({ securityState: opaque, securityVersion: z.int() }).nullish(),
+})
   // Only a v2 account has these three, and no client can open one that lacks any of them.
   .refine(
     ({ publicKeyEncryptionKeyPair: { signedPublicKey }, signatureKeyPair, securityState }) =>
@@ -64,10 +71,11 @@ export const accountKeys = z
 export type AccountKeys = z.infer<typeof accountKeys>;
 
 /** The keys of a v1 account, as the phones register it: the same pair under other names. */
-export const userAsymmetricKeys = z
-  .looseObject({ encryptedPrivateKey: opaque, publicKey: opaque })
-  .transform(
-    ({ encryptedPrivateKey, ...pair }): AccountKeys => ({
-      publicKeyEncryptionKeyPair: { ...pair, wrappedPrivateKey: encryptedPrivateKey },
-    }),
-  );
+export const userAsymmetricKeys = looseObject({
+  encryptedPrivateKey: opaque,
+  publicKey: opaque,
+}).transform(
+  ({ encryptedPrivateKey, ...pair }): AccountKeys => ({
+    publicKeyEncryptionKeyPair: { ...pair, wrappedPrivateKey: encryptedPrivateKey },
+  }),
+);

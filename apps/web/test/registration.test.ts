@@ -30,18 +30,19 @@ const askForToken = async (email = EMAIL, name: string | null = "Alice"): Promis
 
 const kdf = { kdfType: 0, iterations: 600_000 };
 
+/** The email goes as typed, and the salt as the clients make it from the email. */
 const v2Registration = (emailVerificationToken: string, email = EMAIL) => ({
   email,
   emailVerificationToken,
   masterPasswordHint: "the usual",
   masterPasswordAuthentication: {
     kdf,
-    salt: EMAIL,
+    salt: email.trim().toLowerCase(),
     masterPasswordAuthenticationHash: CLIENT_HASH,
   },
   masterPasswordUnlock: {
     kdf,
-    salt: EMAIL,
+    salt: email.trim().toLowerCase(),
     masterKeyWrappedUserKey: "wrapped-user-key",
     containedKeyId: "5236cc3bb8b0878ad972f6897581402c",
   },
@@ -201,7 +202,6 @@ it("stores a salted hash of the client's hash, and how it was made", async () =>
   await register();
   const otherToken = await askForToken("bob@example.com");
   const bob = v2Registration(otherToken, "bob@example.com");
-  bob.masterPasswordAuthentication.salt = bob.masterPasswordUnlock.salt = "bob@example.com";
   expect((await post("finish", bob)).status).toBe(200);
 
   const users = await readUsers();
@@ -236,6 +236,30 @@ describe("the keys of the account", () => {
     expect(response.status).toBe(200);
     expect(await storedJson("account_keys")).toEqual(keys);
     expect(await storedJson("master_password_unlock")).toEqual(unlock);
+  });
+
+  it("are stored with what is inside a field the server does not know untouched", async () => {
+    const { accountKeys, masterPasswordUnlock } = v2Registration("");
+    const unknown = { Foo: 1, foo: 2, list: [{ ABC: 1 }] };
+
+    const response = await register({
+      accountKeys: { ...accountKeys, NewKey: unknown },
+      masterPasswordUnlock: { ...masterPasswordUnlock, kdf: { ...kdf, NewInKdf: unknown } },
+    });
+
+    expect(response.status).toBe(200);
+    expect(await storedJson("account_keys")).toEqual({ ...accountKeys, newKey: unknown });
+    expect(await storedJson("master_password_unlock")).toEqual({
+      ...masterPasswordUnlock,
+      kdf: { ...kdf, newInKdf: unknown },
+    });
+  });
+
+  it("are stored with both of two unknown fields whose names differ only in case", async () => {
+    const keys = { ...v2Registration("").accountKeys, NewKey: "a", newKey: "b" };
+
+    expect((await register({ accountKeys: keys })).status).toBe(200);
+    expect(await storedJson("account_keys")).toEqual(keys);
   });
 
   it("are stored for a v1 account of a phone in the same shape", async () => {
@@ -304,7 +328,7 @@ describe("by the list", () => {
     expect(await readUsers()).toMatchObject([{ email: EMAIL }]);
   });
 
-  it("does not take an address into the list that would never match", async () => {
+  it("does not take an address with a capital letter into the list", async () => {
     await expect(allow("Alice@example.com")).rejects.toThrow("CHECK constraint failed");
   });
 });
@@ -399,6 +423,19 @@ describe("a request that cannot make a working account", () => {
 
     expect(response.status).toBe(400);
     expect(await messageOf(response)).toBeTruthy();
+  });
+
+  it("is refused when a field the server does not know is nested too deep", async () => {
+    const { accountKeys, ...registration } = v2Registration(await askForToken());
+    const deep = `${"[".repeat(100_000)}${"]".repeat(100_000)}`;
+    const keys = JSON.stringify(accountKeys).replace(/}$/, `,"newKey":${deep}}`);
+    const body = JSON.stringify(registration).replace(/}$/, `,"accountKeys":${keys}}`);
+
+    const response = await post("finish", body);
+
+    expect(response.status).toBe(400);
+    expect(await messageOf(response)).toBeTruthy();
+    expect(await readUsers()).toEqual([]);
   });
 
   it("is refused when it is larger than an account can be", async () => {
