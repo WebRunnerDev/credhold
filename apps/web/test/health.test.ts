@@ -18,11 +18,16 @@ const runNightly = async (scheduledTime: string) => {
 };
 
 it("records each nightly run in D1 and reports the latest one over HTTP", async () => {
-  expect(await readHealth()).toEqual({ lastNightlyRunAt: null });
+  expect(await readHealth()).toMatchObject({ lastNightlyRunAt: null });
 
   await runNightly("2027-01-10T03:00:00.000Z");
-  expect(await readHealth()).toEqual({ lastNightlyRunAt: "2027-01-10T03:00:00.000Z" });
+  expect(await readHealth()).toMatchObject({ lastNightlyRunAt: "2027-01-10T03:00:00.000Z" });
 
   await runNightly("2027-01-11T03:00:00.000Z");
-  expect(await readHealth()).toEqual({ lastNightlyRunAt: "2027-01-11T03:00:00.000Z" });
+  expect(await readHealth()).toMatchObject({ lastNightlyRunAt: "2027-01-11T03:00:00.000Z" });
+});
+
+it("reports which Worker version answered", async () => {
+  expect(env.VERSION.id).toBeTruthy();
+  expect(await readHealth()).toMatchObject({ versionId: env.VERSION.id });
 });

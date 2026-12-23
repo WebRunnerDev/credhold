@@ -39,12 +39,24 @@ bun run test        # two workers by default
 bun run build       # also fails if server code imports packages/crypto
 ```
 
-CI runs the same four commands in every pull request.
+CI runs the same four commands in every pull request, then a dry run of the deployment.
 
 To try the production bundle locally, run `bun run build`, then `bun run --cwd apps/web preview`.
 
 After changing `apps/web/src/server/db/schema.ts`, run `bun run --cwd apps/web db:generate` and
 commit the new migration. Migrations only ever add; never edit one that is already merged.
+
+## Deployment
+
+Every merge into `main` is built once and deployed to the environments listed in
+[`deploy.yml`](.github/workflows/deploy.yml), today only `staging`: migrations first, then the new
+Worker version, then a check that this version answers `/credhold/v1/health`. A failed step stops the
+rest, so a failed migration leaves the old version running.
+
+An environment is a file in `apps/web/environments`: Wrangler settings laid over the build, with at
+least the Worker name and its D1 databases. To add one, create its database, add the file and put its
+name in the list in `deploy.yml`. The workflow needs the repository secrets `CLOUDFLARE_API_TOKEN`
+(Workers and D1 rights) and `CLOUDFLARE_ACCOUNT_ID`.
 
 ## License
 

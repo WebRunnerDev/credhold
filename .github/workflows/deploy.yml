@@ -1,0 +1,102 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Never cancel a run halfway: it may be applying a migration.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web
+          path: apps/web/dist
+          include-hidden-files: true # .assetsignore
+          if-no-files-found: error
+
+  deploy:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        # Names of the files in apps/web/environments. All of them get the same build.
+        environment: [staging]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: ${{ matrix.environment }}
+      url: ${{ steps.deploy.outputs.url }}
+    defaults:
+      run:
+        working-directory: apps/web
+    env:
+      CONFIG: dist/server/wrangler.${{ matrix.environment }}.json
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web
+          path: apps/web/dist
+      - run: bun run deploy:config ${{ matrix.environment }}
+      # Before the new version, which may need them. The old one keeps working: migrations only add.
+      - name: Apply migrations
+        run: bun run wrangler d1 migrations apply DB --remote --config "$CONFIG"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Deploy the Worker
+        id: deploy
+        run: |
+          bun run wrangler deploy --config "$CONFIG" --message "$GITHUB_SHA"
+          # The first address, as a URL: Wrangler lists others as "host (custom domain)" or "host/*".
+          jq -r 'select(.type == "deploy")
+            | "version=\(.version_id)",
+              "url=https://\(.targets[0] | ltrimstr("https://") | sub("[ /].*"; ""))"' \
+            "$WRANGLER_OUTPUT_FILE_PATH" >> "$GITHUB_OUTPUT"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-output.ndjson
+      - name: Check that the new version answers
+        run: |
+          # The old version may answer for a while, and a new address takes time to start working.
+          for _ in $(seq 30); do
+            answer=$(curl --silent --show-error --fail --max-time 10 "$URL/credhold/v1/health") &&
+              [ "$(jq -r .versionId <<< "$answer")" = "$VERSION" ] && exit 0
+            sleep 4
+          done
+          echo "::error::$URL/credhold/v1/health did not answer from version $VERSION. Last answer: $answer"
+          exit 1
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+          VERSION: ${{ steps.deploy.outputs.version }}
