@@ -1,6 +1,7 @@
 {
   "name": "credhold-staging",
   "workers_dev": true,
+  "vars": { "STUB_ACCOUNT": "true" },
   "d1_databases": [
     {
       "binding": "DB",

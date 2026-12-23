@@ -3,6 +3,8 @@ import { Hono } from "hono";
 import { officialClientCors } from "./cors";
 import { lastNightlyRun } from "./nightly";
 import { PROTOCOL_PREFIXES } from "./prefixes";
+import { stub } from "./stub";
+import { recordUnknownPath } from "./unknown-paths";
 
 export const app = new Hono<{ Bindings: Env }>();
 
@@ -20,4 +22,9 @@ app.get("/credhold/v1/health", async (c) => {
   } satisfies Health);
 });
 
-app.notFound((c) => c.json({ message: "Not found" }, 404));
+app.route("/", stub);
+
+app.notFound((c) => {
+  c.executionCtx.waitUntil(recordUnknownPath(c.env.DB, c.req.raw));
+  return c.json({ message: "Not found" }, 404);
+});
