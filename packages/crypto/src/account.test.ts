@@ -1,6 +1,12 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { vector, vectors } from "../test/vectors";
-import { KdfType, loadCrypto, UnreadableDataError, WrongMasterPasswordError } from "./index";
+import {
+  KdfType,
+  loadCrypto,
+  type OpenAccount,
+  UnreadableDataError,
+  WrongMasterPasswordError,
+} from "./index";
 
 const crypto = await loadCrypto();
 const ARGON2ID = { kdfType: KdfType.Argon2id, iterations: 6, memory: 32, parallelism: 4 };
@@ -8,6 +14,9 @@ const PBKDF2 = { kdfType: KdfType.Pbkdf2, iterations: 600_000 };
 const userId = "bc010600-0000-4000-8000-00000000abcd";
 
 afterEach(() => vi.unstubAllGlobals());
+
+// @ts-expect-error Only the type of an account is public, not its class, whose statics take SDK types.
+type _NoClass = typeof OpenAccount;
 
 it.each(vectors)("opens $name with its master password", async ({ account, records }) => {
   const opened = await crypto.openAccount(account);

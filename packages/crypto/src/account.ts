@@ -159,7 +159,7 @@ export async function createAccount(
 
   // The SDK gives an account on any server but Bitwarden's own PBKDF2 and takes no other choice. The
   // account is not registered yet, so we change its KDF here and register the outcome.
-  const account = await OpenAccount.open(sdk, {
+  const account = await OpenedAccount.open(sdk, {
     // The SDK wants an id, and the server has not given one yet. Nothing we keep depends on it.
     userId: crypto.randomUUID() as unknown as UserId,
     email: salt,
@@ -232,7 +232,7 @@ export function openAccount(sdk: Sdk, account: AccountToOpen): Promise<OpenAccou
   const { userId, masterPassword, masterPasswordUnlock, accountKeys } = account;
   const { salt, masterKeyWrappedUserKey, containedKeyId } = masterPasswordUnlock;
   const kdf = toSdkKdf(masterPasswordUnlock.kdf);
-  return OpenAccount.open(sdk, {
+  return OpenedAccount.open(sdk, {
     userId: userId as unknown as UserId,
     // The SDK uses it only as the salt.
     email: salt,
@@ -253,7 +253,9 @@ export function openAccount(sdk: Sdk, account: AccountToOpen): Promise<OpenAccou
 }
 
 /** An account opened with its master password. The keys stay inside until `lock`. */
-export class OpenAccount {
+export type OpenAccount = OpenedAccount;
+
+class OpenedAccount {
   readonly #sdk: Sdk;
   readonly #server: string;
   #client: Client | undefined;
@@ -264,7 +266,7 @@ export class OpenAccount {
     this.#server = server;
   }
 
-  static async open(sdk: Sdk, request: InitUserCryptoRequest): Promise<OpenAccount> {
+  static async open(sdk: Sdk, request: InitUserCryptoRequest): Promise<OpenedAccount> {
     const { client, server } = newClient(sdk);
     // Without this flag the SDK leaves a damaged field of a record out and reports success.
     await client.platform().load_flags(new Map([["strict-cipher-decryption", true]]));
@@ -275,25 +277,25 @@ export class OpenAccount {
         ? new WrongMasterPasswordError("Wrong master password", { cause: error })
         : new UnreadableDataError("The account keys cannot be read", { cause: error });
     }
-    return new OpenAccount(sdk, client, server);
+    return new OpenedAccount(sdk, client, server);
   }
 
   /** Decrypts a record of the personal vault. Throws `UnreadableDataError` if any of it is damaged. */
   decryptRecord(record: EncryptedRecord): Promise<VaultRecord> {
-    return decryptRecord(this.#vault(), record);
+    return decryptRecord(this.#openSdk(), record);
   }
 
   /** Encrypts a new or edited record of the personal vault, in the format of the account's version. */
   encryptRecord(record: VaultRecord): Promise<EncryptedRecord> {
-    return encryptRecord(this.#vault(), record);
+    return encryptRecord(this.#openSdk(), record);
   }
 
   async decryptFolder(folder: EncryptedFolder): Promise<Folder> {
-    return decryptFolder(this.#vault(), folder);
+    return decryptFolder(this.#openSdk(), folder);
   }
 
   async encryptFolder(folder: Folder): Promise<EncryptedFolder> {
-    return encryptFolder(this.#vault(), folder);
+    return encryptFolder(this.#openSdk(), folder);
   }
 
   /**
@@ -327,7 +329,7 @@ export class OpenAccount {
     return this.#client;
   }
 
-  #vault() {
+  #openSdk() {
     return { sdk: this.#sdk, client: this.#unlocked() };
   }
 }

@@ -189,10 +189,26 @@ export const RecordType = {
   Passport: 8,
 } as const satisfies Record<string, SdkTypes.CipherType>;
 
+/** The section of a record that holds the content of its type. */
+export const SECTIONS = {
+  [RecordType.Login]: "login",
+  [RecordType.SecureNote]: "secureNote",
+  [RecordType.Card]: "card",
+  [RecordType.Identity]: "identity",
+  [RecordType.SshKey]: "sshKey",
+  [RecordType.BankAccount]: "bankAccount",
+  [RecordType.DriversLicense]: "driversLicense",
+  [RecordType.Passport]: "passport",
+} as const satisfies Record<VaultRecord["type"], keyof typeof RECORD>;
+
 /**
- * Fields of this object that the package does not read, such as those of a newer official client,
- * exactly as the server sent them. They go back to the server the same way, **not encrypted**, so
- * nothing else may be put here.
+ * Fields of this object that the package does not read, such as those of a newer official client, as
+ * the server sent them. They go back to the server **not encrypted**, so nothing else may be put here.
+ * The one change on the way back: when a v1 record had no key of its own, what was encrypted in them
+ * is encrypted again with the key the record gets.
+ *
+ * Unknown fields inside the sealed content of a v2 record are not here: the SDK drops them, and they
+ * are lost when the record is saved.
  */
 interface WithOtherFields {
   otherFields?: { [field: string]: unknown };
@@ -261,7 +277,7 @@ export interface PasswordHistoryEntry extends WithOtherFields {
 
 /**
  * A decrypted record. Names and numbers are those of the protocol. An empty value is absent: the
- * package never returns `null`, an empty list, or `httpAuthenticationEnabled: false`.
+ * package never returns `null`, an empty list, an empty `totp`, or `httpAuthenticationEnabled: false`.
  */
 export interface VaultRecord extends WithOtherFields {
   id?: string;

@@ -9,6 +9,7 @@ import {
   METADATA,
   RECORD,
   REWRITTEN,
+  SECTIONS,
   type VaultRecord,
 } from "./record-shape";
 import type { Client, Sdk } from "./sdk";
@@ -24,7 +25,7 @@ import {
   withOtherFields,
 } from "./walk";
 
-interface Vault {
+interface OpenSdk {
   sdk: Sdk;
   client: Client;
 }
@@ -41,7 +42,7 @@ const IRRELEVANT = {
 };
 
 export async function decryptRecord(
-  vault: Vault,
+  openSdk: OpenSdk,
   encrypted: EncryptedRecord,
 ): Promise<VaultRecord> {
   if (encrypted.organizationId) throw new Error("Records of an organization are not supported yet");
@@ -51,7 +52,7 @@ export async function decryptRecord(
   const content = contentOf(encrypted, RECORD);
 
   const view = (await unreadableIfFails(() =>
-    vault.client
+    openSdk.client
       .vault()
       .ciphers()
       .decrypt({
@@ -60,37 +61,52 @@ export async function decryptRecord(
         ...{ type: encrypted.type, key: encrypted.key, data: encrypted.data, favorite, reprompt },
       } as unknown as SdkTypes.Cipher),
   )) as unknown as Json;
-  const decrypted = rename(view, "fingerprint", "keyFingerprint");
+  let decrypted = rename(view, "fingerprint", "keyFingerprint");
   if (!isSealed(encrypted)) {
-    const key = await recordKey(vault, encrypted.key);
-    assertComplete(content, decrypted, RECORD, (text) => isReadable(vault, text, key));
+    decrypted = withEmptyUris(decrypted, content);
+    const key = await recordKey(openSdk, encrypted.key);
+    assertComplete(content, decrypted, RECORD, (text) => isReadable(openSdk, text, key));
   }
 
   const record = { ...metadata, favorite, reprompt, ...canonical(contentOf(decrypted, RECORD)) };
   return withOtherFields(record, encrypted, RECORD, [...METADATA, ...REWRITTEN]) as Json as never;
 }
 
-export async function encryptRecord(vault: Vault, record: VaultRecord): Promise<EncryptedRecord> {
+export async function encryptRecord(
+  openSdk: OpenSdk,
+  record: VaultRecord,
+): Promise<EncryptedRecord> {
   const { otherFields } = record;
   if (otherFields?.organizationId) {
     throw new Error("Records of an organization are not supported yet");
   }
   assertKnownFields(record, RECORD, METADATA);
-  const key = record.key && toBase64(await recordKey(vault, record.key));
+  const key = record.key && toBase64(await recordKey(openSdk, record.key));
 
-  const { cipher, encryptedFor, encryptedByKeyId } = await vault.client
+  const content = contentOf(record as unknown as Json, RECORD);
+
+  const { cipher, encryptedFor, encryptedByKeyId } = await openSdk.client
     .vault()
     .ciphers()
     .encrypt({
       ...IRRELEVANT,
-      ...rename(contentOf(record as unknown as Json, RECORD), "keyFingerprint", "fingerprint"),
+      ...rename(content, "keyFingerprint", "fingerprint"),
       ...{ type: record.type, key, favorite: record.favorite, reprompt: record.reprompt },
-    } as unknown as SdkTypes.CipherView);
+    } as unknown as SdkTypes.CipherView)
+    .catch((error) => {
+      if (error?.name === "SdkConversionError") {
+        // Without the cause: its message repeats the value, which may be a secret.
+        throw new TypeError("The record has a value of the wrong type or out of range");
+      }
+      if (error?.name === "EncryptError") assertOnlyItsSection(record.type, content);
+      throw error;
+    });
+  if (isSealed(cipher as unknown as EncryptedRecord)) assertOnlyItsSection(record.type, content);
   const encrypted = rename(cipher as unknown as Json, "fingerprint", "keyFingerprint");
 
   // The SDK gives a record without its own key a new one. What we carry was encrypted with the user
   // key instead, and every client would now try the new key on it.
-  const carry = record.key ? (value: unknown) => value : await reencryptor(vault, cipher.key);
+  const carry = record.key ? (value: unknown) => value : await reencryptor(openSdk, cipher.key);
   const result = {
     ...pick(record as unknown as Json, METADATA),
     key: cipher.key,
@@ -101,9 +117,9 @@ export async function encryptRecord(vault: Vault, record: VaultRecord): Promise<
   return restoreOtherFields(result, record as unknown as Json, RECORD, carry) as EncryptedRecord;
 }
 
-export async function decryptFolder(vault: Vault, encrypted: EncryptedFolder): Promise<Folder> {
+export async function decryptFolder(openSdk: OpenSdk, encrypted: EncryptedFolder): Promise<Folder> {
   const { name } = await unreadableIfFails(async () =>
-    vault.client
+    openSdk.client
       .vault()
       .folders()
       .decrypt({
@@ -113,15 +129,15 @@ export async function decryptFolder(vault: Vault, encrypted: EncryptedFolder): P
       }),
   );
   // The SDK reports a damaged name as an empty one.
-  const userKey = await recordKey(vault, undefined);
-  assertComplete(encrypted, { name }, FOLDER, (text) => isReadable(vault, text, userKey));
+  const userKey = await recordKey(openSdk, undefined);
+  assertComplete(encrypted, { name }, FOLDER, (text) => isReadable(openSdk, text, userKey));
   const folder = { ...pick(encrypted, FOLDER_METADATA), name };
   return withOtherFields(folder, encrypted, FOLDER, FOLDER_METADATA) as Json as never;
 }
 
-export function encryptFolder(vault: Vault, folder: Folder): EncryptedFolder {
+export function encryptFolder(openSdk: OpenSdk, folder: Folder): EncryptedFolder {
   assertKnownFields(folder, FOLDER, FOLDER_METADATA);
-  const { name } = vault.client
+  const { name } = openSdk.client
     .vault()
     .folders()
     .encrypt({ id: undefined, name: folder.name, revisionDate: IRRELEVANT.revisionDate });
@@ -145,7 +161,7 @@ async function unreadableIfFails<T>(decrypt: () => Promise<T>): Promise<T> {
 // Below, raw keys: the SDK hands out no others. They never leave this file.
 
 /** The raw key that the fields of a record are encrypted with: its own or, without one, the user key. */
-async function recordKey({ sdk, client }: Vault, wrapped: unknown): Promise<Uint8Array> {
+async function recordKey({ sdk, client }: OpenSdk, wrapped: unknown): Promise<Uint8Array> {
   const userKey = fromBase64(await client.crypto().get_user_encryption_key());
   if (!wrapped) return userKey;
   return unreadableIfFails(async () =>
@@ -153,7 +169,7 @@ async function recordKey({ sdk, client }: Vault, wrapped: unknown): Promise<Uint
   );
 }
 
-function isReadable({ sdk }: Vault, text: string, key: Uint8Array) {
+function isReadable({ sdk }: OpenSdk, text: string, key: Uint8Array) {
   try {
     sdk.PureCrypto.symmetric_decrypt_string(text, key);
     return true;
@@ -163,10 +179,10 @@ function isReadable({ sdk }: Vault, text: string, key: Uint8Array) {
 }
 
 /** Moves the encrypted strings inside a value from the user key to the given wrapped key. */
-async function reencryptor(vault: Vault, wrappedKey: unknown) {
-  const { PureCrypto } = vault.sdk;
-  const from = await recordKey(vault, undefined);
-  const to = await recordKey(vault, wrappedKey);
+async function reencryptor(openSdk: OpenSdk, wrappedKey: unknown) {
+  const { PureCrypto } = openSdk.sdk;
+  const from = await recordKey(openSdk, undefined);
+  const to = await recordKey(openSdk, wrappedKey);
   const move = (value: unknown): unknown => {
     if (Array.isArray(value)) return value.map(move);
     if (value && typeof value === "object") return mapValues(value as Json, move);
@@ -184,6 +200,31 @@ async function reencryptor(vault: Vault, wrappedKey: unknown) {
 
 const fromBase64 = (text: string) => Uint8Array.from(atob(text), (char) => char.charCodeAt(0));
 const toBase64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
+
+/** The sealed format holds the section of the record's type and no other; the SDK drops the rest. */
+function assertOnlyItsSection(type: VaultRecord["type"], content: Json) {
+  const own = SECTIONS[type];
+  if (!content[own]) throw new TypeError(`The record has no section of its type: ${own}`);
+  const others = Object.values(SECTIONS).filter((section) => section !== own && content[section]);
+  if (others.length > 0) {
+    throw new TypeError(`The record has sections of another type: ${others.join(", ")}`);
+  }
+}
+
+/**
+ * Puts back the login addresses that are not filled in. The SDK checks every address against its
+ * checksum and leaves these out with the ones that fail, which stay out here.
+ */
+function withEmptyUris(decrypted: Json, encrypted: Json): Json {
+  const login = decrypted.login as Json | undefined;
+  const before = (encrypted.login as Json | undefined)?.uris as Json[] | undefined;
+  if (!login || !before) return decrypted;
+  const isEmpty = ({ uri, uriChecksum }: Json) => uri === undefined && uriChecksum === undefined;
+  const after = [...((login.uris ?? []) as Json[])];
+  if (after.length !== before.filter((item) => !isEmpty(item)).length) return decrypted;
+  const uris = before.map((item) => (isEmpty(item) ? item : after.shift()));
+  return { ...decrypted, login: { ...login, uris } };
+}
 
 /** Renames a field of the SSH key, the only one the SDK and the protocol call differently. */
 function rename(content: Json, from: string, to: string): Json {

@@ -1,3 +1,4 @@
+import { inspect } from "node:util";
 import { describe, expect, it } from "vitest";
 import { damage, vector, vectors } from "../test/vectors";
 import {
@@ -235,7 +236,7 @@ describe.each(versions)("a record in a %s account", (version, account) => {
     expect(typeof encrypted.data).toBe(version === "v2" ? "string" : "undefined");
   });
 
-  it("keeps the fields it does not know, wherever they are, through an edit", async () => {
+  it("keeps the fields it does not know, except inside sealed content, through an edit", async () => {
     const encrypted = await account.encryptRecord(fullLogin);
     const login = (encrypted.login ?? {}) as { uris?: object[] };
     const uris = login.uris ?? [{}, {}];
@@ -269,12 +270,43 @@ describe.each(versions)("a record in a %s account", (version, account) => {
     expect({ ...again, key: edited.key }).toEqual(edited);
   });
 
+  it.each([
+    [[{ match: 1 }]],
+    [[{}]],
+    [[{ uri: "https://a.example.com" }, { match: 1 }]],
+    [[{ match: 0 }, { uri: "https://a.example.com", match: 2 }, {}, { uri: "" }]],
+  ])("keeps login addresses that are not filled in: %j", async (uris) => {
+    const record = { ...fullLogin, login: { uris } };
+    const { login } = await account.decryptRecord(await account.encryptRecord(record));
+    expect(login).toEqual({ uris });
+  });
+
   it("refuses a field that it would lose", async () => {
     const extra = { ...fullLogin, login: { ...fullLogin.login, pasword: "typo" } };
     await expect(account.encryptRecord(extra as VaultRecord)).rejects.toThrow("pasword");
     await expect(account.encryptRecord({ ...fullLogin, plan: 1 } as VaultRecord)).rejects.toThrow(
       "plan",
     );
+  });
+
+  it("treats an empty TOTP as absent", async () => {
+    const record = { ...fullLogin, login: { username: "u", totp: "" } };
+    const { login } = await account.decryptRecord(await account.encryptRecord(record));
+    expect(login).toEqual({ username: "u" });
+  });
+
+  it.each([
+    ["match", { login: { uris: [{ uri: "https://a.example.com", match: 987654 }] } }],
+    ["type", { type: 987654 }],
+    ["date", { login: { passwordRevisionDate: "987654" } }],
+    ["linkedId", { fields: [{ type: 3, linkedId: 987654 }] }],
+    ["reprompt", { reprompt: 987654 }],
+    ["password", { login: { password: 987654 } }],
+  ])("does not repeat a value that it refuses: %s", async (_, wrong) => {
+    const record = { ...fullLogin, ...wrong } as unknown as VaultRecord;
+    const error = await account.encryptRecord(record).catch((error) => error);
+    expect(error).toBeInstanceOf(TypeError);
+    expect(inspect(error)).not.toContain("987654");
   });
 
   it("refuses records of an organization", async () => {
@@ -317,6 +349,31 @@ describe("a damaged record", () => {
     expect(damaged).toBeGreaterThan(80);
   });
 
+  it("is told apart from one with a login address that is not filled in (v1)", async () => {
+    const uri = "https://a.example.com";
+    const encrypted = await v1.encryptRecord({ ...fullLogin, login: { uris: [{ uri }] } });
+    const [good] = (encrypted.login as { uris: [{ uri: string; uriChecksum: string }] }).uris;
+    const empty = { uri: null, match: null, uriChecksum: null };
+    const open = async (...uris: object[]) =>
+      (await v1.decryptRecord({ ...encrypted, login: { uris } })).login?.uris;
+
+    expect(await open({ uri: null, match: null })).toEqual([{}]);
+    expect(await open(empty, good, { ...empty, newInUri: 7 })).toEqual([
+      {},
+      { uri },
+      { otherFields: { newInUri: 7 } },
+    ]);
+    for (const lost of [
+      { ...good, uri: damage(good.uri) },
+      { ...good, uri: null },
+      { ...good, uriChecksum: null },
+      { ...good, uriChecksum: good.uri },
+    ]) {
+      await expect(open(empty, lost)).rejects.toBeInstanceOf(UnreadableDataError);
+      await expect(open(good, lost, empty)).rejects.toBeInstanceOf(UnreadableDataError);
+    }
+  });
+
   it("is refused when the sealed content is damaged (v2)", async () => {
     const encrypted = await v2.encryptRecord(fullLogin);
     const data = JSON.parse(String(encrypted.data));
@@ -329,6 +386,40 @@ describe("a damaged record", () => {
     const record = { ...fullLogin, login: { password: "" }, notes: "" };
     const { login, notes } = await v1.decryptRecord(await v1.encryptRecord(record));
     expect({ login, notes }).toEqual({ login: { password: "" }, notes: "" });
+  });
+});
+
+describe("a record with sections that do not match its type", () => {
+  const login = { username: "u" };
+  const card = { number: "4111" };
+  const identity = { firstName: "A" };
+  const base = { name: "Mixed", favorite: false, reprompt: 0 };
+  const loginWithCard: VaultRecord = { ...base, type: RecordType.Login, login, card };
+  const noteWithMore: VaultRecord = {
+    ...base,
+    type: RecordType.SecureNote,
+    secureNote: { type: 0 },
+    login,
+    identity,
+  };
+  const { login: _, ...withoutLogin } = loginWithCard;
+
+  it("keeps them all in a v1 account", async () => {
+    for (const record of [loginWithCard, noteWithMore, withoutLogin]) {
+      const { key, ...decrypted } = await v1.decryptRecord(await v1.encryptRecord(record));
+      expect(decrypted).toEqual(record);
+    }
+  });
+
+  it.each([
+    ["card", loginWithCard],
+    ["login, identity", noteWithMore],
+    ["login", withoutLogin],
+    ["sshKey", { ...base, type: RecordType.SshKey }],
+  ] as [string, VaultRecord][])("is refused in a v2 account: %s", async (sections, record) => {
+    const error = await v2.encryptRecord(record).catch((error) => error);
+    expect(error).toBeInstanceOf(TypeError);
+    expect(error.message).toContain(`: ${sections}`);
   });
 });
 

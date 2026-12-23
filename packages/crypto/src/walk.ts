@@ -46,6 +46,8 @@ export function canonical(content: Json): Json {
     if (value && typeof value === "object") return [[field, canonical(value as Json)]];
     // The SDK computes the checksum again when it encrypts.
     if (field === "uriChecksum") return [];
+    // The SDK leaves an empty one out of a v1 record and keeps it in a v2 one.
+    if (field === "totp" && value === "") return [];
     // The sealed format stores an unset one as `false`.
     if (field === "httpAuthenticationEnabled" && !value) return [];
     // The SDK drops zero milliseconds, `Date.toISOString` writes them.
