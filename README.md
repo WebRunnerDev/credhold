@@ -3,10 +3,10 @@
 A password and secrets server for Cloudflare Workers, compatible with Bitwarden clients, with its
 own web vault and a CLI for developers and AI agents.
 
-**Status: scaffold.** There is no sign-up, sign-in or vault yet, so there is nothing to store
-passwords in. What works today: one Worker that serves an empty page and answers the server paths,
-a database, a log of the paths that clients asked for and the server does not have, and the checks
-below. On staging only, a temporary stub lets the official clients sign in to one public account.
+**Status: early.** The server can register an account, but there is no sign-in or vault yet, so there
+is nothing to store passwords in. What works today: one Worker that serves an empty page and answers
+the server paths, registration by the Bitwarden protocol, a database, a log of the paths that clients
+asked for and the server does not have, and the checks below.
 
 ## Layout
 
@@ -47,6 +47,23 @@ To try the production bundle locally, run `bun run build`, then `bun run --cwd a
 After changing `apps/web/src/server/db/schema.ts`, run `bun run --cwd apps/web db:generate` and
 commit the new migration. Migrations only ever add; never edit one that is already merged.
 
+## Registration
+
+The variable `REGISTRATION` says who may register: `open` means anyone, and anything else, or no
+variable at all, means only the addresses in the D1 table `email_allowlist`. A server sets it under
+`vars` in its file in `apps/web/environments`; locally, put `REGISTRATION=open` into
+`apps/web/.dev.vars`. The list has no page yet, so addresses are added by hand, in lowercase. On
+staging:
+
+```sh
+cd apps/web
+bun run deploy:config staging   # after a build
+bun run wrangler d1 execute DB --remote --config dist/server/wrangler.staging.json \
+  --command "INSERT INTO email_allowlist (email) VALUES ('alice@example.com')"
+```
+
+No email is sent: the first step of registration returns the token at once.
+
 ## Unknown path log
 
 A request for a server path that does not exist is recorded in the D1 table `unknown_paths`: path,
@@ -74,9 +91,6 @@ An environment is a file in `apps/web/environments`: Wrangler settings laid over
 least the Worker name and its D1 databases. To add one, create its database, add the file and put its
 name in the list in `deploy.yml`. The workflow needs the repository secrets `CLOUDFLARE_API_TOKEN`
 (Workers and D1 rights) and `CLOUDFLARE_ACCOUNT_ID`.
-
-The variable `STUB_ACCOUNT` belongs to staging only: it turns on the temporary stub in
-`apps/web/src/server/stub`. Without it the paths of the stub are unknown paths.
 
 ## License
 
