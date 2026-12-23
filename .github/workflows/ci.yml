@@ -30,3 +30,12 @@ jobs:
       - run: bun run test
       # Fails if server code imports the crypto package: apps/web/build/forbid-crypto-in-server.ts
       - run: bun run build
+      # Checks that the build deploys to every environment, without touching Cloudflare
+      - name: Dry-run the deployments
+        working-directory: apps/web
+        run: |
+          for file in environments/*.json; do
+            environment=$(basename "$file" .json)
+            bun run deploy:config "$environment"
+            bun run wrangler deploy --dry-run --config "dist/server/wrangler.$environment.json"
+          done

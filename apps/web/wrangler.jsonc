@@ -15,7 +15,9 @@
     "logs": { "enabled": true, "invocation_logs": false },
     "traces": { "enabled": true }
   },
-  // No database_id: remote databases are created by the staging deployment, not here.
+  // Lets /credhold/v1/health say which version answers, so a deployment can wait for its own.
+  "version_metadata": { "binding": "VERSION" },
+  // No database_id: this is the local database. Those of the servers are in environments/*.json.
   "d1_databases": [
     { "binding": "DB", "database_name": "credhold", "migrations_dir": "migrations" }
   ],

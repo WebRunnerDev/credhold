@@ -1,0 +1,11 @@
+{
+  "name": "credhold-staging",
+  "workers_dev": true,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "credhold-staging",
+      "database_id": "32dce942-18aa-450d-af47-8c2222d9a97c"
+    }
+  ]
+}

@@ -14,7 +14,10 @@ app.get("/api/alive", (c) => c.json(new Date().toISOString()));
 
 app.get("/credhold/v1/health", async (c) => {
   const lastRun = await lastNightlyRun(c.env.DB);
-  return c.json({ lastNightlyRunAt: lastRun?.toISOString() ?? null } satisfies Health);
+  return c.json({
+    versionId: c.env.VERSION.id,
+    lastNightlyRunAt: lastRun?.toISOString() ?? null,
+  } satisfies Health);
 });
 
 app.notFound((c) => c.json({ message: "Not found" }, 404));
