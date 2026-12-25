@@ -51,5 +51,5 @@ export async function verifyPassword(clientHash: string, stored: PasswordHash): 
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
-export const isOutdated = (stored: PasswordHash) =>
-  stored.passwordHashAlgorithm !== ALGORITHM || stored.passwordHashIterations !== ITERATIONS;
+/** Of a hash that `verifyPassword` took, so its algorithm is the current one. */
+export const isOutdated = (stored: PasswordHash) => stored.passwordHashIterations !== ITERATIONS;

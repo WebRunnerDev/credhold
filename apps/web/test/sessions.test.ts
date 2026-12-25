@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { revokeAllSessions, revokeSession } from "../src/server/sessions";
 import { messageOf, register } from "./accounts";
 import { sendAndSettle } from "./send";
-import { callApi, claimsOf, DEVICE, refresh, signIn, type Tokens } from "./sign-in";
+import { askForTokens, callApi, claimsOf, DEVICE, refresh, signIn, type Tokens } from "./sign-in";
 
 const START = Date.parse("2027-01-10T12:00:00Z");
 const HOUR = 60 * 60_000;
@@ -104,6 +104,21 @@ describe("a refresh token", () => {
     expect(claimsOf(first.access_token)).toMatchObject(claims);
     expect([nbf, exp]).toEqual([START / 1000 + 3 * 3600, START / 1000 + 5 * 3600]);
     expect(await statusWith(second.access_token)).toBe(200);
+  });
+
+  it("is read from a form with field names in PascalCase", async () => {
+    const { refresh_token } = await signIn();
+
+    const response = await askForTokens({
+      GrantType: "refresh_token",
+      ClientId: "cli",
+      RefreshToken: refresh_token,
+    });
+
+    expect(response.status).toBe(200);
+    const { access_token } = await response.json<Tokens>();
+    expect(claimsOf(access_token).client_id).toBe("cli");
+    expect(await statusWith(access_token)).toBe(200);
   });
 
   it.each([

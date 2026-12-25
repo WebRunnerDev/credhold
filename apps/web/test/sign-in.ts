@@ -4,8 +4,12 @@ import { sendAndSettle } from "./send";
 
 export const DEVICE = "b86d5dbd-52a3-4b84-9a3f-2f7d2c2f4d11";
 
-export const askForTokens = (fields: Record<string, string>) =>
-  sendAndSettle("/identity/connect/token", { method: "POST", body: new URLSearchParams(fields) });
+export const askForTokens = (fields: Record<string, string>, headers?: Record<string, string>) =>
+  sendAndSettle("/identity/connect/token", {
+    method: "POST",
+    headers,
+    body: new URLSearchParams(fields),
+  });
 
 /** The form of bitwarden/clients, libs/common/src/auth/models/request/identity-token. */
 export const passwordForm = {

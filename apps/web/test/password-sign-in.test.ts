@@ -11,6 +11,7 @@ import {
   v1Registration,
   v2Registration,
 } from "./accounts";
+import { sendAndSettle } from "./send";
 import { askForTokens, claimsOf, DEVICE, passwordForm, signIn } from "./sign-in";
 
 beforeEach(async () => {
@@ -195,6 +196,76 @@ describe("a refusal", () => {
       expect(await messageOf(response)).toBeTruthy();
     },
   );
+});
+
+describe("a client too old for v2 accounts", () => {
+  const CLI = "25";
+  const signInWith = (version: string, change: Partial<typeof passwordForm> = {}) =>
+    askForTokens({ ...passwordForm, ...change }, { "Bitwarden-Client-Version": version });
+  const isDeviceKnown = async () => {
+    const response = await sendAndSettle("/api/devices/knowndevice", {
+      headers: {
+        "X-Request-Email": Buffer.from(EMAIL).toString("base64url"),
+        "X-Device-Identifier": DEVICE,
+      },
+    });
+    return response.json();
+  };
+
+  it("is told to update by a v2 account, and its device is not recorded", async () => {
+    await register();
+
+    const response = await signInWith("2026.7.0");
+
+    expect(response.status).toBe(400);
+    expect(await response.clone().json()).toMatchObject({ error: "invalid_client_version" });
+    expect(await messageOf(response)).toBe("Please update your app to continue using Bitwarden");
+    expect(await isDeviceKnown()).toBe(false);
+  });
+
+  // The device types are those of the DeviceType enum of the official clients.
+  it.each([
+    ["CLI", CLI, "2026.10.0", "2026.10.1"],
+    ["Android", "0", "2026.9.12", "2026.10.1"],
+    ["Windows", "6", "2026.10.1", "2026.10.2"],
+    ["macOS", "7", "2026.10.1", "2026.10.2"],
+    ["Linux", "8", "2026.10.1", "2026.10.2"],
+    ["UWP", "16", "2026.10.1", "2026.10.2"],
+  ])("is on %s any before the first that opens them", async (_, deviceType, last, first) => {
+    await register();
+
+    expect((await signInWith(last, { deviceType })).status).toBe(400);
+    expect((await signInWith(first, { deviceType })).status).toBe(200);
+    expect((await signInWith("2027.1.0", { deviceType })).status).toBe(200);
+  });
+
+  it("signs in to a v1 account", async () => {
+    await register(v1Registration);
+
+    expect((await signInWith("2026.7.0")).status).toBe(200);
+  });
+
+  it.each(["", "nonsense", "2026"])("is not told from the version '%s'", async (version) => {
+    await register();
+
+    expect((await signInWith(version)).status).toBe(200);
+  });
+
+  it("is not told from a request without a version", async () => {
+    await register();
+
+    expect((await askForTokens(passwordForm)).status).toBe(200);
+  });
+
+  it("learns nothing about the account from a wrong password", async () => {
+    await register();
+
+    const response = await signInWith("2026.7.0", { password: "d3Jvbmc=" });
+
+    expect(response.status).toBe(400);
+    expect(await response.clone().json()).toMatchObject({ error: "" });
+    expect(await messageOf(response)).toBe(WRONG_PASSWORD);
+  });
 });
 
 describe("the server's hash of the password", () => {
