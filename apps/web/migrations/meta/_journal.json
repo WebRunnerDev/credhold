@@ -15,6 +15,13 @@
       "when": 1798031973325,
       "tag": "0001_unknown_paths",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798060948294,
+      "tag": "0002_accounts",
+      "breakpoints": true
     }
   ]
 }
