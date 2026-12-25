@@ -49,5 +49,39 @@ export const users = sqliteTable("users", {
     .notNull(),
   /** The other keys of the account, v1 or v2, with any field we do not know. */
   accountKeys: text("account_keys", { mode: "json" }).$type<AccountKeys>().notNull(),
+  /**
+   * Replaced to end every session of the account at once. Empty for accounts from before this column,
+   * which is as good as any other value: it is only ever compared.
+   */
+  securityStamp: text("security_stamp").notNull().default(""),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
 });
+
+export type User = typeof users.$inferSelect;
+
+/** Where a user has signed in: one row, and at most one session, per device. See sessions.ts. */
+export const devices = sqliteTable(
+  "devices",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** Made up by the client, so two users may have the same one: they share the device. */
+    identifier: text("identifier").notNull(),
+    name: text("name").notNull(),
+    /** A number from the DeviceType enum of the official clients. */
+    type: integer("type").notNull(),
+    /** New at every sign-in, so that the session tokens of the session before it stop working. */
+    sessionId: text("session_id").notNull(),
+    /** That of the user when the session began. The session is over once they differ. */
+    securityStamp: text("security_stamp").notNull(),
+    /** SHA-256. The token itself is never stored. */
+    refreshTokenHash: text("refresh_token_hash").notNull().unique(),
+    refreshTokenExpiresAt: integer("refresh_token_expires_at", { mode: "timestamp_ms" }).notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    lastActiveAt: integer("last_active_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.identifier] })],
+);
+
+export type Device = typeof devices.$inferSelect;

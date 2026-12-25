@@ -1,10 +1,10 @@
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
-import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import {
   accountKeys,
+  email,
   masterPasswordAuthentication,
   masterPasswordUnlock,
   sameKdf,
@@ -12,7 +12,7 @@ import {
 } from "./account-data";
 import { emailAllowlist, users } from "./db/schema";
 import { hashPassword } from "./password-hash";
-import { ProtocolError, readBody } from "./protocol";
+import { limitBody, ProtocolError, readBody } from "./protocol";
 
 declare global {
   interface Env {
@@ -30,14 +30,6 @@ const EXPIRED =
 
 /** The keys of an account take about 15 KB. Far below the 2 MB that D1 lets a row have. */
 const MAX_BODY_BYTES = 256 * 1024;
-
-/** Trimmed and in lowercase, as the clients turn it into the salt. */
-const email = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .max(256)
-  .regex(/^[^\s@]+@[^\s@]+$/, "Not an email address");
 
 const startRequest = z.object({ email, name: z.string().max(50).nullish() });
 
@@ -102,14 +94,7 @@ async function checkAllowed(env: Env, address: string): Promise<void> {
 /** The three steps of registration. Only the last one tells that an email is already registered. */
 export const registration = new Hono<{ Bindings: Env }>();
 
-registration.use(
-  bodyLimit({
-    maxSize: MAX_BODY_BYTES,
-    onError: () => {
-      throw new ProtocolError("The request is too large", 413);
-    },
-  }),
-);
+registration.use(limitBody(MAX_BODY_BYTES));
 
 registration.post("/send-verification-email", async (c) => {
   const start = await readBody(c, startRequest);
@@ -141,6 +126,7 @@ registration.post("/finish", async (c) => {
       ...(await hashPassword(masterPasswordAuthenticationHash)),
       masterPasswordUnlock: request.masterPasswordUnlock,
       accountKeys: request.accountKeys,
+      securityStamp: crypto.randomUUID(),
       createdAt: new Date(),
     })
     .onConflictDoNothing({ target: users.email })

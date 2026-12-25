@@ -3,10 +3,11 @@
 A password and secrets server for Cloudflare Workers, compatible with Bitwarden clients, with its
 own web vault and a CLI for developers and AI agents.
 
-**Status: early.** The server can register an account, but there is no sign-in or vault yet, so there
-is nothing to store passwords in. What works today: one Worker that serves an empty page and answers
-the server paths, registration by the Bitwarden protocol, a database, a log of the paths that clients
-asked for and the server does not have, and the checks below.
+**Status: early.** The server can register an account and sign it in with the master password, but
+there is no vault yet, so there is nothing to store passwords in, and official clients stop at the
+first sync. What works today: one Worker that serves an empty page and answers the server paths,
+registration, sign-in and sessions by the Bitwarden protocol, a database, a log of the paths that
+clients asked for and the server does not have, and the checks below.
 
 ## Layout
 
@@ -27,6 +28,7 @@ Cloudflare account is needed.
 
 ```sh
 bun install
+echo "AUTH_SECRET=$(openssl rand -base64 32)" >> apps/web/.dev.vars   # once, see "The server secret"
 bun run --cwd apps/web db:migrate:local   # create the local database
 bun run dev                               # http://localhost:5173
 ```
@@ -46,6 +48,22 @@ To try the production bundle locally, run `bun run build`, then `bun run --cwd a
 
 After changing `apps/web/src/server/db/schema.ts`, run `bun run --cwd apps/web db:generate` and
 commit the new migration. Migrations only ever add; never edit one that is already merged.
+
+## The server secret
+
+`AUTH_SECRET` is a random string of at least 32 characters. The keys that sign session tokens and make
+up the answer for an unknown email come from it. There is no default: without it, or with a shorter
+one, the server refuses every sign-in with an internal error and names `AUTH_SECRET` in the console.
+It is a Worker secret and not a row in the database, so that a stolen backup is not enough to forge a
+token. Locally it is in `apps/web/.dev.vars`. On staging, set it once, before the first deployment
+that needs it:
+
+```sh
+cd apps/web
+openssl rand -base64 32 | bun run wrangler secret put AUTH_SECRET --name credhold-staging
+```
+
+A new value makes every session token invalid, which signs the official clients out.
 
 ## Registration
 
