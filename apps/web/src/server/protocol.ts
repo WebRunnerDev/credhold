@@ -1,23 +1,26 @@
 import { DrizzleQueryError } from "drizzle-orm";
 import type { Context } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 
 /** A refusal whose message the client shows to the user. */
 export class ProtocolError extends Error {
   constructor(
     message: string,
-    readonly status: 400 | 413 = 400,
+    readonly status: 400 | 401 | 413 = 400,
+    /** Clients act on it, not only show the message: "invalid_grant" signs them out. */
+    readonly code = "",
   ) {
     super(message);
   }
 }
 
 /** The shape of errors that every official client reads, as in Vaultwarden 1.38.0 (src/error.rs). */
-const errorBody = (message: string) => ({
+const errorBody = (message: string, code = "") => ({
   message,
   validationErrors: { "": [message] },
   errorModel: { message, object: "error" },
-  error: "",
+  error: code,
   error_description: "",
   exceptionMessage: null,
   exceptionStackTrace: null,
@@ -26,11 +29,21 @@ const errorBody = (message: string) => ({
 });
 
 export function answerError(error: Error, c: Context): Response {
-  if (error instanceof ProtocolError) return c.json(errorBody(error.message), error.status);
+  if (error instanceof ProtocolError) {
+    return c.json(errorBody(error.message, error.code), error.status);
+  }
   // The message of a failed query quotes its parameters: emails, password hashes and keys.
   console.error("Request failed", error instanceof DrizzleQueryError ? error.cause : error);
   return c.json(errorBody("Internal server error"), 500);
 }
+
+export const limitBody = (maxSize: number) =>
+  bodyLimit({
+    maxSize,
+    onError: () => {
+      throw new ProtocolError("The request is too large", 413);
+    },
+  });
 
 /** Far above what any client sends, and far below what could exhaust the stack later. */
 const MAX_NESTING = 100;

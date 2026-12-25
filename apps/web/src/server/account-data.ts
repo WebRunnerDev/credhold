@@ -11,6 +11,14 @@ const looseObject = <Shape extends z.ZodRawShape>(shape: Shape) =>
 /** Kept exactly as sent, so only checked for not being blank. */
 const opaque = z.string().regex(/\S/);
 
+/** Trimmed and in lowercase, as the clients turn it into the salt. */
+export const email = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(256)
+  .regex(/^[^\s@]+@[^\s@]+$/, "Not an email address");
+
 // Nothing weaker than Vaultwarden takes, and nothing slower than the official server does.
 const kdf = inEitherCase(
   z.discriminatedUnion("kdfType", [
@@ -24,7 +32,7 @@ const kdf = inEitherCase(
   ]),
 );
 
-type Kdf = z.infer<typeof kdf>;
+export type Kdf = z.infer<typeof kdf>;
 
 export const sameKdf = (a: Kdf, b: Kdf) =>
   a.kdfType === b.kdfType &&
@@ -79,3 +87,40 @@ export const userAsymmetricKeys = looseObject({
     publicKeyEncryptionKeyPair: { ...pair, wrappedPrivateKey: encryptedPrivateKey },
   }),
 );
+
+/** The KDF in the shape of every answer: all four fields that clients know, and no others. */
+export const kdfAnswer = ({ kdfType, iterations, memory, parallelism }: Kdf) => ({
+  kdfType,
+  iterations,
+  memory: memory ?? null,
+  parallelism: parallelism ?? null,
+});
+
+/** The other keys of an account, v1 or v2, as clients expect them back. */
+export const accountKeysAnswer = (keys: AccountKeys) => ({
+  ...keys,
+  publicKeyEncryptionKeyPair: {
+    ...keys.publicKeyEncryptionKeyPair,
+    signedPublicKey: keys.publicKeyEncryptionKeyPair.signedPublicKey ?? null,
+    object: "publicKeyEncryptionKeyPair",
+  },
+  signatureKeyPair: keys.signatureKeyPair
+    ? { ...keys.signatureKeyPair, object: "signatureKeyPair" }
+    : null,
+  securityState: keys.securityState ?? null,
+  object: "privateKeys",
+});
+
+/** What a client needs to unlock the vault with the master password. */
+export const userDecryptionAnswer = (unlock: MasterPasswordUnlock) => ({
+  hasMasterPassword: true,
+  masterPasswordUnlock: {
+    ...unlock,
+    kdf: kdfAnswer(unlock.kdf),
+    // The same key under the name that clients read first.
+    masterKeyEncryptedUserKey: unlock.masterKeyWrappedUserKey,
+  },
+  // Left out when there is none: the client then reports the id of its key.
+  ...(unlock.containedKeyId ? { userKeyId: unlock.containedKeyId } : {}),
+  object: "userDecryptionOptions",
+});

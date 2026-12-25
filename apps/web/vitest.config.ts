@@ -4,7 +4,10 @@ import { configDefaults, defineConfig } from "vitest/config";
 
 export default defineConfig(async () => ({
   plugins: [
-    cloudflareTest({ wrangler: { configPath: "./wrangler.jsonc" } }),
+    cloudflareTest({
+      wrangler: { configPath: "./wrangler.jsonc" },
+      miniflare: { bindings: { AUTH_SECRET: "a-secret-that-only-the-tests-know" } },
+    }),
     // The Worker entry imports Start's server entry, which only this plugin can resolve.
     tanstackStart(),
   ],

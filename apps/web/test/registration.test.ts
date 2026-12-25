@@ -2,13 +2,16 @@ import { env } from "cloudflare:workers";
 import { pbkdf2Sync } from "node:crypto";
 import { inspect } from "node:util";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  CLIENT_HASH,
+  EMAIL,
+  kdf,
+  messageOf,
+  toPascalCase,
+  v1Registration,
+  v2Registration,
+} from "./accounts";
 import { sendAndSettle } from "./send";
-
-// The requests have the shape that the official clients send: the Bitwarden SDK of the extension, the
-// desktop app and the web (v2 accounts), and the phones (v1 accounts). The ciphertext is made up.
-
-const EMAIL = "alice@example.com";
-const CLIENT_HASH = "Y2xpZW50LXNpZGUtaGFzaA==";
 
 const post = (step: string, body: unknown, settings: Partial<Env> = { REGISTRATION: "open" }) =>
   sendAndSettle(
@@ -28,42 +31,7 @@ const askForToken = async (email = EMAIL, name: string | null = "Alice"): Promis
   return response.json();
 };
 
-const kdf = { kdfType: 0, iterations: 600_000 };
-
-/** The email goes as typed, and the salt as the clients make it from the email. */
-const v2Registration = (emailVerificationToken: string, email = EMAIL) => ({
-  email,
-  emailVerificationToken,
-  masterPasswordHint: "the usual",
-  masterPasswordAuthentication: {
-    kdf,
-    salt: email.trim().toLowerCase(),
-    masterPasswordAuthenticationHash: CLIENT_HASH,
-  },
-  masterPasswordUnlock: {
-    kdf,
-    salt: email.trim().toLowerCase(),
-    masterKeyWrappedUserKey: "wrapped-user-key",
-    containedKeyId: "5236cc3bb8b0878ad972f6897581402c",
-  },
-  accountKeys: {
-    userKeyEncryptedAccountPrivateKey: "wrapped-private-key",
-    accountPublicKey: "public-key",
-    publicKeyEncryptionKeyPair: {
-      wrappedPrivateKey: "wrapped-private-key",
-      publicKey: "public-key",
-      signedPublicKey: "signed-public-key",
-    },
-    signatureKeyPair: {
-      signatureAlgorithm: "mldsa44",
-      wrappedSigningKey: "wrapped-signing-key",
-      verifyingKey: "verifying-key",
-    },
-    securityState: { securityState: "security-state", securityVersion: 2 },
-  },
-});
-
-// Nothing gives a stored account back over HTTP until sign-in exists, so the tests read the table.
+// The tests of sign-in check what comes back over HTTP. These read the table.
 const readUsers = async () =>
   (await env.DB.prepare("SELECT * FROM users ORDER BY email").all<Record<string, string>>())
     .results;
@@ -93,47 +61,7 @@ it("creates an account in the three steps of the protocol", async () => {
 const register = async (body: Record<string, unknown> = {}, settings?: Partial<Env>) =>
   post("finish", { ...v2Registration(await askForToken()), ...body }, settings);
 
-const messageOf = async (response: Response) => {
-  const body = await response.json<{ message: string; validationErrors: unknown }>();
-  // Clients show the first of the validation errors rather than the message.
-  expect(body).toMatchObject({
-    validationErrors: { "": [body.message] },
-    errorModel: { message: body.message, object: "error" },
-    object: "error",
-  });
-  return body.message;
-};
-
 const NOT_ALLOWED = "Registration not allowed or user already exists";
-
-/** What a phone sends: a v1 account, with the names in the mixed case of the Android app. */
-const v1Registration = (emailVerificationToken: string) => ({
-  email: EMAIL,
-  emailVerificationToken,
-  masterPasswordHint: null,
-  userAsymmetricKeys: { publicKey: "public-key", encryptedPrivateKey: "wrapped-private-key" },
-  MasterPasswordAuthentication: {
-    Kdf: { ...kdf, memory: null, parallelism: null },
-    MasterPasswordAuthenticationHash: CLIENT_HASH,
-    Salt: EMAIL,
-  },
-  MasterPasswordUnlock: {
-    kdf: { ...kdf, memory: null, parallelism: null },
-    salt: EMAIL,
-    masterKeyWrappedUserKey: "wrapped-user-key",
-    containedKeyId: null,
-  },
-});
-
-const toPascalCase = (value: unknown): unknown => {
-  if (typeof value !== "object" || value === null) return value;
-  return Object.fromEntries(
-    Object.entries(value).map(([name, field]) => [
-      name.replace(/^./, (letter) => letter.toUpperCase()),
-      toPascalCase(field),
-    ]),
-  );
-};
 
 const storedJson = async (column: string) => JSON.parse((await readUsers())[0]?.[column] ?? "null");
 
