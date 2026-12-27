@@ -5,6 +5,7 @@ import { z } from "zod";
 import {
   accountKeysAnswer,
   findMismatch,
+  keyId,
   masterPasswordAuthentication,
   masterPasswordUnlock,
   name,
@@ -139,7 +140,7 @@ accounts.post("/kdf", signedIn, smallBody, async (c) => {
   return c.body(null, 200);
 });
 
-const userKeyIdRequest = z.object({ userKeyId: z.string().regex(/^[0-9a-f]{32}$/) });
+const userKeyIdRequest = z.object({ userKeyId: keyId });
 
 /**
  * A client reports the id of the user key when sign-in did not give it one, as for the v1 accounts

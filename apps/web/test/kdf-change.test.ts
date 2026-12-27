@@ -146,6 +146,26 @@ describe("the id of the user key", () => {
     expect(await idAfter(KEY_ID)).toBe(KEY_ID);
   });
 
+  it.each(["", KEY_ID.toUpperCase(), `${KEY_ID}0`, "not-a-key-id"])(
+    "is refused when it is '%s', and nothing changes",
+    async (containedKeyId) => {
+      await register(v1Registration);
+      const { access_token } = await signIn();
+      const { unlockData, ...rest } = request();
+
+      const response = await change(access_token, {
+        ...rest,
+        unlockData: { ...unlockData, containedKeyId },
+      });
+
+      expect(response.status).toBe(400);
+      expect(await messageOf(response)).toContain("containedKeyId");
+      const after = await signIn();
+      expect(after).toMatchObject({ Key: "wrapped-user-key", Kdf: 0 });
+      expect(after.UserDecryptionOptions).not.toHaveProperty("userKeyId");
+    },
+  );
+
   it("is not lost when a client reports it at the same time", async () => {
     await register(v1Registration);
     const { access_token } = await signIn();

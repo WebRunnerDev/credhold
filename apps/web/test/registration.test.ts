@@ -307,6 +307,10 @@ describe("a request that cannot make a working account", () => {
       "with a blank wrapped key",
       { masterPasswordUnlock: { ...masterPasswordUnlock, masterKeyWrappedUserKey: " " } },
     ],
+    [
+      "with a malformed id of the user key",
+      { masterPasswordUnlock: { ...masterPasswordUnlock, containedKeyId: "not-a-key-id" } },
+    ],
     ["without a password hash", { masterPasswordAuthentication: { kdf, salt: EMAIL } }],
     [
       "with two different KDFs",

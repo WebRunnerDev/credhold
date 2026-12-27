@@ -21,6 +21,9 @@ export const email = z
 
 export const name = z.string().max(50);
 
+/** The id of a user key, as the SDK writes it. Clients cannot open an account with any other. */
+export const keyId = z.string().regex(/^[0-9a-f]{32}$/);
+
 // Nothing weaker than Vaultwarden takes, and nothing slower than the official server does.
 const kdf = inEitherCase(
   z.discriminatedUnion("kdfType", [
@@ -53,7 +56,7 @@ export const masterPasswordUnlock = looseObject({
   salt: z.string(),
   masterKeyWrappedUserKey: opaque,
   /** The id of the user key. Clients expect it back at sign-in. */
-  containedKeyId: z.string().nullish(),
+  containedKeyId: keyId.nullish(),
 });
 
 export type MasterPasswordUnlock = z.infer<typeof masterPasswordUnlock>;

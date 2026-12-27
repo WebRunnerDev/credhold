@@ -1,5 +1,7 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
+// Not the package's index, which would load the WASM of the SDK.
+import { NEW_ACCOUNT_KDF } from "../../../packages/crypto/src/account";
 import { EMAIL, messageOf, register, v2Registration } from "./accounts";
 import { sendAndSettle } from "./send";
 
@@ -59,9 +61,17 @@ describe("a registered email", () => {
 
 it("gives an unknown email the KDF that our web gives new accounts", async () => {
   await register();
+  const { kdfType, iterations, memory, parallelism } = NEW_ACCOUNT_KDF;
 
   for (const email of ["nobody@example.com", " NOBODY@example.com ", "bob@example.com"]) {
-    expect(await kdfOf(email)).toEqual(argon2id);
+    expect(await kdfOf(email)).toEqual({
+      kdf: kdfType,
+      kdfIterations: iterations,
+      kdfMemory: memory,
+      kdfParallelism: parallelism,
+      kdfSettings: NEW_ACCOUNT_KDF,
+      salt: null,
+    });
   }
 });
 
