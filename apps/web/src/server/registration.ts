@@ -5,10 +5,10 @@ import { z } from "zod";
 import {
   accountKeys,
   email,
+  findMismatch,
   masterPasswordAuthentication,
   masterPasswordUnlock,
   name,
-  sameKdf,
   userAsymmetricKeys,
 } from "./account-data";
 import { emailAllowlist, users } from "./db/schema";
@@ -48,14 +48,12 @@ const finishRequest = z
     userAsymmetricKeys: userAsymmetricKeys.nullish(),
   })
   .transform((request, check) => {
-    const { masterPasswordAuthentication: authentication, masterPasswordUnlock: unlock } = request;
-    // Clients derive both from one password, and sign-in gives them only one KDF and salt.
-    if (!sameKdf(authentication.kdf, unlock.kdf)) {
-      check.addIssue("The KDF of the password hash and of the user key must be the same");
-    }
-    if (authentication.salt !== request.email || unlock.salt !== request.email) {
-      check.addIssue("The salt must be the email");
-    }
+    const mismatch = findMismatch(
+      request.masterPasswordAuthentication,
+      request.masterPasswordUnlock,
+      request.email,
+    );
+    if (mismatch) check.addIssue(mismatch);
     const keys = request.accountKeys ?? request.userAsymmetricKeys;
     if (!keys) {
       check.addIssue("The account keys are missing");

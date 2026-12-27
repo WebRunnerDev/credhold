@@ -36,7 +36,7 @@ const kdf = inEitherCase(
 
 export type Kdf = z.infer<typeof kdf>;
 
-export const sameKdf = (a: Kdf, b: Kdf) =>
+const sameKdf = (a: Kdf, b: Kdf) =>
   a.kdfType === b.kdfType &&
   a.iterations === b.iterations &&
   (a.memory ?? null) === (b.memory ?? null) &&
@@ -57,6 +57,23 @@ export const masterPasswordUnlock = looseObject({
 });
 
 export type MasterPasswordUnlock = z.infer<typeof masterPasswordUnlock>;
+
+/**
+ * What is wrong with the two together, if anything. Clients derive both from one password, and
+ * sign-in gives them only one KDF and salt.
+ */
+export function findMismatch(
+  authentication: z.infer<typeof masterPasswordAuthentication>,
+  unlock: MasterPasswordUnlock,
+  accountEmail: string,
+): string | undefined {
+  if (!sameKdf(authentication.kdf, unlock.kdf)) {
+    return "The KDF of the password hash and of the user key must be the same";
+  }
+  if (authentication.salt !== accountEmail || unlock.salt !== accountEmail) {
+    return "The salt must be the email";
+  }
+}
 
 export const accountKeys = looseObject({
   publicKeyEncryptionKeyPair: looseObject({

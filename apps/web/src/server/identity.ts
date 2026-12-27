@@ -12,7 +12,6 @@ import {
 } from "./account-data";
 import { users } from "./db/schema";
 import { limitBody, ProtocolError, readBody } from "./protocol";
-import { serverKey } from "./server-keys";
 import { checkPassword, openSession, refreshSession } from "./sessions";
 
 // The answers follow Vaultwarden 1.38.0 (src/api/identity.rs, src/api/core/accounts.rs),
@@ -23,32 +22,21 @@ const smallBody = limitBody(16 * 1024);
 /** What a client asks before and at sign-in. Registration is in registration.ts. */
 export const identity = new Hono<{ Bindings: Env }>();
 
-/** What new accounts have: from the official clients, and from ours. */
-const COMMON_KDFS: readonly Kdf[] = [
-  { kdfType: 0, iterations: 600_000 },
-  { kdfType: 1, iterations: 6, memory: 32, parallelism: 4 },
-];
-
 /**
- * Always the same for one email, so that asking twice does not tell it from a registered one. Keyed,
- * so that nobody can compute it and compare.
+ * What our web gives new accounts: NEW_ACCOUNT_KDF in packages/crypto, which the server must not
+ * import. So an unknown email looks like an account of our web. An account with any other KDF, as the
+ * official clients create on this server, can be told from it.
  */
-async function unknownEmailKdf(env: Env, address: string): Promise<Kdf> {
-  const key = await serverKey(env, "kdf of an unknown email");
-  const tag = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(address));
-  return COMMON_KDFS[new DataView(tag).getUint32(0) % COMMON_KDFS.length] as Kdf;
-}
+const UNKNOWN_EMAIL_KDF: Kdf = { kdfType: 1, iterations: 6, memory: 32, parallelism: 4 };
 
 identity.on("POST", ["/accounts/prelogin", "/accounts/prelogin/password"], smallBody, async (c) => {
   const request = await readBody(c, z.object({ email }));
-  // Made for a registered email too, so that both take the same time and need the same secret.
-  const unknown = await unknownEmailKdf(c.env, request.email);
   const user = await drizzle(c.env.DB)
     .select({ unlock: users.masterPasswordUnlock })
     .from(users)
     .where(eq(users.email, request.email))
     .get();
-  const kdf = kdfAnswer(user?.unlock.kdf ?? unknown);
+  const kdf = kdfAnswer(user?.unlock.kdf ?? UNKNOWN_EMAIL_KDF);
   return c.json({
     kdf: kdf.kdfType,
     kdfIterations: kdf.iterations,

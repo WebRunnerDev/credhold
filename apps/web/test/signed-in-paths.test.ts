@@ -17,6 +17,7 @@ describe.each([
   ["PUT", "/api/accounts/profile"],
   ["POST", "/api/accounts/profile"],
   ["GET", "/api/accounts/keys"],
+  ["POST", "/api/accounts/kdf"],
   ["GET", "/api/sends"],
   ["POST", "/api/sends"],
   ["POST", "/api/sends/file/v2"],

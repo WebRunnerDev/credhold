@@ -2,9 +2,15 @@ import { and, eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
 import { z } from "zod";
-import { accountKeysAnswer, name } from "./account-data";
+import {
+  accountKeysAnswer,
+  findMismatch,
+  masterPasswordAuthentication,
+  masterPasswordUnlock,
+  name,
+} from "./account-data";
 import { type User, users } from "./db/schema";
-import { verifyPassword } from "./password-hash";
+import { hashPassword, verifyPassword } from "./password-hash";
 import { limitBody, ProtocolError, readBody } from "./protocol";
 import { revised } from "./revision";
 import { signedIn } from "./sessions";
@@ -75,12 +81,62 @@ accounts.get("/keys", signedIn, (c) => {
 /** In milliseconds. Clients ask for it before a sync, to skip one that would bring nothing new. */
 accounts.get("/revision-date", signedIn, (c) => c.json(c.var.session.user.revisedAt.getTime()));
 
+/** Asked again of a user who is signed in already. */
+async function confirmPassword(clientHash: string, user: User): Promise<void> {
+  if (!(await verifyPassword(clientHash, user))) throw new ProtocolError("Invalid password");
+}
+
 accounts.post("/verify-password", signedIn, smallBody, async (c) => {
   const { masterPasswordHash } = await readBody(c, z.object({ masterPasswordHash: z.string() }));
-  if (!(await verifyPassword(masterPasswordHash, c.var.session.user))) {
-    throw new ProtocolError("Invalid password");
-  }
+  await confirmPassword(masterPasswordHash, c.var.session.user);
   return c.json({ Object: "masterPasswordPolicy" });
+});
+
+const kdfRequest = z.object({
+  masterPasswordHash: z.string(),
+  authenticationData: masterPasswordAuthentication,
+  unlockData: masterPasswordUnlock,
+});
+
+/**
+ * The same master password under another KDF: another client hash, and the same user key wrapped
+ * anew. The security stamp stays, so no session ends.
+ */
+accounts.post("/kdf", signedIn, smallBody, async (c) => {
+  const { masterPasswordHash, authenticationData, unlockData } = await readBody(c, kdfRequest);
+  const { user } = c.var.session;
+  await confirmPassword(masterPasswordHash, user);
+  const mismatch = findMismatch(authenticationData, unlockData, user.email);
+  if (mismatch) throw new ProtocolError(mismatch);
+  const knownKeyId = user.masterPasswordUnlock.containedKeyId;
+  // Another key would make the whole vault unreadable. Older clients do not send the id.
+  if (knownKeyId && unlockData.containedKeyId && unlockData.containedKeyId !== knownKeyId) {
+    throw new ProtocolError("Invalid user key sent in master-password unlock data.");
+  }
+
+  const updated = await drizzle(c.env.DB)
+    .update(users)
+    .set({
+      ...(await hashPassword(authenticationData.masterPasswordAuthenticationHash)),
+      masterPasswordUnlock: {
+        ...unlockData,
+        containedKeyId: unlockData.containedKeyId || knownKeyId,
+      },
+      ...revised(),
+    })
+    .where(
+      and(
+        eq(users.id, user.id),
+        // Unless the password, or the id of the key, has been changed since they were read.
+        eq(users.passwordHash, user.passwordHash),
+        sql`json_extract(${users.masterPasswordUnlock}, '$.containedKeyId') IS ${knownKeyId ?? null}`,
+      ),
+    )
+    .returning({ id: users.id });
+  if (updated.length === 0) {
+    throw new ProtocolError("The account has been changed at the same time. Try again");
+  }
+  return c.body(null, 200);
 });
 
 const userKeyIdRequest = z.object({ userKeyId: z.string().regex(/^[0-9a-f]{32}$/) });

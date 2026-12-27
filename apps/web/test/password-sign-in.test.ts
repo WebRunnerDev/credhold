@@ -268,6 +268,29 @@ describe("a client too old for v2 accounts", () => {
   });
 });
 
+it.each([
+  ["missing", undefined],
+  ["empty", ""],
+  ["too short", "x".repeat(31)],
+])("fails when the server secret is %s, and says so in the console", async (_, AUTH_SECRET) => {
+  await register();
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+
+  try {
+    const response = await sendAndSettle(
+      "/identity/connect/token",
+      { method: "POST", body: new URLSearchParams(passwordForm) },
+      { AUTH_SECRET },
+    );
+
+    expect(response.status).toBe(500);
+    expect(await messageOf(response)).toBe("Internal server error");
+    expect(String(log.mock.calls[0]?.[1])).toContain("AUTH_SECRET");
+  } finally {
+    log.mockRestore();
+  }
+});
+
 describe("the server's hash of the password", () => {
   const hashOf = (salt: Buffer, iterations: number) =>
     pbkdf2Sync(CLIENT_HASH, salt, iterations, 32, "sha512").toString("base64");
