@@ -1,13 +1,15 @@
 import { env } from "cloudflare:workers";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
+// Not the package's index, which would load the WASM of the SDK.
+import { NEW_ACCOUNT_KDF } from "../../../packages/crypto/src/account";
 import { EMAIL, messageOf, register, v2Registration } from "./accounts";
 import { sendAndSettle } from "./send";
 
-const prelogin = (body: object, settings?: Partial<Env>, path = "/identity/accounts/prelogin") =>
-  sendAndSettle(path, { method: "POST", body: JSON.stringify(body) }, settings);
+const prelogin = (body: object, path = "/identity/accounts/prelogin") =>
+  sendAndSettle(path, { method: "POST", body: JSON.stringify(body) });
 
-const kdfOf = async (email: string, settings?: Partial<Env>): Promise<Record<string, unknown>> => {
-  const response = await prelogin({ email }, settings);
+const kdfOf = async (email: string): Promise<Record<string, unknown>> => {
+  const response = await prelogin({ email });
   expect(response.status).toBe(200);
   return response.json();
 };
@@ -33,10 +35,6 @@ beforeEach(async () => {
   await env.DB.exec("DELETE FROM users");
 });
 
-afterEach(() => {
-  vi.restoreAllMocks();
-});
-
 describe("a registered email", () => {
   it.each(["/identity/accounts/prelogin", "/identity/accounts/prelogin/password"])(
     "gets its KDF from %s, however it is typed",
@@ -44,7 +42,7 @@ describe("a registered email", () => {
       await register();
 
       for (const body of [{ email: EMAIL }, { Email: " ALICE@example.com " }]) {
-        expect(await (await prelogin(body, {}, path)).json()).toEqual(pbkdf2);
+        expect(await (await prelogin(body, path)).json()).toEqual(pbkdf2);
       }
     },
   );
@@ -61,29 +59,20 @@ describe("a registered email", () => {
   });
 });
 
-describe("an unknown email", () => {
-  const emails = Array.from({ length: 40 }, (_, i) => `nobody-${i}@example.com`);
-  const kdfsOf = async (settings?: Partial<Env>) => {
-    const kdfs = [];
-    for (const email of emails) kdfs.push(await kdfOf(email, settings));
-    return kdfs;
-  };
+it("gives an unknown email the KDF that our web gives new accounts", async () => {
+  await register();
+  const { kdfType, iterations, memory, parallelism } = NEW_ACCOUNT_KDF;
 
-  it("gets a KDF that new accounts have, and the same one every time", async () => {
-    const kdfs = await kdfsOf();
-
-    expect(kdfs).toContainEqual(pbkdf2);
-    expect(kdfs).toContainEqual(argon2id);
-    for (const kdf of kdfs) expect([pbkdf2, argon2id]).toContainEqual(kdf);
-    expect(await kdfsOf()).toEqual(kdfs);
-    expect(await kdfOf(" NOBODY-0@example.com ")).toEqual(kdfs[0]);
-  });
-
-  it("gets one that cannot be computed without the secret of the server", async () => {
-    const other = await kdfsOf({ AUTH_SECRET: "another-secret-of-a-sufficient-length" });
-
-    expect(other).not.toEqual(await kdfsOf());
-  });
+  for (const email of ["nobody@example.com", " NOBODY@example.com ", "bob@example.com"]) {
+    expect(await kdfOf(email)).toEqual({
+      kdf: kdfType,
+      kdfIterations: iterations,
+      kdfMemory: memory,
+      kdfParallelism: parallelism,
+      kdfSettings: NEW_ACCOUNT_KDF,
+      salt: null,
+    });
+  }
 });
 
 it("refuses a request without an email", async () => {
@@ -91,22 +80,4 @@ it("refuses a request without an email", async () => {
 
   expect(response.status).toBe(400);
   expect(await messageOf(response)).toContain("email");
-});
-
-describe("without a usable secret", () => {
-  it.each([
-    ["missing", undefined],
-    ["empty", ""],
-    ["too short", "x".repeat(31)],
-  ])("answers no one when it is %s, and says so in the console", async (_, AUTH_SECRET) => {
-    await register();
-    const log = vi.spyOn(console, "error").mockImplementation(() => {});
-
-    for (const email of [EMAIL, "bob@example.com"]) {
-      const response = await prelogin({ email }, { AUTH_SECRET });
-      expect(response.status).toBe(500);
-      expect(await messageOf(response)).toBe("Internal server error");
-    }
-    expect(String(log.mock.calls[0]?.[1])).toContain("AUTH_SECRET");
-  });
 });

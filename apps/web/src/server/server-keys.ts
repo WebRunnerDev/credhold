@@ -8,7 +8,7 @@ declare global {
 const MIN_LENGTH = 32;
 
 /** What the keys are for. A changed name makes everything signed with that key invalid. */
-type Purpose = "session token" | "kdf of an unknown email";
+type Purpose = "session token";
 
 /**
  * An HMAC key of its own for each purpose. Throws if the secret is not good enough: the server must

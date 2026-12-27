@@ -21,6 +21,9 @@ export const email = z
 
 export const name = z.string().max(50);
 
+/** The id of a user key, as the SDK writes it. Clients cannot open an account with any other. */
+export const keyId = z.string().regex(/^[0-9a-f]{32}$/);
+
 // Nothing weaker than Vaultwarden takes, and nothing slower than the official server does.
 const kdf = inEitherCase(
   z.discriminatedUnion("kdfType", [
@@ -36,7 +39,7 @@ const kdf = inEitherCase(
 
 export type Kdf = z.infer<typeof kdf>;
 
-export const sameKdf = (a: Kdf, b: Kdf) =>
+const sameKdf = (a: Kdf, b: Kdf) =>
   a.kdfType === b.kdfType &&
   a.iterations === b.iterations &&
   (a.memory ?? null) === (b.memory ?? null) &&
@@ -53,10 +56,27 @@ export const masterPasswordUnlock = looseObject({
   salt: z.string(),
   masterKeyWrappedUserKey: opaque,
   /** The id of the user key. Clients expect it back at sign-in. */
-  containedKeyId: z.string().nullish(),
+  containedKeyId: keyId.nullish(),
 });
 
 export type MasterPasswordUnlock = z.infer<typeof masterPasswordUnlock>;
+
+/**
+ * What is wrong with the two together, if anything. Clients derive both from one password, and
+ * sign-in gives them only one KDF and salt.
+ */
+export function findMismatch(
+  authentication: z.infer<typeof masterPasswordAuthentication>,
+  unlock: MasterPasswordUnlock,
+  accountEmail: string,
+): string | undefined {
+  if (!sameKdf(authentication.kdf, unlock.kdf)) {
+    return "The KDF of the password hash and of the user key must be the same";
+  }
+  if (authentication.salt !== accountEmail || unlock.salt !== accountEmail) {
+    return "The salt must be the email";
+  }
+}
 
 export const accountKeys = looseObject({
   publicKeyEncryptionKeyPair: looseObject({
