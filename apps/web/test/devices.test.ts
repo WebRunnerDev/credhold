@@ -55,7 +55,7 @@ it("lists the devices of the user and of nobody else", async () => {
   vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2027-01-10T12:00:00Z") });
   const { access_token, refresh_token } = await signIn();
   await env.DB.exec(
-    "INSERT INTO users SELECT 'bob', 'bob@example.com', name, master_password_hint, password_hash, password_salt, password_hash_algorithm, password_hash_iterations, master_password_unlock, account_keys, created_at, security_stamp FROM users",
+    "INSERT INTO users SELECT 'bob', 'bob@example.com', name, master_password_hint, password_hash, password_salt, password_hash_algorithm, password_hash_iterations, master_password_unlock, account_keys, created_at, security_stamp, revised_at FROM users",
   );
   // The same machine, so the same identifier.
   await signIn({ username: "bob@example.com", deviceName: "of Bob" });

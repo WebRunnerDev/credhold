@@ -2,18 +2,79 @@ import { and, eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
 import { z } from "zod";
-import { users } from "./db/schema";
+import { accountKeysAnswer } from "./account-data";
+import { type User, users } from "./db/schema";
 import { verifyPassword } from "./password-hash";
 import { limitBody, ProtocolError, readBody } from "./protocol";
+import { revised } from "./revision";
 import { signedIn } from "./sessions";
 
-// The answers follow Vaultwarden 1.38.0 (src/api/core/accounts.rs),
+// The answers follow Vaultwarden 1.38.0 (src/api/core/accounts.rs, src/db/models/user.rs),
 // https://github.com/dani-garcia/vaultwarden, licensed under AGPL-3.0.
 
 const smallBody = limitBody(16 * 1024);
 
 /** What a signed-in user does with the account. */
 export const accounts = new Hono<{ Bindings: Env }>();
+
+export const profileAnswer = (user: User) => ({
+  // Enabled. The others are for an invited and a disabled user.
+  _status: 0,
+  id: user.id,
+  name: user.name ?? user.email,
+  email: user.email,
+  // As in the session token. No mail is sent, so there is nothing to verify the email with.
+  emailVerified: true,
+  premium: true,
+  premiumFromOrganization: false,
+  culture: "en-US",
+  twoFactorEnabled: false,
+  key: user.masterPasswordUnlock.masterKeyWrappedUserKey,
+  privateKey: user.accountKeys.publicKeyEncryptionKeyPair.wrappedPrivateKey,
+  accountKeys: accountKeysAnswer(user.accountKeys),
+  // Clients compare it with the one in the session token and sign out when it differs.
+  securityStamp: user.securityStamp,
+  organizations: [],
+  organizationsNew: [],
+  providers: [],
+  providerOrganizations: [],
+  forcePasswordReset: false,
+  avatarColor: null,
+  usesKeyConnector: false,
+  creationDate: user.createdAt.toISOString(),
+  object: "profile",
+});
+
+accounts.get("/profile", signedIn, (c) => c.json(profileAnswer(c.var.session.user)));
+
+// As long a name as at registration.
+const profileRequest = z.object({ name: z.string().max(50) });
+
+accounts.on(["PUT", "POST"], "/profile", signedIn, smallBody, async (c) => {
+  const { name } = await readBody(c, profileRequest);
+  const user = await drizzle(c.env.DB)
+    .update(users)
+    .set({ name, ...revised() })
+    .where(eq(users.id, c.var.session.user.id))
+    .returning()
+    .get();
+  return c.json(profileAnswer(user));
+});
+
+accounts.get("/keys", signedIn, (c) => {
+  const { masterPasswordUnlock, accountKeys } = c.var.session.user;
+  const { publicKey, wrappedPrivateKey } = accountKeys.publicKeyEncryptionKeyPair;
+  return c.json({
+    key: masterPasswordUnlock.masterKeyWrappedUserKey,
+    publicKey,
+    privateKey: wrappedPrivateKey,
+    accountKeys: accountKeysAnswer(accountKeys),
+    object: "keys",
+  });
+});
+
+/** In milliseconds. Clients ask for it before a sync, to skip one that would bring nothing new. */
+accounts.get("/revision-date", signedIn, (c) => c.json(c.var.session.user.revisedAt.getTime()));
 
 accounts.post("/verify-password", signedIn, smallBody, async (c) => {
   const { masterPasswordHash } = await readBody(c, z.object({ masterPasswordHash: z.string() }));
@@ -34,7 +95,10 @@ accounts.post("/key-management/user-key-id", signedIn, smallBody, async (c) => {
   const unlock = users.masterPasswordUnlock;
   const updated = await drizzle(c.env.DB)
     .update(users)
-    .set({ masterPasswordUnlock: sql`json_set(${unlock}, '$.containedKeyId', ${userKeyId})` })
+    .set({
+      masterPasswordUnlock: sql`json_set(${unlock}, '$.containedKeyId', ${userKeyId})`,
+      ...revised(),
+    })
     .where(
       and(
         eq(users.id, c.var.session.user.id),

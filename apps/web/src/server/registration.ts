@@ -116,6 +116,7 @@ registration.post("/finish", async (c) => {
   await checkAllowed(c.env, request.email);
 
   const { masterPasswordAuthenticationHash } = request.masterPasswordAuthentication;
+  const now = new Date();
   const created = await drizzle(c.env.DB)
     .insert(users)
     .values({
@@ -127,7 +128,8 @@ registration.post("/finish", async (c) => {
       masterPasswordUnlock: request.masterPasswordUnlock,
       accountKeys: request.accountKeys,
       securityStamp: crypto.randomUUID(),
-      createdAt: new Date(),
+      createdAt: now,
+      revisedAt: now,
     })
     .onConflictDoNothing({ target: users.email })
     .returning({ id: users.id });

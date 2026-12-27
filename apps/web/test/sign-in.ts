@@ -42,9 +42,14 @@ export const claimsOf = (sessionToken: string) =>
 export const refresh = (refresh_token: string) =>
   askForTokens({ grant_type: "refresh_token", client_id: "cli", refresh_token });
 
-export const callApi = (path: string, sessionToken: string, body?: object) =>
+export const callApi = (
+  path: string,
+  sessionToken: string,
+  body?: object,
+  method = body ? "POST" : "GET",
+) =>
   sendAndSettle(path, {
-    method: body ? "POST" : "GET",
+    method,
     headers: { Authorization: `Bearer ${sessionToken}` },
     body: body && JSON.stringify(body),
   });

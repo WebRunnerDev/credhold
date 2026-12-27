@@ -55,6 +55,11 @@ export const users = sqliteTable("users", {
    */
   securityStamp: text("security_stamp").notNull().default(""),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  /**
+   * When anything that sync returns last changed. See revision.ts. Zero for accounts from before this
+   * column: nothing has changed since, and a client that has never synced does not look at it.
+   */
+  revisedAt: integer("revised_at", { mode: "timestamp_ms" }).notNull().default(sql`0`),
 });
 
 export type User = typeof users.$inferSelect;
