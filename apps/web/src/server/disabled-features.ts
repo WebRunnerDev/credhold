@@ -6,7 +6,7 @@ import { signedIn } from "./sessions";
 // So these paths answer as Vaultwarden 1.38.0 does with the feature turned off
 // (src/api/notifications.rs, src/api/icons.rs, src/api/core/sends.rs, src/api/core/ciphers.rs),
 // https://github.com/dani-garcia/vaultwarden, licensed under AGPL-3.0. Having a route also keeps
-// them out of the unknown path log.
+// them out of the unknown path log. Where attachments differ is noted below.
 
 export const disabledFeatures = new Hono<{ Bindings: Env }>();
 
@@ -38,7 +38,10 @@ disabledFeatures.on(["GET", "PUT", "DELETE"], "/api/sends/:id", signedIn, noSuch
 disabledFeatures.put("/api/sends/:id/remove-password", signedIn, noSuchSend);
 disabledFeatures.post("/api/sends/:id/file/:fileId", signedIn, noSuchSend);
 
-// USER_ATTACHMENT_LIMIT=0, for a user who has none.
+// USER_ATTACHMENT_LIMIT=0, for a user who has none. Not exact where Vaultwarden looks for the
+// record first, to add an attachment or to read one: there it answers "Cipher doesn't exist" when
+// there is none, and 404 to GET .../admin on a personal record. Here the answer is always about the
+// attachment.
 const ATTACHMENTS = "/api/ciphers/:id/attachment";
 
 disabledFeatures.on(

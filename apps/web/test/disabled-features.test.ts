@@ -5,7 +5,9 @@ import { sendAndSettle } from "./send";
 import { askForTokens, callApi, signIn } from "./sign-in";
 
 // The statuses and the texts are those of Vaultwarden 1.38.0 with ENABLE_WEBSOCKET=false,
-// DISABLE_ICON_DOWNLOAD=true, SENDS_ALLOWED=false and USER_ATTACHMENT_LIMIT=0.
+// DISABLE_ICON_DOWNLOAD=true, SENDS_ALLOWED=false and USER_ATTACHMENT_LIMIT=0. Except that adding
+// or reading an attachment gets the attachment answer here even where Vaultwarden would first refuse
+// the record.
 
 const ID = "bc020600-0000-4000-8000-000000000000";
 

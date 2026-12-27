@@ -2,7 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
 import { z } from "zod";
-import { accountKeysAnswer } from "./account-data";
+import { accountKeysAnswer, name } from "./account-data";
 import { type User, users } from "./db/schema";
 import { verifyPassword } from "./password-hash";
 import { limitBody, ProtocolError, readBody } from "./protocol";
@@ -47,8 +47,7 @@ export const profileAnswer = (user: User) => ({
 
 accounts.get("/profile", signedIn, (c) => c.json(profileAnswer(c.var.session.user)));
 
-// As long a name as at registration.
-const profileRequest = z.object({ name: z.string().max(50) });
+const profileRequest = z.object({ name });
 
 accounts.on(["PUT", "POST"], "/profile", signedIn, smallBody, async (c) => {
   const { name } = await readBody(c, profileRequest);

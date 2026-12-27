@@ -29,7 +29,13 @@ describe.each([
   ["POST", "/api/ciphers/1/attachment-admin"],
   ["POST", "/api/ciphers/1/attachment/v2"],
   ["GET", "/api/ciphers/1/attachment/2"],
+  ["POST", "/api/ciphers/1/attachment/2"],
   ["DELETE", "/api/ciphers/1/attachment/2"],
+  ["GET", "/api/ciphers/1/attachment/2/admin"],
+  ["DELETE", "/api/ciphers/1/attachment/2/admin"],
+  ["POST", "/api/ciphers/1/attachment/2/share"],
+  ["POST", "/api/ciphers/1/attachment/2/delete"],
+  ["POST", "/api/ciphers/1/attachment/2/delete-admin"],
 ])("%s %s", (method, path) => {
   it("is refused without a session token", async () => {
     const response = await sendAndSettle(path, { method });

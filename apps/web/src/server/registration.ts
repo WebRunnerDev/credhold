@@ -7,6 +7,7 @@ import {
   email,
   masterPasswordAuthentication,
   masterPasswordUnlock,
+  name,
   sameKdf,
   userAsymmetricKeys,
 } from "./account-data";
@@ -31,7 +32,7 @@ const EXPIRED =
 /** The keys of an account take about 15 KB. Far below the 2 MB that D1 lets a row have. */
 const MAX_BODY_BYTES = 256 * 1024;
 
-const startRequest = z.object({ email, name: z.string().max(50).nullish() });
+const startRequest = z.object({ email, name: name.nullish() });
 
 const clickedRequest = z.object({ email, emailVerificationToken: z.string() });
 

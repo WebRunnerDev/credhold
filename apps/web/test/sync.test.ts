@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { revokeAllSessions } from "../src/server/sessions";
 import { messageOf, register, toPascalCase, v1Registration } from "./accounts";
 import { callApi, claimsOf, signIn } from "./sign-in";
 
@@ -173,6 +174,17 @@ describe("the revision date", () => {
     await callApi("/api/accounts/key-management/user-key-id", access_token, { userKeyId });
 
     expect(await revision(access_token)).toBe(START + MINUTE);
+  });
+
+  it("moves when all sessions are revoked, as a client sees once it signs in again", async () => {
+    await register();
+    const { access_token } = await signIn();
+    vi.setSystemTime(START + MINUTE);
+
+    await revokeAllSessions(env.DB, claimsOf(access_token).sub);
+
+    vi.setSystemTime(START + 2 * MINUTE);
+    expect(await revision((await signIn()).access_token)).toBe(START + MINUTE);
   });
 });
 
