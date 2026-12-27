@@ -30,8 +30,8 @@ it("records the path, the method and the client of a request the server does not
 });
 
 it("keeps the body, the query string and every other header out of the log", async () => {
-  // The notification hub gets the access token in the query string.
-  await sendAndSettle("/notifications/hub?access_token=SECRET-query", {
+  // As the notification hub gets the session token.
+  await sendAndSettle("/notifications/nope?access_token=SECRET-query", {
     method: "POST",
     headers: {
       ...client,
@@ -45,13 +45,13 @@ it("keeps the body, the query string and every other header out of the log", asy
   });
 
   const log = await readLog();
-  expect(log).toMatchObject([{ path: "/notifications/hub", method: "POST" }]);
+  expect(log).toMatchObject([{ path: "/notifications/nope", method: "POST" }]);
   expect(JSON.stringify(log)).not.toContain("SECRET");
 });
 
 it.each([
   ["an id", "/api/ciphers/bc020600-0000-4000-8000-000000000000/new", "/api/ciphers/*/new"],
-  ["the site of a cipher", "/icons/intranet/icon.png", "/icons/*"],
+  ["the site of a cipher", "/icons/intranet/nope.png", "/icons/*"],
   ["an email", "/api/users/alice@example.com/keys", "/api/users/*/keys"],
   ["an encoded email", "/api/users/alice%40example.com", "/api/users/*"],
   ["the access id of a Send", "/api/sends/access/rg3iuoSxAkm2gqyxADRHmg", "/api/sends/access/*"],
@@ -95,9 +95,9 @@ it.each([
 });
 
 it("keeps one row for a repeated request and one for each client version", async () => {
-  await sendAndSettle("/notifications/hub", { headers: client });
-  await sendAndSettle("/notifications/hub", { headers: client });
-  await sendAndSettle("/notifications/hub", {
+  await sendAndSettle("/notifications/nope", { headers: client });
+  await sendAndSettle("/notifications/nope", { headers: client });
+  await sendAndSettle("/notifications/nope", {
     headers: { ...client, "Bitwarden-Client-Version": "2026.12.0" },
   });
 

@@ -7,6 +7,7 @@ import {
   email,
   masterPasswordAuthentication,
   masterPasswordUnlock,
+  name,
   sameKdf,
   userAsymmetricKeys,
 } from "./account-data";
@@ -31,7 +32,7 @@ const EXPIRED =
 /** The keys of an account take about 15 KB. Far below the 2 MB that D1 lets a row have. */
 const MAX_BODY_BYTES = 256 * 1024;
 
-const startRequest = z.object({ email, name: z.string().max(50).nullish() });
+const startRequest = z.object({ email, name: name.nullish() });
 
 const clickedRequest = z.object({ email, emailVerificationToken: z.string() });
 
@@ -116,6 +117,7 @@ registration.post("/finish", async (c) => {
   await checkAllowed(c.env, request.email);
 
   const { masterPasswordAuthenticationHash } = request.masterPasswordAuthentication;
+  const now = new Date();
   const created = await drizzle(c.env.DB)
     .insert(users)
     .values({
@@ -127,7 +129,8 @@ registration.post("/finish", async (c) => {
       masterPasswordUnlock: request.masterPasswordUnlock,
       accountKeys: request.accountKeys,
       securityStamp: crypto.randomUUID(),
-      createdAt: new Date(),
+      createdAt: now,
+      revisedAt: now,
     })
     .onConflictDoNothing({ target: users.email })
     .returning({ id: users.id });

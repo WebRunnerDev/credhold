@@ -5,6 +5,7 @@ import { sign, verify } from "hono/jwt";
 import { type Device, devices, type User, users } from "./db/schema";
 import { hashPassword, isOutdated, verifyPassword } from "./password-hash";
 import { ProtocolError } from "./protocol";
+import { revised } from "./revision";
 import { serverKey } from "./server-keys";
 
 // Who is behind a request, and for how long. A session belongs to a device: it begins with the
@@ -217,7 +218,10 @@ export async function revokeSession(
 export async function revokeAllSessions(db: D1Database, userId: string): Promise<void> {
   const database = drizzle(db);
   await database.batch([
-    database.update(users).set({ securityStamp: crypto.randomUUID() }).where(eq(users.id, userId)),
+    database
+      .update(users)
+      .set({ securityStamp: crypto.randomUUID(), ...revised() })
+      .where(eq(users.id, userId)),
     database.delete(devices).where(eq(devices.userId, userId)),
   ]);
 }

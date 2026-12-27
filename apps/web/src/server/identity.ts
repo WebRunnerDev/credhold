@@ -151,6 +151,18 @@ identity.post("/connect/token", smallBody, async (c) => {
       });
     }
 
+    case "send_access":
+      // Whoever opens a link to a Send. There are none, see disabled-features.ts, and clients know
+      // from this answer to say so.
+      return c.json(
+        {
+          kind: "expected_server",
+          error: "invalid_grant",
+          send_access_error_type: "send_id_invalid",
+        },
+        404,
+      );
+
     default:
       throw new ProtocolError("This way to sign in is not supported");
   }

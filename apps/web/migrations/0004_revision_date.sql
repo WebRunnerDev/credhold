@@ -1,0 +1,1 @@
+ALTER TABLE `users` ADD `revised_at` integer DEFAULT 0 NOT NULL;

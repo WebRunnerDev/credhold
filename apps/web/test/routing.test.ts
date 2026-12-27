@@ -26,9 +26,9 @@ describe("routing between the server API and the pages", () => {
     "/credhold/v1",
     "/credhold/v1/nope",
     "/notifications",
-    "/notifications/hub",
+    "/notifications/nope",
     "/icons",
-    "/icons/example.com/icon.png",
+    "/icons/example.com/nope.png",
   ])("answers the unknown server path %s from Hono", async (path) => {
     const response = await send(path);
 

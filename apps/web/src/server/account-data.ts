@@ -19,6 +19,8 @@ export const email = z
   .max(256)
   .regex(/^[^\s@]+@[^\s@]+$/, "Not an email address");
 
+export const name = z.string().max(50);
+
 // Nothing weaker than Vaultwarden takes, and nothing slower than the official server does.
 const kdf = inEitherCase(
   z.discriminatedUnion("kdfType", [
