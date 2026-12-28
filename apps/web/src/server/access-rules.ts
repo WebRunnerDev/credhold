@@ -55,6 +55,12 @@ export const ACCESS_RULES: Record<string, AccessRule> = {
   "POST /api/accounts/kdf": "signed in",
   "POST /api/accounts/key-management/user-key-id": "signed in",
 
+  "GET /api/two-factor": "signed in",
+  "POST /api/two-factor/get-authenticator": "signed in",
+  "PUT /api/two-factor/authenticator": "signed in",
+  "DELETE /api/two-factor/authenticator": "signed in",
+  "POST /api/two-factor/get-recover": "signed in",
+
   "GET /api/ciphers": "signed in",
   "POST /api/ciphers": "signed in",
   "GET /api/ciphers/:id{[0-9a-f-]{36}}": "own record",

@@ -35,7 +35,7 @@ export const profileAnswer = (user: User) => ({
   premium: true,
   premiumFromOrganization: false,
   culture: "en-US",
-  twoFactorEnabled: false,
+  twoFactorEnabled: user.totpSecret !== null,
   key: user.masterPasswordUnlock.masterKeyWrappedUserKey,
   privateKey: user.accountKeys.publicKeyEncryptionKeyPair.wrappedPrivateKey,
   accountKeys: accountKeysAnswer(user.accountKeys),
@@ -83,7 +83,7 @@ accounts.get("/keys", signedIn, (c) => {
 accounts.get("/revision-date", signedIn, (c) => c.json(c.var.session.user.revisedAt.getTime()));
 
 /** Asked again of a user who is signed in already. */
-async function confirmPassword(clientHash: string, user: User): Promise<void> {
+export async function confirmPassword(clientHash: string, user: User): Promise<void> {
   if (!(await verifyPassword(clientHash, user))) throw new ProtocolError("Invalid password");
 }
 

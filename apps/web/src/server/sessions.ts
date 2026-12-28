@@ -6,6 +6,7 @@ import { type Device, devices, type User, users } from "./db/schema";
 import { hashPassword, isOutdated, verifyPassword } from "./password-hash";
 import { ProtocolError } from "./protocol";
 import { revised } from "./revision";
+import type { Remembering } from "./second-factor";
 import { serverKey } from "./server-keys";
 
 // Who is behind a request, and for how long. A session belongs to a device: it begins with the
@@ -109,12 +110,16 @@ async function tokensAnswer(
   };
 }
 
-/** Begins a session of a user whose password has been checked. Ends the one the device had. */
+/**
+ * Begins a session of a user whose password and second factor have been checked. Ends the one the
+ * device had.
+ */
 export async function openSession(
   env: Env,
   user: User,
   { identifier, name, type }: Pick<Device, "identifier" | "name" | "type">,
   client: ClientInfo,
+  remembering: Remembering,
 ) {
   const refreshToken = Buffer.from(
     crypto.getRandomValues(new Uint8Array(REFRESH_TOKEN_BYTES)),
@@ -130,6 +135,7 @@ export async function openSession(
     refreshTokenHash: await hashRefreshToken(refreshToken),
     refreshTokenExpiresAt: refreshTokenExpiry(type),
     lastActiveAt: now,
+    ...remembering,
   };
   const device = await drizzle(env.DB)
     .insert(devices)

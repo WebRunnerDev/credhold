@@ -6,8 +6,8 @@ own web vault and a CLI for developers and AI agents.
 **Status: early.** The server can register an account, sign it in with the master password and sync,
 but the vault is always empty: there is nothing to store records and folders in yet. What works
 today: one Worker that serves an empty page and answers the server paths, registration, sign-in,
-sessions, the profile, a change of the KDF and sync by the Bitwarden protocol, a database, a log of
-the paths that clients asked for and the server does not have, and the checks below.
+sessions, TOTP, the profile, a change of the KDF and sync by the Bitwarden protocol, a database, a
+log of the paths that clients asked for and the server does not have, and the checks below.
 
 ## Layout
 
@@ -51,11 +51,13 @@ commit the new migration. Migrations only ever add; never edit one that is alrea
 
 ## The server secret
 
-`AUTH_SECRET` is a random string of at least 32 characters. The key that signs session tokens comes
-from it. There is no default: without it, or with a shorter one, the server refuses every sign-in
-with an internal error and names `AUTH_SECRET` in the console. It is a Worker secret and not a row
-in the database, so that a stolen backup is not enough to forge a token. Locally it is in
-`apps/web/.dev.vars`. On staging, set it once, before the first deployment that needs it:
+`AUTH_SECRET` is a random string of at least 32 characters. The keys that sign session tokens and
+encrypt TOTP secrets and recovery codes come from it. There is no default: without it, or with a
+shorter one, the server refuses every sign-in with an internal error and names `AUTH_SECRET` in the
+console. It is a Worker secret and not a row in the database, so that a stolen backup is not enough
+to forge a token or to make TOTP codes. Keep a copy of it outside Cloudflare, apart from the
+backups: without it nobody can sign in with a TOTP code. Locally it is in `apps/web/.dev.vars`. On
+staging, set it once, before the first deployment that needs it:
 
 ```sh
 cd apps/web
@@ -75,6 +77,31 @@ bun run wrangler d1 execute DB --remote --config dist/server/wrangler.staging.js
 ```
 
 If the secret itself has leaked, set a new one first, then end the sessions.
+
+A new value also makes the stored TOTP secrets unreadable, so an account with TOTP can no longer sign
+in with a code: the server answers with an internal error and names `AUTH_SECRET` in the console. Such
+a user signs in with the recovery code, which still works and turns TOTP off, and then turns it on
+again.
+
+The recovery codes of accounts without TOTP become unreadable too, and the server answers with an
+internal error when such a user asks for theirs, even after turning TOTP on again. So always clear
+them right after changing the secret; the user gets a new one on turning TOTP on. On staging:
+
+```sh
+cd apps/web
+bun run deploy:config staging   # after a build
+bun run wrangler d1 execute DB --remote --config dist/server/wrangler.staging.json \
+  --command "UPDATE users SET recovery_code = NULL, recovery_code_hash = NULL WHERE totp_secret IS NULL"
+```
+
+For a user with TOTP who has no recovery code at hand, turn TOTP off by hand:
+
+```sh
+cd apps/web
+bun run deploy:config staging   # after a build
+bun run wrangler d1 execute DB --remote --config dist/server/wrangler.staging.json \
+  --command "UPDATE users SET totp_secret = NULL, recovery_code = NULL, recovery_code_hash = NULL WHERE email = 'alice@example.com'"
+```
 
 ## Registration
 
