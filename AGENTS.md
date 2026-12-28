@@ -21,6 +21,8 @@ Exceptions, in Russian: talking to the user; `CONTEXT.md`, `docs/adr/` and Notio
 
 Build every screen through the skill `zero-slop-design:apply-design`.
 
+A page of `apps/web` renders `Page` from `src/shell`, which gives it its title; the shell is already around it. Every text goes into both dictionaries in `src/i18n`, one file per area, and the type checker refuses a key that only one has.
+
 ## Server code
 
 The server is `packages/server`, deployed in the Worker of `apps/web`. New code goes into the area it is about:
