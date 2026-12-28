@@ -2,10 +2,9 @@ import { type Context, Hono } from "hono";
 import { z } from "zod";
 import { signedIn } from "../auth/signed-in";
 import { limitBody, readBody } from "../http/body";
-import { omitFields } from "../http/field-names";
-import { ProtocolError } from "../http/protocol-error";
-import { type FolderContent, MAX_CONTENT_BODY_BYTES } from "./content";
+import { MAX_CONTENT_BODY_BYTES } from "./content";
 import { folderAnswer } from "./folder-answer";
+import { folderRequest, readFolderRequest } from "./folder-request";
 import {
   createFolder,
   deleteFolder,
@@ -19,16 +18,7 @@ import { ID_PATH, MAX_IDS_BODY_BYTES } from "./ids";
 // The answers follow Vaultwarden 1.38.0 (src/api/core/folders.rs, src/db/models/folder.rs),
 // https://github.com/dani-garcia/vaultwarden, licensed under AGPL-3.0.
 
-const folderRequest = z.looseObject({ name: z.string().nullish() });
-
-/** Fields that are the server's to say, in lowercase. */
-const NOT_CONTENT = new Set(["id", "object", "revisiondate"]);
-
-async function readContent(c: Context): Promise<FolderContent> {
-  const request = await readBody(c, folderRequest);
-  if (!request.name?.trim()) throw new ProtocolError("The Name field is required.");
-  return omitFields(request, NOT_CONTENT);
-}
+const readContent = async (c: Context) => readFolderRequest(await readBody(c, folderRequest));
 
 const folderBody = limitBody(MAX_CONTENT_BODY_BYTES, 400);
 

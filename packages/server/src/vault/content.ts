@@ -3,7 +3,7 @@ import { ProtocolError } from "../http/protocol-error";
 /** Everything a client sends as the content of a record. See record-request.ts for what is not content. */
 export type RecordContent = Record<string, unknown>;
 
-/** The same for a folder. See folders.routes.ts. */
+/** The same for a folder. See folder-request.ts. */
 export type FolderContent = Record<string, unknown>;
 
 /**
