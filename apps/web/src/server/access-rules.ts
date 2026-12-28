@@ -1,8 +1,9 @@
 import { eq } from "drizzle-orm";
 import { records, type User } from "./db/schema";
 
-// Who may do what. Every rule of the server is here, and nowhere else: a new kind of subject or of
-// ownership is a new rule in this file.
+// The access rule of every route, and which records a user may reach. Not every check is here:
+// records.ts refuses the records of organizations, and answers `edit`, `viewPassword` and
+// `permissions` as for the user's own record. Both must change when a user may reach other records.
 
 type AccessRule =
   /** No session needed. */
@@ -79,5 +80,8 @@ export const ACCESS_RULES: Record<string, AccessRule> = {
   "GET /icons/:host/icon.png": "anyone",
 };
 
-/** The records that the user may read and change, as a condition for a query. Only their own. */
+/**
+ * The records that the user may reach, as a condition for a query. Only their own. It guards both
+ * reading and writing, so a record that the user may only read must not be let in here alone.
+ */
 export const ownRecords = (user: User) => eq(records.userId, user.id);

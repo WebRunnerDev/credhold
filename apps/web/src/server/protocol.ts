@@ -37,11 +37,11 @@ export function answerError(error: Error, c: Context): Response {
   return c.json(errorBody("Internal server error"), 500);
 }
 
-export const limitBody = (maxSize: number) =>
+export const limitBody = (maxSize: number, status: 400 | 413 = 413) =>
   bodyLimit({
     maxSize,
     onError: () => {
-      throw new ProtocolError("The request is too large", 413);
+      throw new ProtocolError("The request is too large", status);
     },
   });
 

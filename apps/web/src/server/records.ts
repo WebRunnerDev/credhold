@@ -9,7 +9,10 @@ import { createRecord, editRecord, listRecords, type NewRecord, readRecord } fro
 // src/db/models/cipher.rs), https://github.com/dani-garcia/vaultwarden, licensed under AGPL-3.0.
 // The protocol calls a record a cipher.
 
-/** The field with the content of each type, by the CipherType enum of the official clients. */
+/**
+ * The field with the content of each type, by the CipherType enum of the official clients. A copy of
+ * SECTIONS in packages/crypto/src/record-shape.ts, which the server must not import.
+ */
 const SECTIONS = {
   1: "login",
   2: "secureNote",
@@ -53,12 +56,8 @@ const NOT_CONTENT = new Set([
 const object = looseObject({});
 const objects = z.array(object).nullish();
 
-// Only what is needed to read the names in either case and to refuse what cannot be kept.
-const recordRequest = z.looseObject({
-  type: z.int().refine((type): type is RecordType => type in SECTIONS, "Invalid type"),
-  name: z.string().nullish(),
-  data: z.string().nullish(),
-  reprompt: z.literal([0, 1]).nullish(),
+/** The type check fails when a type has no schema here: its names would be kept as they were sent. */
+const sectionSchemas = {
   login: looseObject({ uris: objects, fido2Credentials: objects }).nullish(),
   secureNote: object.nullish(),
   card: object.nullish(),
@@ -67,6 +66,15 @@ const recordRequest = z.looseObject({
   bankAccount: object.nullish(),
   driversLicense: object.nullish(),
   passport: object.nullish(),
+} satisfies Record<(typeof SECTIONS)[RecordType], z.ZodType>;
+
+// Only what is needed to read the names in either case and to refuse what cannot be kept.
+const recordRequest = z.looseObject({
+  type: z.int().refine((type): type is RecordType => type in SECTIONS, "Invalid type"),
+  name: z.string().nullish(),
+  data: z.string().nullish(),
+  reprompt: z.literal([0, 1]).nullish(),
+  ...sectionSchemas,
   fields: objects,
   passwordHistory: objects,
   folderId: z.string().nullish(),
@@ -162,7 +170,7 @@ export const recordAnswer = ({ id, type, content, createdAt, revisedAt }: Stored
 });
 
 /** Twice what can be stored: escapes and spaces take more room in a body than in the vault. */
-const recordBody = limitBody(4_000_000);
+const recordBody = limitBody(4_000_000, 400);
 
 export const recordsApi = new Hono<{ Bindings: Env }>();
 

@@ -22,11 +22,13 @@ const MAX_CONTENT_BYTES = 2_000_000 - 1000;
 
 function checkSize(content: RecordContent): void {
   if (new TextEncoder().encode(JSON.stringify(content)).length > MAX_CONTENT_BYTES) {
-    throw new ProtocolError("The record is too large to be stored", 413);
+    // Not 413: the Android app shows the message of a 400 only.
+    throw new ProtocolError("The record is too large to be stored");
   }
 }
 
-// Clients take 404 for "deleted", and remove their copy.
+// Clients that read a record after a push notification take 404 for "deleted", and remove their copy.
+// They do not remove it when an edit gets 404.
 const noSuchRecord = () => new ProtocolError("Resource not found.", 404);
 
 export const listRecords = (db: D1Database, user: User): Promise<StoredRecord[]> =>

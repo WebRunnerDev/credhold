@@ -1,5 +1,7 @@
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// Not the package's index, which would load the WASM of the SDK.
+import { SECTIONS } from "../../../packages/crypto/src/record-shape";
 import { messageOf, register, toPascalCase } from "./accounts";
 import { callApi, claimsOf, signIn } from "./sign-in";
 
@@ -291,6 +293,16 @@ describe("fields", () => {
     expect(await succeed(send("POST", "/api/ciphers", body))).toMatchObject(content);
   });
 
+  it.each(Object.entries(SECTIONS))(
+    "of type %s, known to the crypto package, are taken in PascalCase inside %s",
+    async (type, section) => {
+      const content = { type: Number(type), name: "encrypted-name", [section]: { someField: "x" } };
+      const body = inPascalCase(content) as object;
+
+      expect(await succeed(send("POST", "/api/ciphers", body))).toMatchObject(content);
+    },
+  );
+
   it("that are the server's to say cannot be set", async () => {
     const claimed = {
       id: "00000000-0000-4000-8000-000000000000",
@@ -369,7 +381,8 @@ describe("a record is refused", () => {
     ];
 
     for (const response of responses) {
-      expect(response.status).toBe(413);
+      // The Android app shows the message of a 400 only.
+      expect(response.status).toBe(400);
       expect(await messageOf(response)).toContain("too large");
     }
     expect(await synced()).toEqual([current]);
