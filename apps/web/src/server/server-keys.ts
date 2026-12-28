@@ -7,11 +7,24 @@ declare global {
 
 const MIN_LENGTH = 32;
 
-/** What the keys are for. A changed name makes everything signed with that key invalid. */
-type Purpose = "session token";
+const SIGNING = { name: "HMAC", hash: "SHA-256", length: 256 };
+const SEALING = { name: "AES-GCM", length: 256 };
 
 /**
- * An HMAC key of its own for each purpose. Throws if the secret is not good enough: the server must
+ * What the keys are for. A changed name makes everything signed with that key invalid, and everything
+ * sealed with it unreadable.
+ */
+const ALGORITHMS = {
+  "session token": SIGNING,
+  "user verification token": SIGNING,
+  "TOTP secret": SEALING,
+  "recovery code": SEALING,
+};
+
+type Purpose = keyof typeof ALGORITHMS;
+
+/**
+ * A key of its own for each purpose. Throws if the secret is not good enough: the server must
  * not work with a key that can be guessed.
  */
 export async function serverKey({ AUTH_SECRET }: Env, purpose: Purpose): Promise<CryptoKey> {
@@ -28,8 +41,8 @@ export async function serverKey({ AUTH_SECRET }: Env, purpose: Purpose): Promise
   return crypto.subtle.deriveKey(
     { name: "HKDF", hash: "SHA-256", salt: new Uint8Array(), info: encoder.encode(purpose) },
     secret,
-    { name: "HMAC", hash: "SHA-256", length: 256 },
+    ALGORITHMS[purpose],
     false,
-    ["sign", "verify"],
+    ALGORITHMS[purpose] === SIGNING ? ["sign", "verify"] : ["encrypt", "decrypt"],
   );
 }

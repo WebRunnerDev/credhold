@@ -13,6 +13,7 @@ import { recordsApi } from "./records";
 import { registration } from "./registration";
 import { service } from "./service";
 import { sync } from "./sync";
+import { twoFactor } from "./two-factor";
 import { recordUnknownPath } from "./unknown-paths";
 
 export const app = new Hono<{ Bindings: Env }>();
@@ -35,6 +36,7 @@ app.route("/api", service);
 app.route("/api", sync);
 app.route("/api/devices", devicesApi);
 app.route("/api/accounts", accounts);
+app.route("/api/two-factor", twoFactor);
 app.route("/api/ciphers", recordsApi);
 app.route("/api/folders", foldersApi);
 app.route("/", disabledFeatures);

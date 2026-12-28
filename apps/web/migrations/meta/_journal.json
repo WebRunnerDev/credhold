@@ -50,6 +50,13 @@
       "when": 1798439093470,
       "tag": "0006_folders_and_favorites",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1798450750759,
+      "tag": "0007_totp",
+      "breakpoints": true
     }
   ]
 }

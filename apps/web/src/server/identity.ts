@@ -12,6 +12,7 @@ import {
 } from "./account-data";
 import { users } from "./db/schema";
 import { limitBody, ProtocolError, readBody } from "./protocol";
+import { CODE_REQUIRED, checkSecondFactor } from "./second-factor";
 import { checkPassword, openSession, refreshSession } from "./sessions";
 
 // The answers follow Vaultwarden 1.38.0 (src/api/identity.rs, src/api/core/accounts.rs),
@@ -122,10 +123,17 @@ identity.post("/connect/token", smallBody, async (c) => {
       const user = await checkPassword(c.env.DB, address, required("password"));
       // Only now, so that a stranger does not learn which accounts are v2.
       checkClientVersion(user.accountKeys, device.type, c.req.header("Bitwarden-Client-Version"));
+      const passed = await checkSecondFactor(c.env, user, device.identifier, {
+        provider: optional("two_factor_provider"),
+        token: optional("two_factor_token"),
+        remember: optional("two_factor_remember") === "1",
+      });
+      if (!passed) return c.json(CODE_REQUIRED, 400);
       const unlock = user.masterPasswordUnlock;
       const kdf = kdfAnswer(unlock.kdf);
       return c.json({
-        ...(await openSession(c.env, user, device, client)),
+        ...(await openSession(c.env, user, device, client, passed.remembering)),
+        ...(passed.rememberToken ? { TwoFactorToken: passed.rememberToken } : {}),
         Key: unlock.masterKeyWrappedUserKey,
         PrivateKey: user.accountKeys.publicKeyEncryptionKeyPair.wrappedPrivateKey,
         Kdf: kdf.kdfType,

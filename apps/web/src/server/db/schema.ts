@@ -55,6 +55,17 @@ export const users = sqliteTable("users", {
    * which is as good as any other value: it is only ever compared.
    */
   securityStamp: text("security_stamp").notNull().default(""),
+  /** Null while TOTP is off. Sealed, see sealed.ts, so never the same twice even for one secret. */
+  totpSecret: text("totp_secret"),
+  /** The time step of the last code that was accepted. It and those before it are used up. */
+  totpLastStep: integer("totp_last_step"),
+  /**
+   * The recovery code, sealed to be shown again, and its SHA-256 to be checked. Both are null until
+   * TOTP is first turned on. They stay when it is turned off, so that a code written down is good for
+   * the next authenticator too.
+   */
+  recoveryCode: text("recovery_code"),
+  recoveryCodeHash: text("recovery_code_hash"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   /**
    * When anything that sync returns last changed. See revision.ts. Zero for accounts from before this
@@ -84,6 +95,9 @@ export const devices = sqliteTable(
     /** SHA-256. The token itself is never stored. */
     refreshTokenHash: text("refresh_token_hash").notNull().unique(),
     refreshTokenExpiresAt: integer("refresh_token_expires_at", { mode: "timestamp_ms" }).notNull(),
+    /** Set if the device is remembered: it signs in without a code. See second-factor.ts. */
+    rememberTokenHash: text("remember_token_hash"),
+    rememberTokenExpiresAt: integer("remember_token_expires_at", { mode: "timestamp_ms" }),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
     lastActiveAt: integer("last_active_at", { mode: "timestamp_ms" }).notNull(),
   },
