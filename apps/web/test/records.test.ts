@@ -323,12 +323,12 @@ describe("fields", () => {
     expect(created.id).not.toBe(claimed.id);
   });
 
-  it("of one user, favorite and archived, are answered as not set", async () => {
-    const own = { favorite: true, archivedDate: "2027-01-10T12:00:00.000Z" };
+  it("of the archive are answered as not set", async () => {
+    const archivedDate = "2027-01-10T12:00:00.000Z";
 
-    const created = await succeed(send("POST", "/api/ciphers", { ...login, ...own }));
+    const created = await succeed(send("POST", "/api/ciphers", { ...login, archivedDate }));
 
-    expect(created).toMatchObject({ favorite: false, archivedDate: null });
+    expect(created).toMatchObject({ archivedDate: null });
   });
 });
 
@@ -344,7 +344,6 @@ describe("a record is refused", () => {
     ["without the content of its type", { login: null }, "Data missing"],
     ["with the content of another type", { type: 3 }, "Data missing"],
     ["without a name", { name: " " }, "The Name field is required."],
-    ["with a folder, as there are none", { folderId: ID }, "Invalid folder"],
     ["of an organization", { organizationId: ID }, NO_ORGANIZATION],
     ["of an organization, from an iPhone", { organizationID: ID }, NO_ORGANIZATION],
     ["encrypted for another user", { encryptedFor: ID }, OTHER_USER],

@@ -1,9 +1,20 @@
 import { type Context, Hono } from "hono";
 import { z } from "zod";
-import type { StoredRecord, User } from "./db/schema";
-import { limitBody, looseObject, ProtocolError, readBody } from "./protocol";
+import type { User } from "./db/schema";
+import { ID_PATH, limitBody, looseObject, omitFields, ProtocolError, readBody } from "./protocol";
 import { signedIn } from "./sessions";
-import { createRecord, editRecord, listRecords, type NewRecord, readRecord } from "./vault";
+import {
+  createRecord,
+  editRecord,
+  listRecords,
+  MAX_CONTENT_BODY_BYTES,
+  MAX_IDS_BODY_BYTES,
+  moveRecords,
+  type NewRecord,
+  preferRecord,
+  readRecord,
+  type VaultRecord,
+} from "./vault";
 
 // The answers and the checks follow Vaultwarden 1.38.0 (src/api/core/ciphers.rs,
 // src/db/models/cipher.rs), https://github.com/dani-garcia/vaultwarden, licensed under AGPL-3.0.
@@ -68,6 +79,12 @@ const sectionSchemas = {
   passport: object.nullish(),
 } satisfies Record<(typeof SECTIONS)[RecordType], z.ZodType>;
 
+/** The iPhone app leaves it out for a record in no folder. Vaultwarden takes "" for that as well. */
+const folderId = z
+  .string()
+  .nullish()
+  .transform((id) => id || null);
+
 // Only what is needed to read the names in either case and to refuse what cannot be kept.
 const recordRequest = z.looseObject({
   type: z.int().refine((type): type is RecordType => type in SECTIONS, "Invalid type"),
@@ -77,7 +94,8 @@ const recordRequest = z.looseObject({
   ...sectionSchemas,
   fields: objects,
   passwordHistory: objects,
-  folderId: z.string().nullish(),
+  folderId,
+  favorite: z.boolean().nullish(),
   organizationId: z.string().nullish(),
   /** The name in the iOS app. */
   organizationID: z.string().nullish(),
@@ -112,11 +130,10 @@ function findFault(request: RecordRequest, user: User): string | undefined {
     if (!request.name?.trim()) return "The Name field is required.";
     if (!request[SECTIONS[request.type]]) return "Data missing";
   }
-  // There are no organizations and no folders yet, so nobody has any.
+  // There are no organizations yet, so nobody has any.
   if (request.organizationId || request.organizationID) {
     return "You don't have permission to add item to organization";
   }
-  if (request.folderId) return "Invalid folder";
 }
 
 async function readRequest(
@@ -126,19 +143,26 @@ async function readRequest(
   const request = await readBody(c, recordRequest);
   const fault = findFault(request, user);
   if (fault) throw new ProtocolError(fault);
-  const content = Object.fromEntries(
-    Object.entries(request).filter(([name]) => !NOT_CONTENT.has(name.toLowerCase())),
-  );
   const known = new Date(request.lastKnownRevisionDate ?? "");
   return {
     type: request.type,
-    content,
+    content: omitFields(request, NOT_CONTENT),
+    folderId: request.folderId,
+    favorite: request.favorite ?? undefined,
     // A date that cannot be read is as good as none.
     lastKnownRevisionDate: Number.isNaN(known.getTime()) ? undefined : known,
   };
 }
 
-export const recordAnswer = ({ id, type, content, createdAt, revisedAt }: StoredRecord) => ({
+export const recordAnswer = ({
+  id,
+  type,
+  content,
+  createdAt,
+  revisedAt,
+  folderId,
+  favorite,
+}: VaultRecord) => ({
   // Clients expect these to be there, whether or not they were sent.
   name: null,
   notes: null,
@@ -155,8 +179,8 @@ export const recordAnswer = ({ id, type, content, createdAt, revisedAt }: Stored
   // There is nothing to store these in yet.
   deletedDate: null,
   archivedDate: null,
-  folderId: null,
-  favorite: false,
+  folderId,
+  favorite,
   // Organizations and attachments are not supported.
   organizationId: null,
   collectionIds: [],
@@ -169,8 +193,7 @@ export const recordAnswer = ({ id, type, content, createdAt, revisedAt }: Stored
   object: "cipherDetails",
 });
 
-/** Twice what can be stored: escapes and spaces take more room in a body than in the vault. */
-const recordBody = limitBody(4_000_000, 400);
+const recordBody = limitBody(MAX_CONTENT_BODY_BYTES, 400);
 
 export const recordsApi = new Hono<{ Bindings: Env }>();
 
@@ -185,18 +208,32 @@ recordsApi.post("/", signedIn, recordBody, async (c) => {
   return c.json(recordAnswer(await createRecord(c.env.DB, user, request)));
 });
 
-/** Only the length of an id, so that "/organization-details" and the like stay unknown paths. */
-const ID = "/:id{[0-9a-f-]{36}}";
-
 /** Clients ask by the second path after a push notification or a change of attachments. */
-recordsApi.on("GET", [ID, `${ID}/details`], signedIn, async (c) =>
+recordsApi.on("GET", [ID_PATH, `${ID_PATH}/details`], signedIn, async (c) =>
   c.json(recordAnswer(await readRecord(c.env.DB, c.var.session.user, c.req.param("id")))),
 );
 
 /** Replaces the whole content: a field that is not sent is one that the client has removed. */
-recordsApi.put(ID, signedIn, recordBody, async (c) => {
+recordsApi.put(ID_PATH, signedIn, recordBody, async (c) => {
   const { user } = c.var.session;
   const { lastKnownRevisionDate, ...request } = await readRequest(c, user);
   const id = c.req.param("id");
   return c.json(recordAnswer(await editRecord(c.env.DB, user, id, request, lastKnownRevisionDate)));
+});
+
+const partialRequest = z.object({ folderId, favorite: z.boolean() });
+
+/** Sets only what the user has for themselves, so it needs no more than the right to read. */
+recordsApi.put(`${ID_PATH}/partial`, signedIn, recordBody, async (c) => {
+  const { user } = c.var.session;
+  const preferences = await readBody(c, partialRequest);
+  return c.json(recordAnswer(await preferRecord(c.env.DB, user, c.req.param("id"), preferences)));
+});
+
+const moveRequest = z.object({ ids: z.array(z.string()), folderId });
+
+recordsApi.put("/move", signedIn, limitBody(MAX_IDS_BODY_BYTES, 400), async (c) => {
+  const { ids, folderId } = await readBody(c, moveRequest);
+  await moveRecords(c.env.DB, c.var.session.user, ids, folderId);
+  return c.body(null, 200);
 });

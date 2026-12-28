@@ -4,6 +4,7 @@ import { accounts } from "./accounts";
 import { officialClientCors } from "./cors";
 import { devicesApi } from "./devices";
 import { disabledFeatures } from "./disabled-features";
+import { foldersApi } from "./folders";
 import { identity } from "./identity";
 import { lastNightlyRun } from "./nightly";
 import { PROTOCOL_PREFIXES } from "./prefixes";
@@ -35,6 +36,7 @@ app.route("/api", sync);
 app.route("/api/devices", devicesApi);
 app.route("/api/accounts", accounts);
 app.route("/api/ciphers", recordsApi);
+app.route("/api/folders", foldersApi);
 app.route("/", disabledFeatures);
 
 app.onError(answerError);

@@ -45,6 +45,9 @@ export const limitBody = (maxSize: number, status: 400 | 413 = 413) =>
     },
   });
 
+/** Only the length of an id, so that "/organization-details" and the like stay unknown paths. */
+export const ID_PATH = "/:id{[0-9a-f-]{36}}";
+
 /** Far above what any client sends, and far below what could exhaust the stack later. */
 const MAX_NESTING = 100;
 
@@ -103,3 +106,7 @@ export async function readBody<Schema extends z.ZodType>(
   const reason = issue?.message ?? "Invalid request";
   throw new ProtocolError(field ? `${field}: ${reason}` : reason);
 }
+
+/** The fields of a body that are to be kept. `names` are those that are not, in lowercase. */
+export const omitFields = (body: object, names: ReadonlySet<string>): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(body).filter(([name]) => !names.has(name.toLowerCase())));
