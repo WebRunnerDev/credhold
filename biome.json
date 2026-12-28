@@ -24,6 +24,36 @@
   },
   "overrides": [
     {
+      "includes": ["apps/web/src/**", "!apps/web/src/worker.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@credhold/server", "@credhold/server/**", "**/packages/server/**"],
+                    "message": "Only the Worker entry, src/worker.ts, imports the server. Everything else calls it over HTTP."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/server/src/**"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noImportCycles": { "level": "error", "options": { "ignoreTypes": false } }
+          }
+        }
+      }
+    },
+    {
       "includes": ["**/*.test.ts", "**/*.test.tsx"],
       "linter": { "rules": { "style": { "noExcessiveLinesPerFile": "off" } } }
     }

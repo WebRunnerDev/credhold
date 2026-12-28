@@ -21,6 +21,18 @@ Exceptions, in Russian: talking to the user; `CONTEXT.md`, `docs/adr/` and Notio
 
 Build every screen through the skill `zero-slop-design:apply-design`.
 
+## Server code
+
+The server is `packages/server`, deployed in the Worker of `apps/web`. New code goes into the area it is about:
+
+- `src/auth/`: sign-in, sessions, devices, the second factor.
+- `src/accounts/`: registration, the profile, the KDF.
+- `src/vault/`: records, folders, sync.
+- `src/system/`: answers about the server itself, disabled features, the unknown path log, nightly jobs.
+- `src/http/`: reading bodies, errors, CORS, the path prefixes. `src/db/`: the schema and the revision date; the migrations are in `migrations/`.
+
+A `*.routes.ts` file reads the request, calls a function and shapes the answer. Queries and rules go into modules beside it that do not import Hono (`hono/jwt` aside), and so does what two route files share: only `app.ts` imports route files. A new route also needs its row in `src/access-rules.ts`. The linter refuses import cycles in the package, types included, and the package itself anywhere in `apps/web/src` but `worker.ts`.
+
 ## File length
 
 A source file has at most 400 lines, tests aside; the linter checks it. Over the limit, split the file by what its parts do: a section or dialog of a screen into its own component, state into a hook, pure functions into a module. Do not raise the limit, suppress the rule or squeeze lines together to fit.

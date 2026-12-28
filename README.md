@@ -13,8 +13,9 @@ log of the paths that clients asked for and the server does not have, and the ch
 
 | Path | What it is |
 | --- | --- |
-| `apps/web` | The Worker: web vault pages (TanStack Start) and the server API (Hono), one deployment |
+| `apps/web` | The Worker: web vault pages (TanStack Start) and, from `packages/server`, the server, one deployment |
 | `apps/cli` | The `credhold` CLI (placeholder) |
+| `packages/server` | The server (Hono), its database schema and migrations; [where new code goes](AGENTS.md#server-code) |
 | `packages/design` | The values of `DESIGN.md` as a Tailwind theme, the fonts, and the check that code keeps to them |
 | `packages/api` | Schemas and types of the Credhold API |
 | `packages/crypto` | The only place allowed to use the vault encryption SDK; it creates and opens accounts, and encrypts records and folders |
@@ -38,7 +39,7 @@ Run these before pushing:
 
 ```sh
 bun run typecheck
-bun run lint        # also checks formatting; lint:fix applies the fixes
+bun run lint        # also checks formatting and what may import the server; lint:fix applies the fixes
 bun run design:check  # fails on a color, size, font or effect that DESIGN.md does not have
 bun run test        # two workers by default
 bun run build       # also fails if server code imports packages/crypto
@@ -56,8 +57,8 @@ uses a copy of the tool of the
 
 To try the production bundle locally, run `bun run build`, then `bun run --cwd apps/web preview`.
 
-After changing `apps/web/src/server/db/schema.ts`, run `bun run --cwd apps/web db:generate` and
-commit the new migration. Migrations only ever add; never edit one that is already merged.
+After changing `packages/server/src/db/schema.ts`, run `bun run --cwd packages/server db:generate`
+and commit the new migration. Migrations only ever add; never edit one that is already merged.
 
 ## The server secret
 
