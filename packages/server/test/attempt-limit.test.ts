@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
 import { CLIENT_HASH, EMAIL, messageOf, register, v2Registration } from "./accounts";
 import {
   codeFor,
@@ -137,6 +137,29 @@ describe("an email under attack from many addresses", () => {
     expect((await signInFrom(STRANGER)).status).toBe(200);
   });
 
+  it("gives them no more guesses for sending them all at once", async () => {
+    const addresses = Array.from({ length: 12 }, (_, i) => `192.0.2.${i}`);
+    const guesses = Array.from({ length: 4 }, () => addresses).flat();
+
+    const [answers, owner] = await Promise.all([
+      Promise.all(guesses.map(async (address) => messageOf(await signInFrom(address, WRONG)))),
+      signInFrom(OWNER),
+    ]);
+
+    // One after another: ten, all from one address at best, and then one from each of the other 11.
+    const checked = answers.filter((message) => message.includes("incorrect"));
+    expect(checked.length).toBeLessThanOrEqual(21);
+    expect(checked.length).toBeGreaterThanOrEqual(12);
+    expect(owner.status).toBe(200);
+  }, 20_000);
+
+  it("gets no attempt back when its owner signs in", async () => {
+    await attack();
+    await times(2, async () => expect((await signInFrom(OWNER)).status).toBe(200));
+
+    await expectRefused(await signInFrom("192.0.2.1"));
+  });
+
   it("does not stop these addresses from signing in with another email", async () => {
     await attack("bob@example.com");
 
@@ -187,6 +210,69 @@ describe("with TOTP on", () => {
     await expectRefused(await withCode(STRANGER, PROVIDER.authenticator, codeFor(key)));
     await expectRefused(await withCode(STRANGER, PROVIDER.recoveryCode, recoveryCode));
     expect((await withCode(OWNER, PROVIDER.authenticator, codeFor(key))).status).toBe(200);
+  });
+});
+
+describe("when an attempt cannot be given back", () => {
+  /** The database, but for the updates of attempts: they fail, with or without having been applied. */
+  const failingDatabase = (isApplied: boolean): Partial<Env> => {
+    const wrap = (statement: D1PreparedStatement): D1PreparedStatement =>
+      new Proxy(statement, {
+        get: (target, name) => {
+          if (name === "bind") return (...values: unknown[]) => wrap(target.bind(...values));
+          return async () => {
+            if (isApplied) await target.run();
+            throw new Error("D1 does not answer");
+          };
+        },
+      });
+    const prepare = (query: string) => {
+      const statement = env.DB.prepare(query);
+      return /^update "attempts"/i.test(query) ? wrap(statement) : statement;
+    };
+    return {
+      DB: new Proxy(env.DB, {
+        get: (target, name) => {
+          if (name === "prepare") return prepare;
+          const value = Reflect.get(target, name);
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      }),
+    };
+  };
+
+  let logged: MockInstance<typeof console.error>;
+
+  beforeEach(() => {
+    logged = vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    logged.mockRestore();
+  });
+
+  it("still signs in with a recovery code, which is spent by then", async () => {
+    const { access_token } = await signIn();
+    await turnOn(access_token);
+    const twoFactorToken = (await getRecoveryCode(access_token)) ?? "";
+    const code = { twoFactorProvider: PROVIDER.recoveryCode, twoFactorToken };
+
+    const response = await signInFrom(OWNER, code, failingDatabase(false));
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toHaveProperty("access_token");
+    expect(logged).toHaveBeenCalledOnce();
+  });
+
+  it("does not give it back twice if only the reply was lost", async () => {
+    await times(9, async (i) =>
+      expectWrong(await signInFrom(STRANGER, { username: `user${i}@example.com` })),
+    );
+
+    expect((await signInFrom(STRANGER, {}, failingDatabase(true))).status).toBe(200);
+
+    await expectWrong(await signInFrom(STRANGER, WRONG));
+    await expectRefused(await signInFrom(STRANGER));
   });
 });
 

@@ -1,4 +1,5 @@
-import { inArray, lte, sql } from "drizzle-orm";
+import { waitUntil } from "cloudflare:workers";
+import { DrizzleQueryError, inArray, lte, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { attempts } from "../db/schema";
 import { ProtocolError } from "../http/protocol-error";
@@ -94,14 +95,42 @@ interface Guesser {
 
 /**
  * Makes a guess at a password or a code unless there have been too many wrong ones. The attempt is
- * taken before the guess and given back if it was not wrong: among requests sent at once, no more get
- * to guess than there are attempts left.
+ * taken before the guess, for the address and for the email, and given back if it was not wrong: among
+ * requests sent at once, no more get to guess than if they had come one after another.
  */
-export async function limitGuesses<Result>(
+export function limitGuesses<Result>(
   env: Env,
-  { email, address }: Guesser,
+  guesser: Guesser,
   guess: () => Promise<Result>,
 ): Promise<Result> {
+  const guessing = takeAndGuess(env, guesser, guess);
+  // Or a client that hangs up could stop it halfway, before a right guess has given its attempt back.
+  // The caller handles a failure; here it would only be reported a second time.
+  waitUntil(guessing.catch(() => {}));
+  return guessing;
+}
+
+async function takeAndGuess<Result>(
+  env: Env,
+  guesser: Guesser,
+  guess: () => Promise<Result>,
+): Promise<Result> {
+  const taken = await takeAttempt(env, guesser);
+  let result: Result;
+  try {
+    result = await guess();
+  } catch (error) {
+    if (!(error instanceof WrongGuess)) await giveBack(env, taken);
+    throw error;
+  }
+  await giveBack(env, taken);
+  return result;
+}
+
+/** By how many milliseconds an attempt has moved the time of each row, by the key of the row. */
+type Taken = Record<string, number>;
+
+async function takeAttempt(env: Env, { email, address }: Guesser): Promise<Taken> {
   const { seconds, now, period, usedUpAfter } = readLimit(env);
   const [byAddress = "", byEmail = "", byBoth = ""] = await hashKeys(
     env,
@@ -109,55 +138,65 @@ export async function limitGuesses<Result>(
     ["email", email],
     ["email and address", email, address],
   );
+  const keys = [byAddress, byEmail, byBoth];
   const db = drizzle(env.DB);
 
   const isLaterThan = (key: string, time: number) =>
     sql`exists (select 1 from ${attempts} where key = ${key} and forgotten_at > ${time})`;
-  // One statement, so that no other request comes between the check and the write.
-  const taken = await db
-    .insert(attempts)
-    .select(
-      sql`select value, ${now + period} from json_each(${JSON.stringify([byAddress, byBoth])})
-        where not ${isLaterThan(byAddress, usedUpAfter)}
-        and not (${isLaterThan(byEmail, usedUpAfter)} and ${isLaterThan(byBoth, now)})`,
-    )
-    .onConflictDoUpdate({
-      target: attempts.key,
-      set: {
-        // For the two together only the last wrong guess matters.
-        forgottenAt: sql`case ${attempts.key} when ${byBoth} then ${now + period}
-          else max(${attempts.forgottenAt}, ${now}) + ${period} end`,
-      },
-    })
-    .returning({ key: attempts.key });
-  if (taken.length === 0) return refuse(seconds);
-
-  try {
-    const result = await guess();
-    await giveBack();
-    return result;
-  } catch (error) {
-    await (error instanceof WrongGuess ? countForEmail() : giveBack());
-    throw error;
-  }
-
-  function giveBack() {
-    return db
-      .update(attempts)
-      .set({ forgottenAt: sql`${attempts.forgottenAt} - ${period}` })
-      .where(inArray(attempts.key, [byAddress, byBoth]));
-  }
-
-  /** No further than the whole burst: the email is back to normal soon after the guessing ends. */
-  function countForEmail() {
-    return db
+  const start = sql`max(${attempts.forgottenAt}, ${now})`;
+  // A batch is one transaction, so no other request comes between the reading, the check and the write.
+  const [before, after] = await db.batch([
+    db.select().from(attempts).where(inArray(attempts.key, keys)),
+    db
       .insert(attempts)
-      .values({ key: byEmail, forgottenAt: new Date(now + period) })
+      .select(
+        sql`select value, ${now + period} from json_each(${JSON.stringify(keys)})
+          where not ${isLaterThan(byAddress, usedUpAfter)}
+          and not (${isLaterThan(byEmail, usedUpAfter)} and ${isLaterThan(byBoth, now)})`,
+      )
       .onConflictDoUpdate({
         target: attempts.key,
         set: {
-          forgottenAt: sql`min(max(${attempts.forgottenAt}, ${now}), ${usedUpAfter}) + ${period}`,
+          // The email goes no further than the whole burst, so that it is back to normal soon after the
+          // guessing ends. For the two together only the last wrong guess matters.
+          forgottenAt: sql`case ${attempts.key}
+            when ${byAddress} then ${start} + ${period}
+            when ${byEmail} then max(${attempts.forgottenAt}, min(${start}, ${usedUpAfter}) + ${period})
+            else max(${attempts.forgottenAt}, ${now + period}) end`,
         },
-      });
+      })
+      .returning(),
+  ]);
+  if (after.length === 0) return refuse(seconds);
+
+  const timeBefore = new Map(before.map((row) => [row.key, row.forgottenAt.getTime()]));
+  return Object.fromEntries(
+    after.map(({ key, forgottenAt }) => [
+      key,
+      forgottenAt.getTime() - Math.max(timeBefore.get(key) ?? now, now),
+    ]),
+  );
+}
+
+/**
+ * Takes back only what the attempt has added. That is less than a period for an email that was at its
+ * limit: with a whole one, every sign-in of the owner would let the attackers guess once more.
+ *
+ * Never fails: the guess has been made, and may have spent a code. Nor is it tried again, since it may
+ * have been done although the answer was lost. At worst the attempt stays used up for its period.
+ */
+async function giveBack(env: Env, taken: Taken): Promise<void> {
+  const added = sql`(select value from json_each(${JSON.stringify(taken)}) as added
+    where added.key = attempts.key)`;
+  try {
+    await drizzle(env.DB)
+      .update(attempts)
+      .set({ forgottenAt: sql`${attempts.forgottenAt} - ${added}` })
+      .where(inArray(attempts.key, Object.keys(taken)));
+  } catch (error) {
+    console.error(
+      "Could not give an attempt back",
+      error instanceof DrizzleQueryError ? error.cause : error,
+    );
   }
 }
