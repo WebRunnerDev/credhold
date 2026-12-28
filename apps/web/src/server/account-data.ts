@@ -1,12 +1,9 @@
 import { z } from "zod";
-import { inEitherCase } from "./protocol";
+import { inEitherCase, looseObject } from "./protocol";
 
 // What the server keeps of an account as the client sent it. The objects are loose: a field that we
 // do not know is stored and goes back to the client. Everything in them is opaque to the server
 // except the KDF and whether the keys are complete.
-
-const looseObject = <Shape extends z.ZodRawShape>(shape: Shape) =>
-  inEitherCase(z.looseObject(shape));
 
 /** Kept exactly as sent, so only checked for not being blank. */
 const opaque = z.string().regex(/\S/);

@@ -37,11 +37,11 @@ export function answerError(error: Error, c: Context): Response {
   return c.json(errorBody("Internal server error"), 500);
 }
 
-export const limitBody = (maxSize: number) =>
+export const limitBody = (maxSize: number, status: 400 | 413 = 413) =>
   bodyLimit({
     maxSize,
     onError: () => {
-      throw new ProtocolError("The request is too large", 413);
+      throw new ProtocolError("The request is too large", status);
     },
   });
 
@@ -71,6 +71,10 @@ function toCamelCase(value: unknown): unknown {
 /** An object inside a body whose fields we know. It needs this to have its names in either case. */
 export const inEitherCase = <Schema extends z.ZodType>(schema: Schema) =>
   z.preprocess(toCamelCase, schema);
+
+/** The same for an object that keeps the fields we do not know. */
+export const looseObject = <Shape extends z.ZodRawShape>(shape: Shape) =>
+  inEitherCase(z.looseObject(shape));
 
 /**
  * Reads a JSON body with field names in either case. The schema sees those of the body itself in
