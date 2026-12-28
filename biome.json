@@ -9,7 +9,7 @@
       "!tools/zero-slop-design",
       "!packages/design/src/theme.css",
       "!**/routeTree.gen.ts",
-      "!apps/web/migrations/meta",
+      "!packages/server/migrations/meta",
       "!packages/crypto/test-vectors"
     ]
   },
@@ -23,6 +23,36 @@
     }
   },
   "overrides": [
+    {
+      "includes": ["apps/web/src/**", "!apps/web/src/worker.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@credhold/server", "@credhold/server/**", "**/packages/server/**"],
+                    "message": "Only the Worker entry, src/worker.ts, imports the server. Everything else calls it over HTTP."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/server/src/**"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noImportCycles": { "level": "error", "options": { "ignoreTypes": false } }
+          }
+        }
+      }
+    },
     {
       "includes": ["**/*.test.ts", "**/*.test.tsx"],
       "linter": { "rules": { "style": { "noExcessiveLinesPerFile": "off" } } }

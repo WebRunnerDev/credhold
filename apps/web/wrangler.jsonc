@@ -19,7 +19,11 @@
   "version_metadata": { "binding": "VERSION" },
   // No database_id: this is the local database. Those of the servers are in environments/*.json.
   "d1_databases": [
-    { "binding": "DB", "database_name": "credhold", "migrations_dir": "migrations" }
+    {
+      "binding": "DB",
+      "database_name": "credhold",
+      "migrations_dir": "../../packages/server/migrations"
+    }
   ],
   "triggers": { "crons": ["0 3 * * *"] }
   // assets.run_worker_first is set in vite.config.ts, from the same list the Worker uses.

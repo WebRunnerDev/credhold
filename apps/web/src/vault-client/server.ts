@@ -18,7 +18,8 @@ export class Refusal extends VaultClientError {
   }
 }
 
-// The protocol has no codes for these two, only texts: src/server/sessions.ts and registration.ts.
+// The protocol has no codes for these two, only texts: auth/passwords.ts and
+// accounts/registration.ts in packages/server/src.
 export const WRONG_CREDENTIALS = "Username or password is incorrect. Try again";
 export const NOT_ALLOWED = "Registration not allowed or user already exists";
 

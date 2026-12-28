@@ -1,0 +1,59 @@
+import { type Context, Hono } from "hono";
+import { z } from "zod";
+import { signedIn } from "../auth/signed-in";
+import { limitBody, readBody } from "../http/body";
+import { MAX_CONTENT_BODY_BYTES } from "./content";
+import { folderAnswer } from "./folder-answer";
+import { folderRequest, readFolderRequest } from "./folder-request";
+import {
+  createFolder,
+  deleteFolder,
+  deleteFolders,
+  editFolder,
+  listFolders,
+  readFolder,
+} from "./folders";
+import { ID_PATH, MAX_IDS_BODY_BYTES } from "./ids";
+
+// The answers follow Vaultwarden 1.38.0 (src/api/core/folders.rs, src/db/models/folder.rs),
+// https://github.com/dani-garcia/vaultwarden, licensed under AGPL-3.0.
+
+const readContent = async (c: Context) => readFolderRequest(await readBody(c, folderRequest));
+
+const folderBody = limitBody(MAX_CONTENT_BODY_BYTES, 400);
+
+export const foldersApi = new Hono<{ Bindings: Env }>();
+
+foldersApi.get("/", signedIn, async (c) => {
+  const own = await listFolders(c.env.DB, c.var.session.user);
+  return c.json({ data: own.map(folderAnswer), object: "list", continuationToken: null });
+});
+
+foldersApi.post("/", signedIn, folderBody, async (c) => {
+  const content = await readContent(c);
+  return c.json(folderAnswer(await createFolder(c.env.DB, c.var.session.user, content)));
+});
+
+foldersApi.get(ID_PATH, signedIn, async (c) =>
+  c.json(folderAnswer(await readFolder(c.env.DB, c.var.session.user, c.req.param("id")))),
+);
+
+foldersApi.put(ID_PATH, signedIn, folderBody, async (c) => {
+  const content = await readContent(c);
+  const { user } = c.var.session;
+  return c.json(folderAnswer(await editFolder(c.env.DB, user, c.req.param("id"), content)));
+});
+
+foldersApi.delete(ID_PATH, signedIn, async (c) => {
+  await deleteFolder(c.env.DB, c.var.session.user, c.req.param("id"));
+  return c.body(null, 200);
+});
+
+const deletionRequest = z.object({ ids: z.array(z.string()) });
+
+/** Not in Vaultwarden: the web and the desktop app delete several folders at once by it. */
+foldersApi.delete("/", signedIn, limitBody(MAX_IDS_BODY_BYTES, 400), async (c) => {
+  const { ids } = await readBody(c, deletionRequest);
+  await deleteFolders(c.env.DB, c.var.session.user, ids);
+  return c.body(null, 200);
+});

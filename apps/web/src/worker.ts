@@ -1,10 +1,7 @@
+import { app } from "@credhold/server";
+import { runNightlyJobs } from "@credhold/server/nightly";
+import { isServerPath } from "@credhold/server/prefixes";
 import start from "@tanstack/react-start/server-entry";
-import { app } from "./server/app";
-import { runNightlyJobs } from "./server/nightly";
-import { SERVER_PREFIXES } from "./server/prefixes";
-
-const isServerPath = (pathname: string) =>
-  SERVER_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 
 export default {
   fetch(request, env, ctx) {

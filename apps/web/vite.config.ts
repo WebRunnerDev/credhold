@@ -1,10 +1,10 @@
 import { cloudflare } from "@cloudflare/vite-plugin";
+import { SERVER_PREFIXES } from "@credhold/server/prefixes";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { forbidCryptoInServer } from "./build/forbid-crypto-in-server";
-import { SERVER_PREFIXES } from "./src/server/prefixes";
 
 export default defineConfig({
   plugins: [
