@@ -344,7 +344,6 @@ describe("a record is refused", () => {
     ["without the content of its type", { login: null }, "Data missing"],
     ["with the content of another type", { type: 3 }, "Data missing"],
     ["without a name", { name: " " }, "The Name field is required."],
-    ["with a folder that does not exist", { folderId: ID }, "Invalid folder"],
     ["of an organization", { organizationId: ID }, NO_ORGANIZATION],
     ["of an organization, from an iPhone", { organizationID: ID }, NO_ORGANIZATION],
     ["encrypted for another user", { encryptedFor: ID }, OTHER_USER],

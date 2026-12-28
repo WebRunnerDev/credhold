@@ -1,15 +1,17 @@
 import { type Context, Hono } from "hono";
 import { z } from "zod";
 import type { User } from "./db/schema";
-import { ID_PATH, limitBody, looseObject, ProtocolError, readBody } from "./protocol";
+import { ID_PATH, limitBody, looseObject, omitFields, ProtocolError, readBody } from "./protocol";
 import { signedIn } from "./sessions";
 import {
   createRecord,
   editRecord,
   listRecords,
+  MAX_CONTENT_BODY_BYTES,
   MAX_IDS_BODY_BYTES,
+  moveRecords,
   type NewRecord,
-  preferRecords,
+  preferRecord,
   readRecord,
   type VaultRecord,
 } from "./vault";
@@ -141,13 +143,10 @@ async function readRequest(
   const request = await readBody(c, recordRequest);
   const fault = findFault(request, user);
   if (fault) throw new ProtocolError(fault);
-  const content = Object.fromEntries(
-    Object.entries(request).filter(([name]) => !NOT_CONTENT.has(name.toLowerCase())),
-  );
   const known = new Date(request.lastKnownRevisionDate ?? "");
   return {
     type: request.type,
-    content,
+    content: omitFields(request, NOT_CONTENT),
     folderId: request.folderId,
     favorite: request.favorite ?? undefined,
     // A date that cannot be read is as good as none.
@@ -194,8 +193,7 @@ export const recordAnswer = ({
   object: "cipherDetails",
 });
 
-/** Twice what can be stored: escapes and spaces take more room in a body than in the vault. */
-const recordBody = limitBody(4_000_000, 400);
+const recordBody = limitBody(MAX_CONTENT_BODY_BYTES, 400);
 
 export const recordsApi = new Hono<{ Bindings: Env }>();
 
@@ -228,15 +226,14 @@ const partialRequest = z.object({ folderId, favorite: z.boolean() });
 /** Sets only what the user has for themselves, so it needs no more than the right to read. */
 recordsApi.put(`${ID_PATH}/partial`, signedIn, recordBody, async (c) => {
   const { user } = c.var.session;
-  const id = c.req.param("id");
-  await preferRecords(c.env.DB, user, [id], await readBody(c, partialRequest));
-  return c.json(recordAnswer(await readRecord(c.env.DB, user, id)));
+  const preferences = await readBody(c, partialRequest);
+  return c.json(recordAnswer(await preferRecord(c.env.DB, user, c.req.param("id"), preferences)));
 });
 
 const moveRequest = z.object({ ids: z.array(z.string()), folderId });
 
 recordsApi.put("/move", signedIn, limitBody(MAX_IDS_BODY_BYTES, 400), async (c) => {
   const { ids, folderId } = await readBody(c, moveRequest);
-  await preferRecords(c.env.DB, c.var.session.user, ids, { folderId });
+  await moveRecords(c.env.DB, c.var.session.user, ids, folderId);
   return c.body(null, 200);
 });

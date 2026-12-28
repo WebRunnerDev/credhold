@@ -15,8 +15,13 @@ import { ProtocolError } from "./protocol";
 import { revised } from "./revision";
 
 // The records and folders of a user in D1. Whoever calls this knows neither the tables nor the limits
-// of D1, and need not think of the revision date of the user. A record or a folder that the user may
-// not reach is the same as one that does not exist.
+// of D1, and need not think of the revision date of the user.
+//
+// Asked for by its id, a record or a folder that the user may not reach is the same as one that does
+// not exist. A list of ids, and the folder of a record that is saved, tell the two apart: what does not
+// exist is passed over, since a client may not have synced since it was deleted, and what is another
+// user's refuses the request. That gives away only that an id is in use, and ids are random UUIDs, so
+// nobody can find one by guessing.
 
 /** Everything a client sends as the content of a record. See records.ts for what is not content. */
 export type RecordContent = Record<string, unknown>;
@@ -42,6 +47,15 @@ export type VaultRecord = StoredRecord & Required<Preferences>;
  * columns beside the content take under 200 of them.
  */
 const MAX_CONTENT_BYTES = 2_000_000 - 1000;
+
+/**
+ * The limit for a request with the content of a record or a folder: escapes and spaces take more room
+ * in a body than in the vault.
+ */
+export const MAX_CONTENT_BODY_BYTES = 2 * MAX_CONTENT_BYTES;
+
+/** The limit for a request with a list of ids. See `isOneOf`. */
+export const MAX_IDS_BODY_BYTES = 2_000_000;
 
 function checkSize(what: "record" | "folder", content: RecordContent | FolderContent): void {
   if (new TextEncoder().encode(JSON.stringify(content)).length > MAX_CONTENT_BYTES) {
@@ -77,21 +91,30 @@ export async function readRecord(db: D1Database, user: User, id: string): Promis
   return record;
 }
 
-/** Refuses a folder that the user does not have, before anything is written. */
-async function checkFolder(db: D1Database, user: User, id: string | null): Promise<void> {
+/**
+ * Refuses a folder of another user, before anything is written. One that does not exist is refused
+ * only if it `mustExist`: a client that has not synced since the folder was deleted still names it,
+ * and `setPreferences` then puts the record in no folder.
+ */
+async function checkFolder(
+  db: D1Database,
+  user: User,
+  id: string | null,
+  { mustExist = false } = {},
+): Promise<void> {
   if (id === null) return;
   const folder = await drizzle(db)
-    .select({ id: folders.id })
+    .select({ userId: folders.userId })
     .from(folders)
-    .where(and(ownFolders(user), eq(folders.id, id)))
+    .where(eq(folders.id, id))
     .get();
-  if (!folder) throw new ProtocolError("Invalid folder");
+  if (folder ? folder.userId !== user.id : mustExist) throw new ProtocolError("Invalid folder");
 }
 
 /**
  * The statement that sets the preferences of the user on the records that `which` selects. The
- * folder is looked up again: if it has been deleted since `checkFolder`, the records end up in no
- * folder, as if it were deleted right after.
+ * folder is looked up here again: if it does not exist, or has been deleted since `checkFolder`, the
+ * records end up in no folder.
  */
 const setPreferences = (
   database: DrizzleD1Database,
@@ -207,27 +230,71 @@ export async function editRecord(
 const isOneOf = (column: SQLiteColumn, ids: string[]) =>
   sql`${column} in (select value from json_each(${JSON.stringify(ids)}))`;
 
-/** The limit for a request with a list of ids. */
-export const MAX_IDS_BODY_BYTES = 2_000_000;
+/**
+ * Sets the preferences of the user on a record. Its content and its revision date stay: nobody's copy
+ * of it gets out of date.
+ */
+export async function preferRecord(
+  db: D1Database,
+  user: User,
+  id: string,
+  preferences: Preferences,
+): Promise<VaultRecord> {
+  await readRecord(db, user, id);
+  await checkFolder(db, user, preferences.folderId);
+  const database = drizzle(db);
+  const which = eq(records.id, id);
+  const [, , [current]] = await database.batch([
+    setPreferences(database, user, which, preferences),
+    database.update(users).set(revised()).where(eq(users.id, user.id)),
+    selectRecords(database, user, which),
+  ]);
+  // Deleted since it was read above.
+  if (!current) throw notFound();
+  return current;
+}
 
 /**
- * Sets the preferences of the user on all of these records, or on none if one of them is missing.
- * The content and the revision date of the records stay: nobody's copy of them gets out of date.
+ * Refuses a list of ids with one that the user may not reach, before anything is written. `own` is
+ * the condition for those they may. Ids that do not exist pass: the write does not find them either.
  */
-export async function preferRecords(
+async function checkIds(
+  db: D1Database,
+  table: typeof records | typeof folders,
+  own: SQL,
+  ids: string[],
+): Promise<void> {
+  // Not `not`: the owner of a record may be null, and then `own` is null as well.
+  const others = and(isOneOf(table.id, ids), sql`(${own}) is not true`);
+  if ((await drizzle(db).$count(table, others)) > 0) throw notFound();
+}
+
+/**
+ * Puts those of these records that exist in the folder, or none if one of them is another user's. As
+ * in `preferRecord`, the records themselves stay as they are.
+ */
+export async function moveRecords(
   db: D1Database,
   user: User,
   ids: string[],
-  preferences: Preferences,
+  folderId: string | null,
 ): Promise<void> {
   const database = drizzle(db);
-  const which = isOneOf(records.id, ids);
-  const own = await database.$count(records, and(ownRecords(user), which));
-  if (own !== new Set(ids).size) throw notFound();
-  await checkFolder(db, user, preferences.folderId);
+  const which = and(ownRecords(user), isOneOf(records.id, ids));
+  await checkIds(db, records, ownRecords(user), ids);
+  // Unlike an edit, a move is about nothing but the folder.
+  await checkFolder(db, user, folderId, { mustExist: true });
   await database.batch([
-    setPreferences(database, user, which, preferences),
-    database.update(users).set(revised()).where(eq(users.id, user.id)),
+    setPreferences(database, user, which, { folderId }),
+    database
+      .update(users)
+      .set(revised())
+      .where(
+        and(
+          eq(users.id, user.id),
+          exists(database.select({ id: records.id }).from(records).where(which)),
+        ),
+      ),
   ]);
 }
 
@@ -283,16 +350,33 @@ export async function editFolder(
   return edited;
 }
 
-/**
- * Deletes all of these folders, or none if one of them is missing. The records in them stay, in no
- * folder.
- */
-export async function deleteFolders(db: D1Database, user: User, ids: string[]): Promise<void> {
+/** Deletes the folders of the user that `ids` name, and tells how many there were. */
+async function deleteOwnFolders(db: D1Database, user: User, ids: string[]): Promise<number> {
   const database = drizzle(db);
   const which = and(ownFolders(user), isOneOf(folders.id, ids));
-  if ((await database.$count(folders, which)) !== new Set(ids).size) throw notFound();
-  await database.batch([
-    database.delete(folders).where(which),
-    database.update(users).set(revised()).where(eq(users.id, user.id)),
+  // The folders go last: once they are deleted, `which` no longer tells whether there were any.
+  const [, deleted] = await database.batch([
+    database
+      .update(users)
+      .set(revised())
+      .where(
+        and(
+          eq(users.id, user.id),
+          exists(database.select({ id: folders.id }).from(folders).where(which)),
+        ),
+      ),
+    database.delete(folders).where(which).returning({ id: folders.id }),
   ]);
+  return deleted.length;
+}
+
+/** Deletes a folder. The records in it stay, in no folder. */
+export async function deleteFolder(db: D1Database, user: User, id: string): Promise<void> {
+  if ((await deleteOwnFolders(db, user, [id])) === 0) throw notFound();
+}
+
+/** The same for those of these folders that exist, or for none if one of them is another user's. */
+export async function deleteFolders(db: D1Database, user: User, ids: string[]): Promise<void> {
+  await checkIds(db, folders, ownFolders(user), ids);
+  await deleteOwnFolders(db, user, ids);
 }

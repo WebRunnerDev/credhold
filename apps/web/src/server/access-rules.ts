@@ -11,9 +11,10 @@ type AccessRule =
   /** Needs a session (`signedIn`), and is about nothing but the user's own account. */
   | "signed in"
   /**
-   * Needs a session, and has the id of a record in the path, or a list of them in the body. Someone
-   * else's record gets the same answer as one that does not exist: `ownRecords` below keeps it out of
-   * the query. One such record in a list refuses the whole request.
+   * Needs a session, and has the id of a record in the path, or a list of them in the body. In the
+   * path, someone else's record gets the same answer as one that does not exist: `ownRecords` below
+   * keeps it out of the query. In a list, one such record refuses the whole request, while those that
+   * do not exist are skipped. The top of vault.ts tells why, and why the difference gives nothing away.
    */
   | "own record"
   /**

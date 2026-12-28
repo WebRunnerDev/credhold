@@ -207,6 +207,20 @@ describe("the folder and the favorite mark of a record", () => {
     expect(await revisionDate()).toBe(START + 5 * SECOND);
   });
 
+  // Another device deleted the folder, and this one has not synced since.
+  it("when the folder does not exist: no folder, and the record is saved", async () => {
+    const { id: folderId } = await createFolder();
+
+    const created = await create({ folderId: MISSING, favorite: true });
+    expect(created).toMatchObject({ folderId: null, favorite: true });
+    expect(await read(created.id)).toEqual(created);
+
+    const { id } = await create({ folderId });
+    const edited = await succeed(edit(id, { name: "encrypted-new", folderId: MISSING }));
+    expect(edited).toMatchObject({ name: "encrypted-new", folderId: null });
+    expect(await read(id)).toEqual(edited);
+  });
+
   it("does not outlive the folder, while the record does", async () => {
     const { id: folderId } = await createFolder();
     const created = await create({ folderId, favorite: true });
@@ -244,6 +258,25 @@ describe("a partial edit", () => {
 
     expect(edited).toMatchObject({ folderId: null, favorite: false });
     expect(await read(id)).toEqual(edited);
+  });
+
+  it("puts the record in no folder when the folder does not exist", async () => {
+    const { id: folderId } = await createFolder();
+    const { id } = await create({ folderId });
+
+    const edited = await succeed(editPartly(id, { folderId: MISSING, favorite: true }));
+
+    expect(edited).toMatchObject({ folderId: null, favorite: true });
+    expect(await read(id)).toEqual(edited);
+  });
+
+  it("is refused for a record that does not exist", async () => {
+    vi.setSystemTime(START + SECOND);
+
+    const request = editPartly(MISSING, { folderId: null, favorite: true });
+
+    await refused(request, 404, "Resource not found.");
+    expect(await revisionDate()).toBe(START);
   });
 
   it("is refused without the favorite mark, and changes nothing", async () => {
@@ -294,14 +327,37 @@ describe("a move of several records", () => {
     },
   );
 
-  it("moves none of them when one does not exist", async () => {
+  it("moves none of them into a folder that does not exist", async () => {
+    const { id: folderId } = await createFolder();
+    const created = await create({ folderId });
+    vi.setSystemTime(START + 5 * SECOND);
+
+    await refused(move({ ids: [created.id], folderId: MISSING }), 400, "Invalid folder");
+
+    expect(await read(created.id)).toEqual(created);
+    expect(await revisionDate()).toBe(START);
+  });
+
+  // Another device deleted them, and this one has not synced since.
+  it("skips the records that do not exist", async () => {
     const { id: folderId } = await createFolder();
     const created = await create();
     vi.setSystemTime(START + 5 * SECOND);
 
-    await refused(move({ ids: [created.id, MISSING], folderId }), 404, "Resource not found.");
+    await done(move({ ids: [MISSING, created.id], folderId }));
 
-    expect(await read(created.id)).toEqual(created);
+    expect((await synced()).ciphers).toEqual([{ ...created, folderId }]);
+    expect(await revisionDate()).toBe(START + 5 * SECOND);
+  });
+
+  it("succeeds and changes nothing when none of them exists", async () => {
+    const { id: folderId } = await createFolder();
+    const created = await create();
+    vi.setSystemTime(START + 5 * SECOND);
+
+    await done(move({ ids: [MISSING], folderId }));
+
+    expect((await synced()).ciphers).toEqual([created]);
     expect(await revisionDate()).toBe(START);
   });
 });
@@ -326,11 +382,24 @@ describe("a deletion of several folders", () => {
     expect(await revisionDate()).toBe(START + 5 * SECOND);
   });
 
-  it("deletes none of them when one does not exist", async () => {
-    const folder = await createFolder();
+  // Another device deleted them, and this one has not synced since.
+  it("skips the folders that do not exist", async () => {
+    const [folder, left] = [await createFolder(), await createFolder()];
+    vi.setSystemTime(START + 5 * SECOND);
 
-    await refused(deleteFolders([folder.id, MISSING]), 404, "Resource not found.");
+    await done(deleteFolders([MISSING, folder.id]));
+
+    expect((await synced()).folders).toEqual([left]);
+    expect(await revisionDate()).toBe(START + 5 * SECOND);
+  });
+
+  it("succeeds and changes nothing when none of them exists", async () => {
+    const folder = await createFolder();
+    vi.setSystemTime(START + 5 * SECOND);
+
+    await done(deleteFolders([MISSING]));
 
     expect((await synced()).folders).toEqual([folder]);
+    expect(await revisionDate()).toBe(START);
   });
 });

@@ -1,14 +1,16 @@
 import { type Context, Hono } from "hono";
 import { z } from "zod";
 import type { StoredFolder } from "./db/schema";
-import { ID_PATH, limitBody, ProtocolError, readBody } from "./protocol";
+import { ID_PATH, limitBody, omitFields, ProtocolError, readBody } from "./protocol";
 import { signedIn } from "./sessions";
 import {
   createFolder,
+  deleteFolder,
   deleteFolders,
   editFolder,
   type FolderContent,
   listFolders,
+  MAX_CONTENT_BODY_BYTES,
   MAX_IDS_BODY_BYTES,
   readFolder,
 } from "./vault";
@@ -24,9 +26,7 @@ const NOT_CONTENT = new Set(["id", "object", "revisiondate"]);
 async function readContent(c: Context): Promise<FolderContent> {
   const request = await readBody(c, folderRequest);
   if (!request.name?.trim()) throw new ProtocolError("The Name field is required.");
-  return Object.fromEntries(
-    Object.entries(request).filter(([name]) => !NOT_CONTENT.has(name.toLowerCase())),
-  );
+  return omitFields(request, NOT_CONTENT);
 }
 
 export const folderAnswer = ({ id, content, revisedAt }: StoredFolder) => ({
@@ -36,8 +36,7 @@ export const folderAnswer = ({ id, content, revisedAt }: StoredFolder) => ({
   object: "folder",
 });
 
-/** Twice what can be stored, as for records. */
-const folderBody = limitBody(4_000_000, 400);
+const folderBody = limitBody(MAX_CONTENT_BODY_BYTES, 400);
 
 export const foldersApi = new Hono<{ Bindings: Env }>();
 
@@ -62,7 +61,7 @@ foldersApi.put(ID_PATH, signedIn, folderBody, async (c) => {
 });
 
 foldersApi.delete(ID_PATH, signedIn, async (c) => {
-  await deleteFolders(c.env.DB, c.var.session.user, [c.req.param("id")]);
+  await deleteFolder(c.env.DB, c.var.session.user, c.req.param("id"));
   return c.body(null, 200);
 });
 

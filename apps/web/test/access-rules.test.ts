@@ -93,18 +93,18 @@ const aliceAndBob = async () => {
   return { alice, bob, folderId, recordId, createFor, vaultOf };
 };
 
-// By the path and not by the rule, so that a wrong rule cannot take a route out of the test. PUT
-// /ciphers/move and DELETE /folders have the ids in the body.
+// By the path and not by the rule, so that a wrong rule cannot take a route out of the test.
 const routesOn = (paths: RegExp) => Object.keys(ACCESS_RULES).filter((route) => paths.test(route));
 
+// The last one of each is the route with the ids in the body.
 describe.each([
-  ["record", "recordId", routesOn(/\/ciphers\/:|\/ciphers\/move$/)],
-  ["folder", "folderId", routesOn(/\/folders\/:|DELETE \/api\/folders$/)],
-] as const)("a %s of another user", (kind, idName, routes) => {
+  ["record", "recordId", routesOn(/\/ciphers\/:/), "PUT /api/ciphers/move"],
+  ["folder", "folderId", routesOn(/\/folders\/:/), "DELETE /api/folders"],
+] as const)("a %s of another user", (kind, idName, routes, bulkRoute) => {
   it("is under its rule on every route with the id of one", () => {
     const underTheRule = rules.filter(([, rule]) => rule === `own ${kind}`).map(([route]) => route);
 
-    expect(underTheRule).toEqual(routes);
+    expect(underTheRule.sort()).toEqual([...routes, bulkRoute].sort());
   });
 
   it.each(routes)("is the same as a missing one to %s", async (route) => {
@@ -126,6 +126,28 @@ describe.each([
     expect(answers).toEqual(await ask(MISSING));
     for (const { status } of answers) expect(status).toBeGreaterThanOrEqual(400);
     expect(await vaultOf(alice)).toEqual(before);
+  });
+
+  it(`among the ids of ${bulkRoute} refuses the whole request, and nothing changes`, async () => {
+    const { alice, bob, [idName]: alices, createFor, vaultOf } = await aliceAndBob();
+    const folderId = await createFor(bob, "/api/folders", folder);
+    const recordId = await createFor(bob, "/api/ciphers", { ...record, folderId });
+    const own = { folderId, recordId }[idName];
+    const stateOf = async (sessionToken: string) => {
+      const revisionDate = await callApi("/api/accounts/revision-date", sessionToken);
+      return [await vaultOf(sessionToken), await revisionDate.json()];
+    };
+    const before = [await stateOf(alice), await stateOf(bob)];
+
+    const [method = "", path = ""] = bulkRoute.split(" ");
+    for (const ids of [[alices], [own, alices], [own, MISSING, alices]]) {
+      const response = await callApi(path, bob, { ids, folderId: null }, method);
+
+      expect(response.status).toBe(404);
+      expect(await messageOf(response)).toBe("Resource not found.");
+    }
+
+    expect([await stateOf(alice), await stateOf(bob)]).toEqual(before);
   });
 });
 
