@@ -16,10 +16,11 @@ if (!isFresh) {
   console.error("theme.css is not what DESIGN.md gives. Run `bun run design:theme`.");
 }
 
-const findings = await checkFiles();
+const { files, findings } = await checkFiles();
 for (const { file, line, rule, text } of findings) {
   console.error(`${file}:${line} error ${rule} ${JSON.stringify(text)}: not in DESIGN.md`);
 }
-console.log(`Our own rules: ${findings.length} errors`);
+console.log(`Our own rules: ${files.length} files, ${findings.length} errors`);
 
-if (!isLinted || !isClean || !isFresh || findings.length > 0) process.exitCode = 1;
+if (!isLinted || !isClean || !isFresh || files.length === 0 || findings.length > 0)
+  process.exitCode = 1;

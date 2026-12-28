@@ -1,9 +1,18 @@
 import { parse, stringify } from "yaml";
 
+interface Typography {
+  fontFamily: string;
+  fontSize: string;
+  fontWeight: number;
+  lineHeight: number;
+  letterSpacing: string;
+}
+
 /** The part of DESIGN.md that our own code reads. The tool of the plugin checks the rest. */
 export interface Design {
   colors: Record<string, string>;
-  typography: Record<string, { fontWeight: number }>;
+  typography: Record<string, Typography>;
+  rounded: Record<string, string>;
   spacing: Record<string, string>;
   "x-zsd": {
     implementation: { "shadcn-map": Record<string, string> };
@@ -11,6 +20,8 @@ export interface Design {
     breakpoints: Record<string, string>;
     border: Record<string, string>;
     accessibility: Record<string, string>;
+    elevation: Record<string, string>;
+    modes: Record<string, { colors: Record<string, string> }>;
     motion: Record<string, unknown> & { effects: Record<string, Record<string, string>> };
   };
 }
