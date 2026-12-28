@@ -6,3 +6,15 @@
 @import "tailwindcss/utilities.css" layer(utilities);
 @import "./theme.css";
 @import "./base.css";
+
+/* dark: follows the mode that the user chose, as the theme does. */
+@custom-variant dark {
+  &:where(:root[data-mode="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-mode]) *) {
+      @slot;
+    }
+  }
+}

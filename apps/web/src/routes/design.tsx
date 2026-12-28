@@ -73,7 +73,7 @@ function DesignPage() {
         <Field id="secret" label="Password">
           <Input
             id="secret"
-            className="font-zsd-data-md"
+            className="font-zsd-data-lg text-zsd-data-lg zsd-md:font-zsd-data-md zsd-md:text-zsd-data-md"
             defaultValue="correct horse battery staple"
           />
         </Field>
