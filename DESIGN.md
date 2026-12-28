@@ -68,7 +68,6 @@ x-zsd:
       input: outline
       ring: focus
   unresolved:
-    - "Proposed: the durations, distances, and easing curves of motion. The developer selected motion for create, delete, and other actions, not the values."
     - "Missing: pictogram and site icon."
     - "Missing: paths of font files, components, and styles. The project has no interface code at this time."
     - "The focus color in the light mode is not the accent. The accent on light surfaces has a contrast of 1.17:1."
