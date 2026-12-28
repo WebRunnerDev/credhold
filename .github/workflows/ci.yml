@@ -27,6 +27,8 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
       - run: bun run lint
+      # Fails on a color, size, font or effect that DESIGN.md does not have
+      - run: bun run design:check
       - run: bun run test
       # Fails if server code imports the crypto package: apps/web/build/forbid-crypto-in-server.ts
       - run: bun run build

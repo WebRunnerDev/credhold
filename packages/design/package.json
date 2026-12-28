@@ -10,7 +10,8 @@
   },
   "scripts": {
     "typecheck": "tsc",
-    "theme": "bun build/write-theme.ts"
+    "theme": "bun build/write-theme.ts",
+    "check": "bun build/check.ts"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^6.0.1",

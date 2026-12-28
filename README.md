@@ -15,7 +15,7 @@ log of the paths that clients asked for and the server does not have, and the ch
 | --- | --- |
 | `apps/web` | The Worker: web vault pages (TanStack Start) and the server API (Hono), one deployment |
 | `apps/cli` | The `credhold` CLI (placeholder) |
-| `packages/design` | The values of `DESIGN.md` as a Tailwind theme, the fonts |
+| `packages/design` | The values of `DESIGN.md` as a Tailwind theme, the fonts, and the check that code keeps to them |
 | `packages/api` | Schemas and types of the Credhold API |
 | `packages/crypto` | The only place allowed to use the vault encryption SDK; it creates and opens accounts, and encrypts records and folders |
 
@@ -39,11 +39,12 @@ Run these before pushing:
 ```sh
 bun run typecheck
 bun run lint        # also checks formatting; lint:fix applies the fixes
+bun run design:check  # fails on a color, size, font or effect that DESIGN.md does not have
 bun run test        # two workers by default
 bun run build       # also fails if server code imports packages/crypto
 ```
 
-CI runs the same four commands in every pull request, then a dry run of the deployment.
+CI runs the same five commands in every pull request, then a dry run of the deployment.
 
 After changing `DESIGN.md`, run `bun run design:theme` and commit the new
 `packages/design/src/theme.css`. Never edit that file by hand. The page `/design` shows the controls

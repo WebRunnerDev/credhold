@@ -35,6 +35,7 @@ x-zsd:
     must-avoid:
       - Neon glow, glitch effects, scan lines.
       - Gradient blobs and glass surfaces.
+      - Shadows.
       - Illustrations of locks, shields, or keys. Generated images. Stock photos.
       - Emoji as icons.
       - The yellow of Cyberpunk 2077 and direct quotes of game interfaces.
@@ -49,6 +50,7 @@ x-zsd:
     font-assets: [packages/design/src/fonts.css]
     image-assets: []
     icon-assets: []
+    checks: [design-check.config.json, packages/design/build/check.ts]
     shadcn-map:
       background: surface
       foreground: on-surface
