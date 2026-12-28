@@ -16,6 +16,10 @@ In a PR description, the decisions section is `## Decide` and the rest goes unde
 
 Exceptions, in Russian: talking to the user; `CONTEXT.md`, `docs/adr/` and Notion, which stay in Russian, a new entry or ADR included.
 
+## File length
+
+A source file has at most 400 lines, tests aside; the linter checks it. Over the limit, split the file by what its parts do: a section or dialog of a screen into its own component, state into a hook, pure functions into a module. Do not raise the limit, suppress the rule or squeeze lines together to fit.
+
 ## Agent skills
 
 ### Issue tracker
