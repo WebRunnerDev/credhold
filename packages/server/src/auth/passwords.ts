@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { type User, users } from "../db/schema";
-import { ProtocolError } from "../http/protocol-error";
+import { limitGuesses, WrongGuess } from "./attempt-limit";
 import { hashPassword, isOutdated, verifyPassword } from "./password-hash";
 
 /**
@@ -16,7 +16,7 @@ export async function checkPassword(
   const user = await drizzle(db).select().from(users).where(eq(users.email, email)).get();
   if (!user) await hashPassword(clientHash);
   if (!user || !(await verifyPassword(clientHash, user))) {
-    throw new ProtocolError("Username or password is incorrect. Try again");
+    throw new WrongGuess("Username or password is incorrect. Try again");
   }
   if (isOutdated(user)) {
     await drizzle(db)
@@ -28,7 +28,21 @@ export async function checkPassword(
   return user;
 }
 
-/** Asked again of a user who is signed in already. */
-export async function confirmPassword(clientHash: string, user: User): Promise<void> {
-  if (!(await verifyPassword(clientHash, user))) throw new ProtocolError("Invalid password");
+/** What a signed-in user confirms an action with, and the address it came from. */
+export interface Confirmation {
+  clientHash: string;
+  address: string;
 }
+
+/**
+ * Asked again of a user who is signed in already. Limited together with sign-in, or a stolen session
+ * would be a way around that limit.
+ */
+export const confirmPassword = (
+  env: Env,
+  user: User,
+  { clientHash, address }: Confirmation,
+): Promise<void> =>
+  limitGuesses(env, { email: user.email, address }, async () => {
+    if (!(await verifyPassword(clientHash, user))) throw new WrongGuess("Invalid password");
+  });

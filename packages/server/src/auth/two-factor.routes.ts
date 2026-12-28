@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { limitBody, readBody } from "../http/body";
+import { clientAddress } from "../http/client-address";
 import { readAuthenticator, readRecoveryCode, turnTotpOff, turnTotpOn } from "./authenticator";
 import { signedIn } from "./signed-in";
 import { SECRET_FORMAT } from "./totp";
@@ -30,11 +31,10 @@ const passwordRequest = z.object({ masterPasswordHash: z.string() });
 
 twoFactor.post("/get-authenticator", signedIn, smallBody, async (c) => {
   const { masterPasswordHash } = await readBody(c, passwordRequest);
-  const { isOn, secret, verificationToken } = await readAuthenticator(
-    c.env,
-    c.var.session.user,
-    masterPasswordHash,
-  );
+  const { isOn, secret, verificationToken } = await readAuthenticator(c.env, c.var.session.user, {
+    clientHash: masterPasswordHash,
+    address: clientAddress(c),
+  });
   return c.json({
     authenticator: { enabled: isOn, key: secret },
     userVerificationToken: verificationToken,
@@ -70,6 +70,9 @@ twoFactor.delete("/authenticator", signedIn, smallBody, async (c) => {
 /** The answer is null until TOTP is first turned on: clients then say that there is none yet. */
 twoFactor.post("/get-recover", signedIn, smallBody, async (c) => {
   const { masterPasswordHash } = await readBody(c, passwordRequest);
-  const code = await readRecoveryCode(c.env, c.var.session.user, masterPasswordHash);
+  const code = await readRecoveryCode(c.env, c.var.session.user, {
+    clientHash: masterPasswordHash,
+    address: clientAddress(c),
+  });
   return c.json({ code, object: "twoFactorRecover" });
 });

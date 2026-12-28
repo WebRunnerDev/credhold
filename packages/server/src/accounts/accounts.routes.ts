@@ -3,6 +3,7 @@ import { z } from "zod";
 import { confirmPassword } from "../auth/passwords";
 import { signedIn } from "../auth/signed-in";
 import { limitBody, readBody } from "../http/body";
+import { clientAddress } from "../http/client-address";
 import {
   accountKeysAnswer,
   keyId,
@@ -47,7 +48,10 @@ accounts.get("/revision-date", signedIn, (c) => c.json(c.var.session.user.revise
 
 accounts.post("/verify-password", signedIn, smallBody, async (c) => {
   const { masterPasswordHash } = await readBody(c, z.object({ masterPasswordHash: z.string() }));
-  await confirmPassword(masterPasswordHash, c.var.session.user);
+  await confirmPassword(c.env, c.var.session.user, {
+    clientHash: masterPasswordHash,
+    address: clientAddress(c),
+  });
   return c.json({ Object: "masterPasswordPolicy" });
 });
 
@@ -59,7 +63,7 @@ const kdfRequest = z.object({
 
 accounts.post("/kdf", signedIn, smallBody, async (c) => {
   const change = await readBody(c, kdfRequest);
-  await changeKdf(c.env.DB, c.var.session.user, change);
+  await changeKdf(c.env, c.var.session.user, clientAddress(c), change);
   return c.body(null, 200);
 });
 
