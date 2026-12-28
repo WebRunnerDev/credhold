@@ -4,6 +4,8 @@ import { messageOf, register } from "./accounts";
 import {
   codeFor,
   disable,
+  enable,
+  getAuthenticator,
   getRecoveryCode,
   PROVIDER,
   START,
@@ -147,6 +149,48 @@ describe("a code", () => {
     await expectRefused(await withCode(codeFor(key)));
   });
 
+  describe("that has been used does not turn TOTP on again", () => {
+    const expectUsedUp = async (response: Response) => {
+      expect(response.status).toBe(400);
+      expect(await messageOf(response)).toBe("Invalid TOTP code");
+      await expectSignedIn(await askForTokens({ ...passwordForm, ...OTHER_DEVICE }));
+    };
+
+    it.each([
+      ["the last one, with the token from before TOTP was on", 0, false],
+      ["the last one, with a token from while it was on", 0, true],
+      ["one before it, with the token from before TOTP was on", -1, false],
+      ["one before it, with a token from while it was on", -1, true],
+    ])("%s", async (_, steps, isTokenFromWhileOn) => {
+      await disable(token);
+      const offered = await getAuthenticator(token);
+      expect((await enable(token, offered)).status).toBe(200);
+      vi.setSystemTime(START + 2 * STEP);
+      const setup = isTokenFromWhileOn ? await getAuthenticator(token) : offered;
+      const secret = setup.authenticator.key;
+      const code = codeFor(secret);
+      await expectSignedIn(await withCode(code, OTHER_DEVICE));
+      expect((await disable(token, setup)).status).toBe(200);
+
+      await expectUsedUp(await enable(token, setup, codeFor(secret, steps)));
+
+      expect((await enable(token, setup, codeFor(secret, 1))).status).toBe(200);
+      await expectRefused(await withCode(code));
+    });
+
+    it("after the recovery code has turned it off", async () => {
+      const setup = await getAuthenticator(token);
+      const recoveryCode = (await getRecoveryCode(token)) ?? "";
+      await expectSignedIn(await withCode(codeFor(key), OTHER_DEVICE));
+      await expectSignedIn(await signInWith(PROVIDER.recoveryCode, recoveryCode, OTHER_DEVICE));
+
+      await expectUsedUp(await enable(token, setup, codeFor(key)));
+      await expectUsedUp(await enable(token, setup, codeFor(key, -1)));
+
+      expect((await enable(token, setup, codeFor(key, 1))).status).toBe(200);
+    });
+  });
+
   it("lets in only one of the requests that come with it at once", async () => {
     const code = codeFor(key);
 
@@ -224,6 +268,7 @@ describe("a remembered device", () => {
     const { access_token } = await expectSignedIn(await withToken(rememberToken));
     const recoveryCode = (await getRecoveryCode(access_token)) ?? "";
     await expectSignedIn(await signInWith(PROVIDER.recoveryCode, recoveryCode, OTHER_DEVICE));
+    vi.setSystemTime(START + STEP);
     await turnOn((await signIn()).access_token);
 
     await expectAsked(await withToken(rememberToken));
@@ -233,6 +278,7 @@ describe("a remembered device", () => {
     const rememberToken = await remember();
     const { access_token } = await expectSignedIn(await withToken(rememberToken));
     await disable(access_token);
+    vi.setSystemTime(START + STEP);
     await turnOn(access_token);
 
     await expectAsked(await withToken(rememberToken));

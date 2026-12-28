@@ -57,7 +57,10 @@ export const users = sqliteTable("users", {
   securityStamp: text("security_stamp").notNull().default(""),
   /** Null while TOTP is off. Sealed, see sealed.ts, so never the same twice even for one secret. */
   totpSecret: text("totp_secret"),
-  /** The time step of the last code that was accepted. It and those before it are used up. */
+  /**
+   * The time step of the last code that was accepted. It and those before it are used up. It stays
+   * when TOTP is turned off: the same secret can be turned on again, and its used codes must not be.
+   */
   totpLastStep: integer("totp_last_step"),
   /**
    * The recovery code, sealed to be shown again, and its SHA-256 to be checked. Both are null until

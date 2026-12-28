@@ -63,8 +63,8 @@ export const enable = (
     "PUT",
   );
 
-export const disable = async (sessionToken: string) => {
-  const { authenticator, userVerificationToken } = await getAuthenticator(sessionToken);
+export const disable = async (sessionToken: string, setup?: Setup) => {
+  const { authenticator, userVerificationToken } = setup ?? (await getAuthenticator(sessionToken));
   const body = { key: authenticator.key, userVerificationToken };
   return callApi("/api/two-factor/authenticator", sessionToken, body, "DELETE");
 };

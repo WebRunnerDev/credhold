@@ -101,7 +101,6 @@ async function useRecoveryCode(env: Env, user: User, code: string) {
     .update(users)
     .set({
       totpSecret: null,
-      totpLastStep: null,
       ...(await newRecoveryCode(env, user.id)),
       ...revised(),
     })

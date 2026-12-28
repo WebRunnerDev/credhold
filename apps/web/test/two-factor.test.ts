@@ -171,6 +171,7 @@ describe("turning TOTP off", () => {
     const old = await getAuthenticator(token);
     await enable(token, old);
     await disable(token);
+    vi.setSystemTime(START + STEP);
     const key = await turnOn(token);
 
     const body = { key: old.authenticator.key, userVerificationToken: old.userVerificationToken };
@@ -191,6 +192,7 @@ describe("the recovery code", () => {
 
     await disable(token);
     expect(await getRecoveryCode(token)).toBe(code);
+    vi.setSystemTime(START + STEP);
     await turnOn(token);
     expect(await getRecoveryCode(token)).toBe(code);
   });

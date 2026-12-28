@@ -81,14 +81,26 @@ If the secret itself has leaked, set a new one first, then end the sessions.
 A new value also makes the stored TOTP secrets unreadable, so an account with TOTP can no longer sign
 in with a code: the server answers with an internal error and names `AUTH_SECRET` in the console. Such
 a user signs in with the recovery code, which still works and turns TOTP off, and then turns it on
-again. For one who has no recovery code at hand, turn TOTP off by hand. The same command clears the
-recovery codes of accounts without TOTP, which the server can no longer show:
+again.
+
+The recovery codes of accounts without TOTP become unreadable too, and the server answers with an
+internal error when such a user asks for theirs, even after turning TOTP on again. So always clear
+them right after changing the secret; the user gets a new one on turning TOTP on. On staging:
 
 ```sh
 cd apps/web
 bun run deploy:config staging   # after a build
 bun run wrangler d1 execute DB --remote --config dist/server/wrangler.staging.json \
-  --command "UPDATE users SET totp_secret = NULL, totp_last_step = NULL, recovery_code = NULL, recovery_code_hash = NULL WHERE email = 'alice@example.com' OR totp_secret IS NULL"
+  --command "UPDATE users SET recovery_code = NULL, recovery_code_hash = NULL WHERE totp_secret IS NULL"
+```
+
+For a user with TOTP who has no recovery code at hand, turn TOTP off by hand:
+
+```sh
+cd apps/web
+bun run deploy:config staging   # after a build
+bun run wrangler d1 execute DB --remote --config dist/server/wrangler.staging.json \
+  --command "UPDATE users SET totp_secret = NULL, recovery_code = NULL, recovery_code_hash = NULL WHERE email = 'alice@example.com'"
 ```
 
 ## Registration

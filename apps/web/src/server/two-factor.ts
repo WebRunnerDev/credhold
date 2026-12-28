@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
 import { sign, verify } from "hono/jwt";
@@ -94,7 +94,8 @@ twoFactor.put("/authenticator", signedIn, smallBody, async (c) => {
   if (step === undefined) throw new ProtocolError("Invalid TOTP code");
 
   const { recoveryCode, recoveryCodeHash } = await newRecoveryCode(c.env, user.id);
-  const updated = await drizzle(c.env.DB)
+  const db = drizzle(c.env.DB);
+  const updated = await db
     .update(users)
     .set({
       totpSecret: await seal(c.env, "TOTP secret", user.id, key),
@@ -105,10 +106,26 @@ twoFactor.put("/authenticator", signedIn, smallBody, async (c) => {
       recoveryCodeHash: sql`coalesce(${users.recoveryCodeHash}, ${recoveryCodeHash})`,
       ...revised(),
     })
-    // Another window may have turned it on with another secret, which is in the authenticator now.
-    .where(and(eq(users.id, user.id), isNull(users.totpSecret)))
+    .where(
+      and(
+        eq(users.id, user.id),
+        // Another window may have turned it on with another secret, which is in the authenticator now.
+        isNull(users.totpSecret),
+        // The code may have been used before TOTP was turned off, and with this very secret.
+        or(isNull(users.totpLastStep), lt(users.totpLastStep, step)),
+      ),
+    )
     .returning({ id: users.id });
-  if (updated.length === 0) throw new ProtocolError("TOTP is already turned on");
+  if (updated.length === 0) {
+    // Read anew: another request may have changed either since this one began.
+    const current = await db
+      .select({ totpSecret: users.totpSecret })
+      .from(users)
+      .where(eq(users.id, user.id))
+      .get();
+    const isOff = current?.totpSecret === null;
+    throw new ProtocolError(isOff ? "Invalid TOTP code" : "TOTP is already turned on");
+  }
   return c.json({ authenticator: { enabled: true, key }, object: "twoFactorAuthenticatorUpdate" });
 });
 
@@ -122,7 +139,7 @@ twoFactor.delete("/authenticator", signedIn, smallBody, async (c) => {
   }
   await drizzle(c.env.DB)
     .update(users)
-    .set({ totpSecret: null, totpLastStep: null, ...revised() })
+    .set({ totpSecret: null, ...revised() })
     .where(and(eq(users.id, user.id), eq(users.totpSecret, user.totpSecret)));
   return c.body(null, 200);
 });
