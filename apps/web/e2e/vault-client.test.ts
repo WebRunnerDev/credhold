@@ -1,0 +1,234 @@
+import { type EncryptedFolder, loadCrypto, RecordType, type VaultRecord } from "@credhold/crypto";
+import { beforeEach, describe, expect, it } from "vitest";
+import { MemoryStore, newClient, startServer } from "./server";
+
+const server = startServer();
+const masterPassword = "correct horse battery staple";
+
+let email: string;
+beforeEach(async () => {
+  email = `alice-${crypto.randomUUID()}@example.com`;
+  await server.allow(email);
+});
+
+/** A client whose user has registered and signed in, with where it keeps its session. */
+async function signedInClient() {
+  const store = new MemoryStore();
+  const deviceId = crypto.randomUUID();
+  const client = newClient(server.url(), { store, deviceId });
+  await client.register({ email, masterPassword });
+  await client.signIn({ email, masterPassword });
+  return { client, store, deviceId };
+}
+
+const askServer = async (path: string, body?: object, sessionToken?: string) => {
+  const response = await fetch(`${server.url()}${path}`, {
+    method: body ? "POST" : "GET",
+    headers: sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {},
+    body: body && JSON.stringify(body),
+  });
+  expect(response.status).toBe(200);
+  // biome-ignore lint/suspicious/noExplicitAny: the assertions check what is in it.
+  return response.json() as Promise<any>;
+};
+
+it("registers a v2 account and opens its empty vault on two devices", async () => {
+  const typed = ` ${email.toUpperCase()} `;
+  const first = newClient(server.url());
+
+  await first.register({ email: typed, masterPassword, name: "Alice" });
+  expect(first.state).toBe("signed-out");
+  const vault = await first.signIn({ email: typed, masterPassword });
+
+  expect(vault).toEqual({ email, name: "Alice", records: [], folders: [], unreadableIds: [] });
+  expect(first.state).toBe("unlocked");
+  expect(await newClient(server.url()).signIn({ email, masterPassword })).toEqual(vault);
+});
+
+it("gives a new account Argon2id and the keys of v2 from the start", async () => {
+  const { store } = await signedInClient();
+
+  expect(await askServer("/identity/accounts/prelogin/password", { email })).toMatchObject({
+    kdfSettings: { kdfType: 1, iterations: 6, memory: 32, parallelism: 4 },
+  });
+  expect(await askServer("/api/sync", undefined, store.saved?.sessionToken)).toMatchObject({
+    profile: { accountKeys: { securityState: { securityVersion: 2 } } },
+  });
+});
+
+describe("a refusal", () => {
+  it("is one for a wrong password and an unknown email, as the server tells them", async () => {
+    const { store } = await signedInClient();
+    const saved = store.saved;
+    const client = newClient(server.url(), { store });
+
+    for (const wrong of [
+      { email, masterPassword: "not the password" },
+      { email: "nobody@example.com", masterPassword },
+    ]) {
+      await expect(client.signIn(wrong)).rejects.toMatchObject({ code: "wrong-email-or-password" });
+    }
+    expect(client.state).toBe("signed-out");
+    expect(store.saved).toEqual(saved);
+  });
+
+  it("tells an email outside the email allowlist from one that is registered", async () => {
+    const client = newClient(server.url());
+    await client.register({ email, masterPassword });
+
+    await expect(
+      client.register({ email: "stranger@example.com", masterPassword }),
+    ).rejects.toMatchObject({ code: "email-not-allowed" });
+    await expect(client.register({ email, masterPassword })).rejects.toMatchObject({
+      code: "email-taken",
+    });
+  });
+
+  it("of any other kind keeps the server's reason", async () => {
+    await expect(
+      newClient(server.url()).register({ email: "not an email", masterPassword }),
+    ).rejects.toMatchObject({ code: "server", status: 400, reason: "email: Not an email address" });
+  });
+
+  it("is not mistaken for a wrong password when there is no such server", async () => {
+    const credentials = { email, masterPassword };
+    const notOurs = newClient(`${server.url()}/nowhere`);
+    await expect(notOurs.signIn(credentials)).rejects.toMatchObject({ code: "server" });
+    // The discard port, where nothing listens.
+    const noServer = newClient("http://127.0.0.1:9");
+    await expect(noServer.signIn(credentials)).rejects.toMatchObject({ code: "network" });
+  });
+});
+
+describe("the keys", () => {
+  it("are gone after a lock, and only the master password brings them back", async () => {
+    const { client } = await signedInClient();
+
+    await client.lock();
+
+    expect(client.state).toBe("locked");
+    await expect(client.sync()).rejects.toMatchObject({ code: "locked" });
+    await expect(client.unlock("not the password")).rejects.toMatchObject({
+      code: "wrong-master-password",
+    });
+    expect(client.state).toBe("locked");
+    expect(await client.unlock(masterPassword)).toMatchObject({ email, records: [] });
+    expect(client.state).toBe("unlocked");
+  });
+
+  it("are not saved: the next visit takes up the session, and the vault is locked", async () => {
+    const { store } = await signedInClient();
+    expect(store.saved).toEqual({
+      sessionToken: expect.any(String),
+      refreshToken: expect.any(String),
+    });
+
+    const nextVisit = newClient(server.url(), { store });
+    expect(await nextVisit.restore()).toBe(true);
+
+    expect(nextVisit.state).toBe("locked");
+    await expect(nextVisit.sync()).rejects.toMatchObject({ code: "locked" });
+    expect(await nextVisit.unlock(masterPassword)).toMatchObject({ email });
+  });
+
+  it("do not come back when the lock falls into an unlock, a sync or a sign-in", async () => {
+    const { client } = await signedInClient();
+    for (const work of [
+      () => client.sync(),
+      () => client.unlock(masterPassword),
+      () => client.signIn({ email, masterPassword }),
+    ]) {
+      const working = expect(work()).rejects.toMatchObject({ code: "locked" });
+      await client.lock();
+      await working;
+      expect(client.state).toBe("locked");
+      expect(await client.unlock(masterPassword)).toMatchObject({ email });
+    }
+  });
+});
+
+describe("the session", () => {
+  it("is not there on a first visit", async () => {
+    const client = newClient(server.url());
+
+    expect(await client.restore()).toBe(false);
+    await expect(client.unlock(masterPassword)).rejects.toMatchObject({ code: "signed-out" });
+    await expect(client.sync()).rejects.toMatchObject({ code: "signed-out" });
+  });
+
+  it("goes on with a new session token when the server refuses the old one", async () => {
+    const { store } = await signedInClient();
+    const { sessionToken, refreshToken } = store.saved ?? { sessionToken: "", refreshToken: "" };
+    // To the server it is the same as one that has expired.
+    const refused = `${sessionToken.slice(0, -8)}AAAAAAAA`;
+    store.saved = { sessionToken: refused, refreshToken };
+    const nextVisit = newClient(server.url(), { store });
+    await nextVisit.restore();
+
+    expect(await nextVisit.unlock(masterPassword)).toMatchObject({ email });
+
+    expect(store.saved.refreshToken).toBe(refreshToken);
+    expect(store.saved.sessionToken).not.toBe(refused);
+    await askServer("/api/sync", undefined, store.saved.sessionToken);
+  });
+
+  it("ends, with the keys, when the same device signs in anew", async () => {
+    const { client, store, deviceId } = await signedInClient();
+    await newClient(server.url(), { deviceId }).signIn({ email, masterPassword });
+
+    await expect(client.sync()).rejects.toMatchObject({ code: "signed-out" });
+
+    expect(client.state).toBe("signed-out");
+    expect(store.saved).toBeNull();
+  });
+
+  it("that has ended does not take away the one another tab has begun", async () => {
+    const { client, store, deviceId } = await signedInClient();
+    const otherTab = newClient(server.url(), { store, deviceId });
+    await otherTab.signIn({ email, masterPassword });
+    const saved = store.saved;
+
+    await expect(client.sync()).rejects.toMatchObject({ code: "signed-out" });
+
+    expect(store.saved).toEqual(saved);
+    expect(await otherTab.sync()).toMatchObject({ email });
+  });
+
+  it("outlives a time without a network", async () => {
+    const { store } = await signedInClient();
+    const saved = store.saved;
+    const offline = newClient("http://127.0.0.1:9", { store });
+    await offline.restore();
+
+    await expect(offline.unlock(masterPassword)).rejects.toMatchObject({ code: "network" });
+
+    expect(offline.state).toBe("locked");
+    expect(store.saved).toEqual(saved);
+  });
+});
+
+it("decrypts what another client has saved, and names what it cannot read", async () => {
+  const { client, store } = await signedInClient();
+  const { sessionToken } = store.saved ?? {};
+  const { profile, userDecryption } = await askServer("/api/sync", undefined, sessionToken);
+  const { masterPasswordUnlock } = userDecryption;
+  const { accountKeys, id: userId } = profile;
+  const account = { userId, masterPassword, masterPasswordUnlock, accountKeys };
+  const otherClient = await (await loadCrypto()).openAccount(account);
+  const login: VaultRecord = {
+    ...{ type: RecordType.Login, name: "Mail", favorite: true, reprompt: 0 },
+    login: { username: "alice", password: "hunter2" },
+  };
+  const save = (path: string, body: object) => askServer(path, body, sessionToken);
+  const folder = await otherClient.encryptFolder({ name: "Work" });
+  await save("/api/folders", folder);
+  await save("/api/ciphers", await otherClient.encryptRecord(login));
+  const name = `${folder.name.slice(0, -8)}AAAAAAA=`;
+  const damaged = await save("/api/folders", { name } satisfies EncryptedFolder);
+
+  const vault = await client.sync();
+
+  expect(vault.records).toMatchObject([login]);
+  expect(vault.folders).toMatchObject([{ name: "Work" }]);
+  expect(vault.unreadableIds).toEqual([damaged.id]);
+});
