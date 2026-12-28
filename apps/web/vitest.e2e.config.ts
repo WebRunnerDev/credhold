@@ -1,8 +1,8 @@
 import { configDefaults, defineConfig } from "vitest/config";
 import { wasmFilePath } from "../../packages/crypto/test/wasm-file-path";
 
-// Tests of our client with real encryption against the real Worker. The client runs in Node.js, and
-// the Worker, as Vite builds it for a deployment, in a process of the Workers runtime.
+// Tests of the Credhold client with real encryption against the real Worker. The client runs in
+// Node.js, and the Worker, as Vite builds it for a deployment, in a process of the Workers runtime.
 export default defineConfig({
   plugins: [wasmFilePath()],
   test: {

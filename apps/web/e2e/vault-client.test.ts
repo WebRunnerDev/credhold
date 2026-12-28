@@ -1,6 +1,7 @@
 import { type EncryptedFolder, loadCrypto, RecordType, type VaultRecord } from "@credhold/crypto";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryStore, newClient, startServer } from "./server";
+import { holdNext, startSecond } from "./slow-network";
 
 const server = startServer();
 const masterPassword = "correct horse battery staple";
@@ -9,6 +10,9 @@ let email: string;
 beforeEach(async () => {
   email = `alice-${crypto.randomUUID()}@example.com`;
   await server.allow(email);
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 /** A client whose user has registered and signed in, with where it keeps its session. */
@@ -204,6 +208,110 @@ describe("the session", () => {
 
     expect(offline.state).toBe("locked");
     expect(store.saved).toEqual(saved);
+  });
+});
+
+describe("calls that overlap", () => {
+  const TOKENS = "/identity/connect/token";
+
+  it("do not mix the session of one user with the keys of another", async () => {
+    const { client } = await signedInClient();
+    const bob = { email: `bob-${email}`, masterPassword: "the password of Bob" };
+    await server.allow(bob.email);
+    await newClient(server.url()).register(bob);
+
+    const tokens = holdNext(TOKENS, "answer");
+    const signingIn = expect(client.signIn(bob)).rejects.toMatchObject({ code: "locked" });
+    await tokens.reached;
+    const { result: unlocking } = await startSecond(
+      () => client.unlock(masterPassword),
+      server.url(),
+    );
+    const unlocked = expect(unlocking).rejects.toMatchObject({ code: "wrong-master-password" });
+    tokens.release();
+    await Promise.all([signingIn, unlocked]);
+
+    expect(client.state).toBe("locked");
+    expect(await client.unlock(bob.masterPassword)).toMatchObject({ email: bob.email });
+  });
+
+  it("leave the session of the last sign-in when the same one is sent twice", async () => {
+    const { client } = await signedInClient();
+    const credentials = { email, masterPassword };
+
+    const tokens = holdNext(TOKENS, "answer");
+    const first = client.signIn(credentials).catch((error) => error);
+    await tokens.reached;
+    const { result: second } = await startSecond(() => client.signIn(credentials), server.url());
+    tokens.release();
+
+    expect(await first).toMatchObject({ code: "locked" });
+    expect(await second).toMatchObject({ email });
+    expect(client.state).toBe("unlocked");
+    expect(await client.sync()).toMatchObject({ email });
+  });
+
+  it("let a sign-in go on when a sync finds that the session before it has ended", async () => {
+    const { client, deviceId } = await signedInClient();
+    await newClient(server.url(), { deviceId }).signIn({ email, masterPassword });
+
+    const refusal = holdNext(TOKENS, "answer");
+    const syncing = expect(client.sync()).rejects.toMatchObject({ code: "signed-out" });
+    await refusal.reached;
+    const tokens = holdNext(TOKENS, "answer");
+    const signingIn = client.signIn({ email, masterPassword }).catch((error) => error);
+    await tokens.reached;
+    refusal.release();
+    await syncing;
+    tokens.release();
+
+    expect(await signingIn).toMatchObject({ email, records: [] });
+    expect(client.state).toBe("unlocked");
+  });
+
+  it("do not bring the keys back when a sync ends the session during an unlock", async () => {
+    const { client, deviceId } = await signedInClient();
+
+    const request = holdNext("/api/sync", "request");
+    const syncing = expect(client.sync()).rejects.toMatchObject({ code: "signed-out" });
+    await request.reached;
+    const answer = holdNext("/api/sync", "answer");
+    const unlocking = expect(client.unlock(masterPassword)).rejects.toMatchObject({
+      code: "signed-out",
+    });
+    await answer.reached;
+    await newClient(server.url(), { deviceId }).signIn({ email, masterPassword });
+    request.release();
+    await syncing;
+    answer.release();
+    await unlocking;
+
+    expect(client.state).toBe("signed-out");
+    await expect(client.sync()).rejects.toMatchObject({ code: "signed-out" });
+  });
+
+  it("do not put the saved session in place of the one a sign-in has begun", async () => {
+    const { store, deviceId } = await signedInClient();
+    const loading = Promise.withResolvers<void>();
+    const slowStore = new MemoryStore();
+    slowStore.load = async () => {
+      const { saved } = store;
+      await loading.promise;
+      return saved;
+    };
+    const client = newClient(server.url(), { store: slowStore, deviceId });
+
+    const restoring = client.restore();
+    const { result: signingIn } = await startSecond(
+      () => client.signIn({ email, masterPassword }),
+      server.url(),
+    );
+    loading.resolve();
+
+    expect(await restoring).toBe(true);
+    expect(await signingIn).toMatchObject({ email });
+    expect(client.state).toBe("unlocked");
+    expect(await client.sync()).toMatchObject({ email });
   });
 });
 

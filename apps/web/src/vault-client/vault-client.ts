@@ -38,11 +38,13 @@ export interface Vault {
 }
 
 /**
- * The part of our web that registers, signs in, unlocks and syncs, without any interface. It speaks
- * the Bitwarden protocol only (ADR 0006). The keys are in the memory of the instance alone.
+ * The part of the Credhold client in the browser that registers, signs in, unlocks and syncs,
+ * without any interface. It speaks the Bitwarden protocol only (ADR 0006). The keys are in the
+ * memory of the instance alone.
  *
- * Every failure is a `VaultClientError`, except those of the store. A page has to load this inside
- * `createClientOnlyFn`, because it leads to the crypto package (ADR 0001).
+ * Failures are a `VaultClientError`, except those of the store and unexpected faults of the crypto
+ * package, which pass through as they are. A page has to load this inside `createClientOnlyFn`,
+ * because it leads to the crypto package (ADR 0001).
  */
 export class VaultClient {
   readonly #server: Server;
@@ -52,6 +54,8 @@ export class VaultClient {
   #account: OpenAccount | undefined;
   /** Changes at every lock, so that work begun before it does not bring the keys back. */
   #period = {};
+  /** The end of the last call that may change the session. The next one waits for it. */
+  #lastTurn: Promise<unknown> = Promise.resolve();
 
   constructor({ serverUrl, store, device }: VaultClientOptions) {
     this.#server = new Server(serverUrl);
@@ -81,37 +85,45 @@ export class VaultClient {
    * Begins a session on this device in place of the one it had, and opens the vault. If only the
    * second part fails, the session stays and the vault is locked.
    */
-  async signIn({ email, masterPassword }: Credentials): Promise<Vault> {
-    const period = await this.#startOver();
-    const { crypto } = await loadCrypto();
-    // The server does the same to it, and it is the salt.
-    const address = email.trim().toLowerCase();
-    const passwordHash = await crypto.hashMasterPassword({
-      masterPassword,
-      ...(await this.#server.prelogin(address)),
+  signIn({ email, masterPassword }: Credentials): Promise<Vault> {
+    return this.#startOver(async (period) => {
+      const { crypto } = await loadCrypto();
+      // The server does the same to it, and it is the salt.
+      const address = email.trim().toLowerCase();
+      const passwordHash = await crypto.hashMasterPassword({
+        masterPassword,
+        ...(await this.#server.prelogin(address)),
+      });
+      const tokens = await this.#server
+        .signIn(address, passwordHash, this.#device)
+        .catch(
+          rename(
+            WRONG_CREDENTIALS,
+            "wrong-email-or-password",
+            "The email or the password is wrong",
+          ),
+        );
+      // Even after a lock: the server has ended the session that the device had.
+      this.#session = new Session(this.#server, this.#store, tokens);
+      await this.#session.save();
+      return this.#openVault(masterPassword, period);
     });
-    const tokens = await this.#server
-      .signIn(address, passwordHash, this.#device)
-      .catch(
-        rename(WRONG_CREDENTIALS, "wrong-email-or-password", "The email or the password is wrong"),
-      );
-    this.#session = new Session(this.#server, this.#store, tokens);
-    await this.#session.save();
-    return this.#openVault(masterPassword, period);
   }
 
   /** Takes up the saved session, if there is one. The vault stays locked. */
-  async restore(): Promise<boolean> {
-    const tokens = await this.#store.load();
-    if (!tokens) return false;
-    await this.lock();
-    this.#session = new Session(this.#server, this.#store, tokens);
-    return true;
+  restore(): Promise<boolean> {
+    return this.#inTurn(async () => {
+      const tokens = await this.#store.load();
+      if (!tokens) return false;
+      await this.#wipe();
+      this.#session = new Session(this.#server, this.#store, tokens);
+      return true;
+    });
   }
 
   /** Opens the vault of the session. The wrapped keys come from the server every time. */
-  async unlock(masterPassword: string): Promise<Vault> {
-    return this.#openVault(masterPassword, await this.#startOver());
+  unlock(masterPassword: string): Promise<Vault> {
+    return this.#startOver((period) => this.#openVault(masterPassword, period));
   }
 
   async sync(): Promise<Vault> {
@@ -122,18 +134,34 @@ export class VaultClient {
 
   /** Wipes the keys and stops the work that needs them. The session stays. */
   async lock(): Promise<void> {
+    this.#period = {};
+    await this.#wipe();
+  }
+
+  async #wipe(): Promise<void> {
     const account = this.#account;
     this.#account = undefined;
-    this.#period = {};
     await account?.lock();
   }
 
-  /** Locks, and returns the period that begins with it, even if another lock follows at once. */
-  async #startOver(): Promise<object> {
+  /**
+   * Locks at once, which also keeps earlier calls from opening the vault, and does the work in its
+   * turn. The work gets the period that begins here, even if another lock follows before it.
+   */
+  #startOver<T>(work: (period: object) => Promise<T>): Promise<T> {
     const locking = this.lock();
     const period = this.#period;
-    await locking;
-    return period;
+    return this.#inTurn(async () => {
+      await locking;
+      return work(period);
+    });
+  }
+
+  /** Does the work after that of the earlier calls, whether they succeed or fail. */
+  #inTurn<T>(work: () => Promise<T>): Promise<T> {
+    const turn = this.#lastTurn.then(work);
+    this.#lastTurn = turn.catch(() => {});
+    return turn;
   }
 
   async #openVault(masterPassword: string, period: object): Promise<Vault> {
@@ -151,7 +179,8 @@ export class VaultClient {
       const isOver = error instanceof VaultClientError && error.code === "signed-out";
       if (isOver && this.#session === session) {
         this.#session = undefined;
-        await this.lock();
+        // Not a lock: the user may be signing in again by now.
+        await this.#wipe();
       }
       throw error;
     }
@@ -179,9 +208,10 @@ export class VaultClient {
         }
         throw cause;
       });
-    if (this.#period !== period) {
+    // A sync outside the turns may have ended the session meanwhile.
+    if (this.#period !== period || !this.#session) {
       await account.lock();
-      throw locked();
+      throw this.#session ? locked() : signedOut();
     }
     this.#account = account;
     return account;
