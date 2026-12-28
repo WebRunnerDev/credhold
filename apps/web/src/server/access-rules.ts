@@ -1,8 +1,8 @@
 import { eq } from "drizzle-orm";
-import { records, type User } from "./db/schema";
+import { folders, records, type User } from "./db/schema";
 
-// The access rule of every route, and which records a user may reach. Not every check is here:
-// records.ts refuses the records of organizations, and answers `edit`, `viewPassword` and
+// The access rule of every route, and which records and folders a user may reach. Not every check is
+// here: records.ts refuses the records of organizations, and answers `edit`, `viewPassword` and
 // `permissions` as for the user's own record. Both must change when a user may reach other records.
 
 type AccessRule =
@@ -11,10 +11,16 @@ type AccessRule =
   /** Needs a session (`signedIn`), and is about nothing but the user's own account. */
   | "signed in"
   /**
-   * Needs a session, and has the id of a record in the path. Someone else's record gets the same
-   * answer as one that does not exist: `ownRecords` below keeps it out of the query.
+   * Needs a session, and has the id of a record in the path, or a list of them in the body. Someone
+   * else's record gets the same answer as one that does not exist: `ownRecords` below keeps it out of
+   * the query. One such record in a list refuses the whole request.
    */
-  | "own record";
+  | "own record"
+  /**
+   * The same for folders and `ownFolders`. A folder to put a record in is checked too, on every route
+   * that takes one, whatever its rule: see `checkFolder` in vault.ts.
+   */
+  | "own folder";
 
 /**
  * The rule of every route, by its method and path as Hono has them. test/access-rules.test.ts fails
@@ -53,6 +59,15 @@ export const ACCESS_RULES: Record<string, AccessRule> = {
   "GET /api/ciphers/:id{[0-9a-f-]{36}}": "own record",
   "GET /api/ciphers/:id{[0-9a-f-]{36}}/details": "own record",
   "PUT /api/ciphers/:id{[0-9a-f-]{36}}": "own record",
+  "PUT /api/ciphers/:id{[0-9a-f-]{36}}/partial": "own record",
+  "PUT /api/ciphers/move": "own record",
+
+  "GET /api/folders": "signed in",
+  "POST /api/folders": "signed in",
+  "GET /api/folders/:id{[0-9a-f-]{36}}": "own folder",
+  "PUT /api/folders/:id{[0-9a-f-]{36}}": "own folder",
+  "DELETE /api/folders/:id{[0-9a-f-]{36}}": "own folder",
+  "DELETE /api/folders": "own folder",
 
   // Attachments are disabled: the answer is the same whatever the record.
   "POST /api/ciphers/:id/attachment": "own record",
@@ -85,3 +100,6 @@ export const ACCESS_RULES: Record<string, AccessRule> = {
  * reading and writing, so a record that the user may only read must not be let in here alone.
  */
 export const ownRecords = (user: User) => eq(records.userId, user.id);
+
+/** The folders that the user may reach, for reading and writing. A folder is never shared. */
+export const ownFolders = (user: User) => eq(folders.userId, user.id);

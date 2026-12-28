@@ -45,6 +45,9 @@ export const limitBody = (maxSize: number, status: 400 | 413 = 413) =>
     },
   });
 
+/** Only the length of an id, so that "/organization-details" and the like stay unknown paths. */
+export const ID_PATH = "/:id{[0-9a-f-]{36}}";
+
 /** Far above what any client sends, and far below what could exhaust the stack later. */
 const MAX_NESTING = 100;
 

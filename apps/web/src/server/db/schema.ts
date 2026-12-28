@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { check, index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import type { AccountKeys, MasterPasswordUnlock } from "../account-data";
-import type { RecordContent } from "../vault";
+import type { FolderContent, RecordContent } from "../vault";
 
 /** The latest run of each scheduled job. */
 export const jobRuns = sqliteTable("job_runs", {
@@ -116,3 +116,45 @@ export const records = sqliteTable(
 );
 
 export type StoredRecord = typeof records.$inferSelect;
+
+/** The folders of every user. As with records, only what the server needs is in columns. */
+export const folders = sqliteTable(
+  "folders",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** What the client sent: the name, and any field we do not know. */
+    content: text("content", { mode: "json" }).$type<FolderContent>().notNull(),
+    revisedAt: integer("revised_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [index("folders_user_id").on(table.userId)],
+);
+
+export type StoredFolder = typeof folders.$inferSelect;
+
+/**
+ * What a user has set for themselves on a record they can reach, theirs or not (ADR 0011). A record
+ * without a row here is in no folder and is not a favorite.
+ */
+export const recordPreferences = sqliteTable(
+  "record_preferences",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    recordId: text("record_id")
+      .notNull()
+      .references(() => records.id, { onDelete: "cascade" }),
+    /** A folder of the same user: vault.ts sees to that. Its records stay when it is deleted. */
+    folderId: text("folder_id").references(() => folders.id, { onDelete: "set null" }),
+    favorite: integer("favorite", { mode: "boolean" }).notNull().default(false),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.recordId] }),
+    // For the deletion of a record and of a folder, which look their rows up here.
+    index("record_preferences_record_id").on(table.recordId),
+    index("record_preferences_folder_id").on(table.folderId),
+  ],
+);

@@ -1,10 +1,11 @@
 import { Hono } from "hono";
 import { userDecryptionAnswer } from "./account-data";
 import { profileAnswer } from "./accounts";
+import { folderAnswer } from "./folders";
 import globalDomains from "./global-domains.json";
 import { recordAnswer } from "./records";
 import { signedIn } from "./sessions";
-import { listRecords } from "./vault";
+import { listFolders, listRecords } from "./vault";
 
 // The answers follow Vaultwarden 1.38.0 (src/api/core/ciphers.rs, src/api/core/mod.rs), and
 // global-domains.json is its src/static/global_domains.json,
@@ -22,11 +23,13 @@ export const sync = new Hono<{ Bindings: Env }>();
 
 sync.get("/sync", signedIn, async (c) => {
   const { user } = c.var.session;
-  const records = await listRecords(c.env.DB, user);
+  const [folders, records] = await Promise.all([
+    listFolders(c.env.DB, user),
+    listRecords(c.env.DB, user),
+  ]);
   return c.json({
     profile: profileAnswer(user),
-    // There is nothing to store these in yet.
-    folders: [],
+    folders: folders.map(folderAnswer),
     ciphers: records.map(recordAnswer),
     // Organizations and Sends are not supported.
     collections: [],

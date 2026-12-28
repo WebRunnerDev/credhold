@@ -73,47 +73,86 @@ describe.each(requestsUnder((rule) => rule !== "anyone"))("%s %s", (method, path
   });
 });
 
-// By the path and not by the rule, so that a wrong rule cannot take a route out of the test.
-const recordRoutes = Object.keys(ACCESS_RULES).filter((route) => /\/ciphers\/:/.test(route));
+const folder = { name: "encrypted-folder" };
 
-describe("a record of another user", () => {
-  it("is under the rule for records on every route with the id of one", () => {
-    const underTheRule = rules.filter(([, rule]) => rule === "own record").map(([route]) => route);
+/** Signs Alice in, who has a record in a folder, and Bob, who has nothing. */
+const aliceAndBob = async () => {
+  await register();
+  await register((token) => v2Registration(token, BOB));
+  const alice = (await signIn({ username: EMAIL })).access_token;
+  const bob = (await signIn({ username: BOB })).access_token;
+  const createFor = async (sessionToken: string, path: string, body: object) =>
+    (await (await callApi(path, sessionToken, body)).json<{ id: string }>()).id;
+  const folderId = await createFor(alice, "/api/folders", folder);
+  const recordId = await createFor(alice, "/api/ciphers", { ...record, folderId, favorite: true });
+  const vaultOf = async (sessionToken: string) => {
+    const vault = await callApi("/api/sync?excludeDomains=true", sessionToken);
+    const { ciphers, folders } = await vault.json<Record<string, unknown[]>>();
+    return { ciphers, folders };
+  };
+  return { alice, bob, folderId, recordId, createFor, vaultOf };
+};
 
-    expect(underTheRule).toEqual(recordRoutes);
+// By the path and not by the rule, so that a wrong rule cannot take a route out of the test. PUT
+// /ciphers/move and DELETE /folders have the ids in the body.
+const routesOn = (paths: RegExp) => Object.keys(ACCESS_RULES).filter((route) => paths.test(route));
+
+describe.each([
+  ["record", "recordId", routesOn(/\/ciphers\/:|\/ciphers\/move$/)],
+  ["folder", "folderId", routesOn(/\/folders\/:|DELETE \/api\/folders$/)],
+] as const)("a %s of another user", (kind, idName, routes) => {
+  it("is under its rule on every route with the id of one", () => {
+    const underTheRule = rules.filter(([, rule]) => rule === `own ${kind}`).map(([route]) => route);
+
+    expect(underTheRule).toEqual(routes);
   });
 
-  it.each(recordRoutes)("is the same as a missing one to %s", async (route) => {
-    await register();
-    await register((token) => v2Registration(token, BOB));
-    const alice = (await signIn({ username: EMAIL })).access_token;
-    const bob = (await signIn({ username: BOB })).access_token;
-    const created = await callApi("/api/ciphers", alice, record);
-    const own = await created.json<{ id: string }>();
+  it.each(routes)("is the same as a missing one to %s", async (route) => {
+    const { alice, bob, [idName]: alices, vaultOf } = await aliceAndBob();
+    const before = await vaultOf(alice);
 
     const ask = (id: string) =>
       Promise.all(
         requestsOf(route, id).map(async ({ method, path }) => {
-          const body = method === "GET" ? undefined : { ...record, name: "of Bob" };
+          const change = { ...record, name: "of Bob", favorite: false, ids: [id] };
+          const body = method === "GET" ? undefined : change;
           const response = await callApi(path, bob, body, method);
           return { status: response.status, body: await response.text() };
         }),
       );
 
-    const answers = await ask(own.id);
+    const answers = await ask(alices);
 
     expect(answers).toEqual(await ask(MISSING));
     for (const { status } of answers) expect(status).toBeGreaterThanOrEqual(400);
-    expect(await (await callApi(`/api/ciphers/${own.id}`, alice)).json()).toEqual(own);
+    expect(await vaultOf(alice)).toEqual(before);
   });
+});
 
-  it("is in no list and no sync", async () => {
-    await register();
-    await register((token) => v2Registration(token, BOB));
-    await callApi("/api/ciphers", (await signIn({ username: EMAIL })).access_token, record);
-    const bob = (await signIn({ username: BOB })).access_token;
+it("a record or a folder of another user is in no list and no sync", async () => {
+  const { bob, vaultOf } = await aliceAndBob();
 
-    expect(await (await callApi("/api/ciphers", bob)).json()).toMatchObject({ data: [] });
-    expect(await (await callApi("/api/sync", bob)).json()).toMatchObject({ ciphers: [] });
+  expect(await (await callApi("/api/ciphers", bob)).json()).toMatchObject({ data: [] });
+  expect(await (await callApi("/api/folders", bob)).json()).toMatchObject({ data: [] });
+  expect(await vaultOf(bob)).toEqual({ ciphers: [], folders: [] });
+});
+
+describe("a folder of another user, to put a record in,", () => {
+  it.each([
+    ["POST", "/api/ciphers"],
+    ["PUT", "/api/ciphers/:id"],
+    ["PUT", "/api/ciphers/:id/partial"],
+    ["PUT", "/api/ciphers/move"],
+  ])("is refused by %s %s, and nothing changes", async (method, path) => {
+    const { alice, bob, folderId, createFor, vaultOf } = await aliceAndBob();
+    const id = await createFor(bob, "/api/ciphers", record);
+    const before = [await vaultOf(alice), await vaultOf(bob)];
+
+    const change = { ...record, name: "changed", favorite: true, ids: [id], folderId };
+    const response = await callApi(path.replace(":id", id), bob, change, method);
+
+    expect(response.status).toBe(400);
+    expect(await messageOf(response)).toBe("Invalid folder");
+    expect([await vaultOf(alice), await vaultOf(bob)]).toEqual(before);
   });
 });
