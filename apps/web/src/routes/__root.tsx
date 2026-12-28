@@ -1,3 +1,4 @@
+import styles from "@credhold/design/styles.css?url";
 import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
 
 export const Route = createRootRoute({
@@ -7,6 +8,7 @@ export const Route = createRootRoute({
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Credhold" },
     ],
+    links: [{ rel: "stylesheet", href: styles }],
   }),
   component: RootDocument,
   notFoundComponent: () => <p>Page not found</p>,

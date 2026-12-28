@@ -44,9 +44,9 @@ x-zsd:
     preserve: []
   implementation:
     token-source: DESIGN.md
-    component-sources: []
-    style-sources: []
-    font-assets: []
+    component-sources: [apps/web/src/components/ui]
+    style-sources: [packages/design/src/styles.css]
+    font-assets: [packages/design/src/fonts.css]
     image-assets: []
     icon-assets: []
     shadcn-map:
@@ -70,7 +70,6 @@ x-zsd:
       ring: focus
   unresolved:
     - "Missing: pictogram and site icon."
-    - "Missing: paths of font files, components, and styles. The project has no interface code at this time."
     - "The focus color in the light mode is not the accent. The accent on light surfaces has a contrast of 1.17:1."
     - "Missing: keyboard shortcuts for search, list movement, and copy."
     - "Missing: timestamp format for the two languages."

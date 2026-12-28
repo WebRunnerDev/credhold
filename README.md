@@ -15,6 +15,7 @@ log of the paths that clients asked for and the server does not have, and the ch
 | --- | --- |
 | `apps/web` | The Worker: web vault pages (TanStack Start) and the server API (Hono), one deployment |
 | `apps/cli` | The `credhold` CLI (placeholder) |
+| `packages/design` | The values of `DESIGN.md` as a Tailwind theme, the fonts |
 | `packages/api` | Schemas and types of the Credhold API |
 | `packages/crypto` | The only place allowed to use the vault encryption SDK; it creates and opens accounts, and encrypts records and folders |
 
@@ -43,6 +44,14 @@ bun run build       # also fails if server code imports packages/crypto
 ```
 
 CI runs the same four commands in every pull request, then a dry run of the deployment.
+
+After changing `DESIGN.md`, run `bun run design:theme` and commit the new
+`packages/design/src/theme.css`. Never edit that file by hand. The page `/design` shows the controls
+in both modes. A value that has to stay outside `DESIGN.md` needs a comment with the reason on the
+line before it: `// design-check-ignore-next-line size-value: the width of the QR code`. The check
+uses a copy of the tool of the
+[zero-slop-design](https://github.com/zero-slop-design/zero-slop-design-plugin) plugin, version 0.2.1, in
+`tools/zero-slop-design`. Replace the copy when the plugin changes.
 
 To try the production bundle locally, run `bun run build`, then `bun run --cwd apps/web preview`.
 
