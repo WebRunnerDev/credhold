@@ -25,6 +25,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@credhold/api": "workspace:*",
+        "@credhold/crypto": "workspace:*",
         "@tanstack/react-router": "^1.171.0",
         "@tanstack/react-start": "^1.170.1",
         "drizzle-orm": "^0.45.4",

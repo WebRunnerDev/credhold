@@ -13,8 +13,8 @@ export default defineConfig(async () => ({
   ],
   test: {
     name: "web",
-    // Tests in build/ need Node.js, so vitest.build.config.ts runs them.
-    exclude: [...configDefaults.exclude, "build/**"],
+    // These need Node.js: vitest.build.config.ts and vitest.e2e.config.ts run them.
+    exclude: [...configDefaults.exclude, "build/**", "e2e/**"],
     // Vitest ignores this limit in the root config; every project has to set it.
     maxWorkers: 2,
     setupFiles: ["./test/apply-migrations.ts"],

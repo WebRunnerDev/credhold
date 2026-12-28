@@ -1,0 +1,189 @@
+import type { AccountKeys, EncryptedFolder, EncryptedRecord, Registration } from "@credhold/crypto";
+import { z } from "zod";
+import { VaultClientError } from "./errors";
+
+// The requests of the Bitwarden protocol that the vault client makes (ADR 0006), as the official
+// clients make them.
+
+/** An answer of the server other than success. */
+export class Refusal extends VaultClientError {
+  constructor(
+    readonly status: number,
+    /** The text for the user, empty if the answer has none. */
+    readonly reason: string,
+    /** The code that clients act on, such as "invalid_grant". */
+    readonly reasonCode: string,
+  ) {
+    super("server", `The server answered ${status}${reason && `: ${reason}`}`);
+  }
+}
+
+// The protocol has no codes for these two, only texts: src/server/sessions.ts and registration.ts.
+export const WRONG_CREDENTIALS = "Username or password is incorrect. Try again";
+export const NOT_ALLOWED = "Registration not allowed or user already exists";
+
+/** The device as the user sees it in the list of devices. One identifier has one session. */
+export interface DeviceInfo {
+  identifier: string;
+  name: string;
+  /** A number of the DeviceType enum of the official clients. */
+  type: number;
+}
+
+const refusal = z.object({ message: z.string().catch(""), error: z.string().catch("") });
+
+const kdf = z.object({
+  kdfType: z.union([z.literal(0), z.literal(1)]),
+  iterations: z.int(),
+  memory: z.int().nullish(),
+  parallelism: z.int().nullish(),
+});
+
+const preloginAnswer = z.object({ kdfSettings: kdf, salt: z.string().nullish() });
+
+const tokensAnswer = z.object({
+  access_token: z.string().min(1),
+  refresh_token: z.string().min(1),
+});
+
+const accountKeys = z.object({
+  publicKeyEncryptionKeyPair: z.object({
+    wrappedPrivateKey: z.string(),
+    publicKey: z.string().nullish(),
+    signedPublicKey: z.string().nullish(),
+  }),
+  signatureKeyPair: z
+    .object({ wrappedSigningKey: z.string(), verifyingKey: z.string().nullish() })
+    .nullish(),
+  securityState: z
+    .object({ securityState: z.string(), securityVersion: z.int().optional() })
+    .nullish(),
+}) satisfies z.ZodType<AccountKeys>;
+
+const isObject = (value: unknown) => typeof value === "object" && value !== null;
+
+const syncAnswer = z.object({
+  profile: z.object({ id: z.string(), email: z.string(), name: z.string().nullish(), accountKeys }),
+  // The crypto package reads them, and carries the fields that it does not know.
+  ciphers: z.array(z.custom<EncryptedRecord>(isObject)),
+  folders: z.array(z.custom<EncryptedFolder>(isObject)),
+  userDecryption: z.object({
+    masterPasswordUnlock: z.object({
+      kdf,
+      salt: z.string(),
+      masterKeyWrappedUserKey: z.string(),
+      containedKeyId: z.string().nullish(),
+    }),
+  }),
+});
+
+/** The encrypted vault, and the wrapped keys that open it. */
+export type EncryptedVault = z.infer<typeof syncAnswer>;
+
+/** `session_token` in our terms is `access_token` in the protocol. */
+export interface Tokens {
+  sessionToken: string;
+  refreshToken: string;
+}
+
+const CLIENT_ID = "web";
+
+export class Server {
+  readonly #url: string;
+
+  constructor(url: string) {
+    this.#url = url;
+  }
+
+  /** The first step of registration: the token that the last one wants. */
+  startRegistration(email: string, name: string | undefined): Promise<string> {
+    return this.#post("/identity/accounts/register/send-verification-email", z.string(), {
+      email,
+      name,
+    });
+  }
+
+  async finishRegistration(
+    registration: Registration & { emailVerificationToken: string; masterPasswordHint?: string },
+  ): Promise<void> {
+    await this.#post("/identity/accounts/register/finish", z.unknown(), registration);
+  }
+
+  async prelogin(email: string) {
+    const path = "/identity/accounts/prelogin/password";
+    const { kdfSettings, salt } = await this.#post(path, preloginAnswer, { email });
+    return { kdf: kdfSettings, salt: salt ?? email };
+  }
+
+  signIn(email: string, passwordHash: string, device: DeviceInfo): Promise<Tokens> {
+    return this.#askForTokens({
+      grant_type: "password",
+      scope: "api offline_access",
+      username: email,
+      password: passwordHash,
+      deviceIdentifier: device.identifier,
+      deviceName: device.name,
+      deviceType: String(device.type),
+    });
+  }
+
+  refresh(refreshToken: string): Promise<Tokens> {
+    return this.#askForTokens({ grant_type: "refresh_token", refresh_token: refreshToken });
+  }
+
+  sync(sessionToken: string): Promise<EncryptedVault> {
+    return this.#send("/api/sync?excludeDomains=true", syncAnswer, {
+      headers: { Authorization: `Bearer ${sessionToken}` },
+    });
+  }
+
+  async #askForTokens(form: Record<string, string>): Promise<Tokens> {
+    const answer = await this.#send("/identity/connect/token", tokensAnswer, {
+      method: "POST",
+      body: new URLSearchParams({ ...form, client_id: CLIENT_ID }),
+    });
+    return { sessionToken: answer.access_token, refreshToken: answer.refresh_token };
+  }
+
+  #post<T>(path: string, schema: z.ZodType<T>, body: object): Promise<T> {
+    return this.#send(path, schema, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  }
+
+  async #send<T>(path: string, schema: z.ZodType<T>, init: RequestInit): Promise<T> {
+    const headers = { Accept: "application/json", ...init.headers };
+    let response: Response;
+    let text: string;
+    try {
+      response = await fetch(`${this.#url}${path}`, { ...init, headers });
+      text = await response.text();
+    } catch (cause) {
+      throw new VaultClientError("network", "The server cannot be reached", { cause });
+    }
+    const body = parseJson(text);
+    if (!response.ok) {
+      const { message, error } = refusal.catch({ message: "", error: "" }).parse(body);
+      throw new Refusal(response.status, message, error);
+    }
+    const parsed = schema.safeParse(body);
+    if (parsed.success) return parsed.data;
+    // Only the place: the answer itself may hold tokens.
+    const place = parsed.error.issues[0]?.path.join(".") || "the body";
+    throw new VaultClientError(
+      "server",
+      `Unexpected answer to ${path}: ${place} is not as expected`,
+    );
+  }
+}
+
+/** Nothing if it is not JSON, such as the page of a proxy. */
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
