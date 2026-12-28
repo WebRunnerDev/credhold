@@ -1,6 +1,6 @@
 import { type Context, Hono } from "hono";
 import { z } from "zod";
-import { signedIn } from "../auth/sessions";
+import { signedIn } from "../auth/signed-in";
 import type { User } from "../db/schema";
 import { limitBody, readBody } from "../http/body";
 import { MAX_CONTENT_BODY_BYTES } from "./content";

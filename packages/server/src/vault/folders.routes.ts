@@ -1,6 +1,6 @@
 import { type Context, Hono } from "hono";
 import { z } from "zod";
-import { signedIn } from "../auth/sessions";
+import { signedIn } from "../auth/signed-in";
 import { limitBody, readBody } from "../http/body";
 import { omitFields } from "../http/field-names";
 import { ProtocolError } from "../http/protocol-error";

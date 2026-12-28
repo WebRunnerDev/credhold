@@ -1,9 +1,8 @@
-import { and, eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
-import { type Device, devices, users } from "../db/schema";
+import type { Device } from "../db/schema";
 import { ProtocolError } from "../http/protocol-error";
-import { signedIn } from "./sessions";
+import { isKnownDevice, listDevices } from "./devices";
+import { signedIn } from "./signed-in";
 
 // The answers follow Vaultwarden 1.38.0 (src/api/core/accounts.rs, src/db/models/device.rs),
 // https://github.com/dani-garcia/vaultwarden, licensed under AGPL-3.0.
@@ -18,13 +17,7 @@ devicesApi.get("/knowndevice", async (c) => {
     throw new ProtocolError("X-Request-Email and X-Device-Identifier are required");
   }
   const email = Buffer.from(encodedEmail, "base64url").toString().trim().toLowerCase();
-  const known = await drizzle(c.env.DB)
-    .select({ identifier: devices.identifier })
-    .from(devices)
-    .innerJoin(users, eq(users.id, devices.userId))
-    .where(and(eq(users.email, email), eq(devices.identifier, identifier)))
-    .get();
-  return c.json(known !== undefined);
+  return c.json(await isKnownDevice(c.env.DB, email, identifier));
 });
 
 const deviceAnswer = (device: Device) => ({
@@ -43,9 +36,6 @@ const deviceAnswer = (device: Device) => ({
 });
 
 devicesApi.get("/", signedIn, async (c) => {
-  const own = await drizzle(c.env.DB)
-    .select()
-    .from(devices)
-    .where(eq(devices.userId, c.var.session.user.id));
+  const own = await listDevices(c.env.DB, c.var.session.user);
   return c.json({ data: own.map(deviceAnswer), continuationToken: null, object: "list" });
 });

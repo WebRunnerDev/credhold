@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { userDecryptionAnswer } from "../accounts/account-data";
-import { profileAnswer } from "../accounts/accounts.routes";
-import { signedIn } from "../auth/sessions";
+import { profileAnswer } from "../accounts/profile";
+import { signedIn } from "../auth/signed-in";
 import { folderAnswer } from "./folder-answer";
 import { listFolders } from "./folders";
 import globalDomains from "./global-domains.json";

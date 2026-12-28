@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { signedIn } from "../auth/sessions";
+import { signedIn } from "../auth/signed-in";
 import { ProtocolError } from "../http/protocol-error";
 
 // Clients have no switch for a feature that the server lacks: they call it and show what they get.

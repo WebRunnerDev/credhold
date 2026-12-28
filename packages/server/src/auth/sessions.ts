@@ -1,11 +1,9 @@
 import { and, eq, gt } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
-import { createMiddleware } from "hono/factory";
 import { sign, verify } from "hono/jwt";
 import { revised } from "../db/revision";
 import { type Device, devices, type User, users } from "../db/schema";
 import { ProtocolError } from "../http/protocol-error";
-import { hashPassword, isOutdated, verifyPassword } from "./password-hash";
 import type { Remembering } from "./second-factor";
 import { serverKey } from "./server-keys";
 
@@ -37,30 +35,6 @@ export interface Session {
 export interface ClientInfo {
   clientId: string;
   origin: string;
-}
-
-/**
- * The user with this email and password. An unknown email costs as much time as a wrong password and
- * is refused in the same words.
- */
-export async function checkPassword(
-  db: D1Database,
-  email: string,
-  clientHash: string,
-): Promise<User> {
-  const user = await drizzle(db).select().from(users).where(eq(users.email, email)).get();
-  if (!user) await hashPassword(clientHash);
-  if (!user || !(await verifyPassword(clientHash, user))) {
-    throw new ProtocolError("Username or password is incorrect. Try again");
-  }
-  if (isOutdated(user)) {
-    await drizzle(db)
-      .update(users)
-      .set(await hashPassword(clientHash))
-      // Unless the password has been changed since it was read.
-      .where(and(eq(users.id, user.id), eq(users.passwordHash, user.passwordHash)));
-  }
-  return user;
 }
 
 const refreshTokenExpiry = (deviceType: number) =>
@@ -197,18 +171,6 @@ export async function findSession(env: Env, sessionToken: string): Promise<Sessi
     .get();
   return session ?? null;
 }
-
-/** Lets through only requests with a good session token, and tells whose they are. */
-export const signedIn = createMiddleware<{ Bindings: Env; Variables: { session: Session } }>(
-  async (c, next) => {
-    const [, token] = c.req.header("Authorization")?.match(/^Bearer +(\S+)$/i) ?? [];
-    const session = token ? await findSession(c.env, token) : null;
-    // Clients sign out on 401.
-    if (!session) throw new ProtocolError("Unauthorized", 401);
-    c.set("session", session);
-    await next();
-  },
-);
 
 /** Signs one device out: its session and refresh tokens stop working at once. */
 export async function revokeSession(

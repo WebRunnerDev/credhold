@@ -1,44 +1,29 @@
-import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
 import {
-  type AccountKeys,
   accountKeysAnswer,
   email,
-  type Kdf,
   kdfAnswer,
   userDecryptionAnswer,
 } from "../accounts/account-data";
-import { users } from "../db/schema";
+import { findKdf } from "../accounts/kdf";
 import { limitBody, readBody } from "../http/body";
 import { ProtocolError } from "../http/protocol-error";
-import { CODE_REQUIRED, checkSecondFactor } from "./second-factor";
-import { checkPassword, openSession, refreshSession } from "./sessions";
+import { CODE_REQUIRED } from "./second-factor";
+import { refreshSession } from "./sessions";
+import { signIn } from "./sign-in";
 
 // The answers follow Vaultwarden 1.38.0 (src/api/identity.rs, src/api/core/accounts.rs),
 // https://github.com/dani-garcia/vaultwarden, licensed under AGPL-3.0.
 
 const smallBody = limitBody(16 * 1024);
 
-/** What a client asks before and at sign-in. Registration is in registration.ts. */
+/** What a client asks before and at sign-in. Registration is in accounts/registration.routes.ts. */
 export const identity = new Hono<{ Bindings: Env }>();
-
-/**
- * What our web gives new accounts: NEW_ACCOUNT_KDF in packages/crypto, which the server must not
- * import. So an unknown email looks like an account of our web. An account with any other KDF, as the
- * official clients create on this server, can be told from it.
- */
-const UNKNOWN_EMAIL_KDF: Kdf = { kdfType: 1, iterations: 6, memory: 32, parallelism: 4 };
 
 identity.on("POST", ["/accounts/prelogin", "/accounts/prelogin/password"], smallBody, async (c) => {
   const request = await readBody(c, z.object({ email }));
-  const user = await drizzle(c.env.DB)
-    .select({ unlock: users.masterPasswordUnlock })
-    .from(users)
-    .where(eq(users.email, request.email))
-    .get();
-  const kdf = kdfAnswer(user?.unlock.kdf ?? UNKNOWN_EMAIL_KDF);
+  const kdf = kdfAnswer(await findKdf(c.env.DB, request.email));
   return c.json({
     kdf: kdf.kdfType,
     kdfIterations: kdf.iterations,
@@ -73,35 +58,6 @@ const UNKNOWN_BROWSER = 14;
 const readDeviceType = (type: string) =>
   /^\d{1,3}$/.test(type) ? Number(type) : type.toLowerCase() === "ios" ? 1 : UNKNOWN_BROWSER;
 
-const MIN_V2_CLIENT = [2026, 10, 1];
-const MIN_V2_DESKTOP_CLIENT = [2026, 10, 2];
-
-/** Windows, macOS, Linux and UWP, in the DeviceType enum of the clients. */
-const DESKTOPS = new Set([6, 7, 8, 16]);
-
-const isOlder = (version: number[], than: number[]) => {
-  const differing = than.findIndex((part, index) => version[index] !== part);
-  return differing >= 0 && Number(version[differing]) < Number(than[differing]);
-};
-
-/**
- * Refuses a client that cannot open the keys of a v2 account: it would fail only after the sign-in.
- * A client that does not tell its version is let in, unlike in Vaultwarden: our own web and CLI and
- * other tools need not send the header of the official clients.
- */
-function checkClientVersion(keys: AccountKeys, deviceType: number, header: string | undefined) {
-  if (keys.securityState?.securityVersion !== 2) return;
-  const [, ...version] = header?.match(/^(\d+)\.(\d+)\.(\d+)/) ?? [];
-  const minimum = DESKTOPS.has(deviceType) ? MIN_V2_DESKTOP_CLIENT : MIN_V2_CLIENT;
-  if (version.length && isOlder(version.map(Number), minimum)) {
-    throw new ProtocolError(
-      "Please update your app to continue using Bitwarden",
-      400,
-      "invalid_client_version",
-    );
-  }
-}
-
 identity.post("/connect/token", smallBody, async (c) => {
   const { optional, required } = await readForm(c);
   const { origin } = new URL(c.req.url);
@@ -120,21 +76,25 @@ identity.post("/connect/token", smallBody, async (c) => {
         name: required("device_name"),
         type: readDeviceType(required("device_type")),
       };
-      const address = required("username").toLowerCase();
-      const user = await checkPassword(c.env.DB, address, required("password"));
-      // Only now, so that a stranger does not learn which accounts are v2.
-      checkClientVersion(user.accountKeys, device.type, c.req.header("Bitwarden-Client-Version"));
-      const passed = await checkSecondFactor(c.env, user, device.identifier, {
-        provider: optional("two_factor_provider"),
-        token: optional("two_factor_token"),
-        remember: optional("two_factor_remember") === "1",
+      const session = await signIn(c.env, {
+        email: required("username").toLowerCase(),
+        clientHash: required("password"),
+        secondFactor: {
+          provider: optional("two_factor_provider"),
+          token: optional("two_factor_token"),
+          remember: optional("two_factor_remember") === "1",
+        },
+        device,
+        client,
+        clientVersion: c.req.header("Bitwarden-Client-Version"),
       });
-      if (!passed) return c.json(CODE_REQUIRED, 400);
+      if (!session) return c.json(CODE_REQUIRED, 400);
+      const { user, tokens, rememberToken } = session;
       const unlock = user.masterPasswordUnlock;
       const kdf = kdfAnswer(unlock.kdf);
       return c.json({
-        ...(await openSession(c.env, user, device, client, passed.remembering)),
-        ...(passed.rememberToken ? { TwoFactorToken: passed.rememberToken } : {}),
+        ...tokens,
+        ...(rememberToken ? { TwoFactorToken: rememberToken } : {}),
         Key: unlock.masterKeyWrappedUserKey,
         PrivateKey: user.accountKeys.publicKeyEncryptionKeyPair.wrappedPrivateKey,
         Kdf: kdf.kdfType,
@@ -149,8 +109,8 @@ identity.post("/connect/token", smallBody, async (c) => {
     }
 
     case "send_access":
-      // Whoever opens a link to a Send. There are none, see disabled-features.ts, and clients know
-      // from this answer to say so.
+      // Whoever opens a link to a Send. There are none, see system/disabled-features.routes.ts, and
+      // clients know from this answer to say so.
       return c.json(
         {
           kind: "expected_server",
