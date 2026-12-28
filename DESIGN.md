@@ -9,6 +9,7 @@ x-zsd:
     method: authored
     paths:
       - docs/design/brief.md
+      - docs/design/mockup.html
     captured: 2026-12-28
   review:
     status: draft
