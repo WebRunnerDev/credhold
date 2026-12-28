@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Макет веба Credhold</title>
+<meta name="claude:search" content="Clickable draft mockup of a password manager web app: a record list with an open record, a login form with a password generator, sign-up with a master password warning, and the app shell. A toolbar switches three design variants, fonts, colors, radius, density, theme, width and states. A list of short interface animations with play buttons follows the mockup.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Golos+Text:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Martian+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a neutral grey bench (toolbar, stage, decisions) around one product frame. The bench has its own tokens; the product has the DESIGN.md roles. */
+:root{
+  --bench:#3B3D41; --bench-2:#2E3033; --bench-line:#5A5D63; --bench-text:#F2F3F4; --bench-soft:#C9CCD1; --bench-on:#F2F3F4; --bench-on-text:#1E2022;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bench);color:var(--bench-text);font:14px/1.5 system-ui,sans-serif}
+[hidden]{display:none!important}
+
+/* ---------- bench ---------- */
+.bench{background:var(--bench-2);border-bottom:1px solid var(--bench-line);padding:8px 16px;display:grid;gap:8px}
+.bench-row{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.bench h1{font-size:14px;font-weight:600;margin:0;line-height:1.5}
+.bench h1 span{font-weight:400;color:var(--bench-soft)}
+.ctl{display:flex;align-items:center;gap:8px;color:var(--bench-soft);font-size:13px}
+.seg{display:inline-flex;border:1px solid var(--bench-line);border-radius:4px;overflow:hidden}
+.seg button,.bench select,.dec button{font:inherit;font-size:13px;color:var(--bench-text);background:none;border:0;padding:4px 10px;min-height:28px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--bench-line)}
+.seg button:hover,.dec button:hover{background:var(--bench-line)}
+.seg button[aria-pressed=true],.dec button[aria-pressed=true]{background:var(--bench-on);color:var(--bench-on-text)}
+.bench select{background:var(--bench-2);border:1px solid var(--bench-line);border-radius:4px;padding-right:4px;max-width:100%}
+.bench :focus-visible,.dec :focus-visible{outline:2px solid #fff;outline-offset:-2px}
+#say{min-height:20px;font-size:13px;color:var(--bench-soft);padding:8px 16px 0}
+.stage{padding:8px 16px 24px;display:flex;gap:24px;align-items:flex-start;overflow-x:auto}
+.stage>figure{margin:0 auto;flex:none}
+.stage figcaption{font-size:13px;color:var(--bench-soft);padding-bottom:8px}
+.scaler{overflow:hidden}
+.scaler>.cr{transform-origin:0 0}
+.dec{background:var(--bench-2);border-top:1px solid var(--bench-line);padding:32px 16px 64px}
+.dec>div{max-width:880px;margin:0 auto}
+.dec h2{font-size:20px;line-height:1.3;margin:0 0 8px}
+.dec p{margin:0;max-width:68ch}
+.dec .lead{color:var(--bench-soft);margin-bottom:24px}
+.dec section{display:grid;grid-template-columns:200px 1fr;gap:8px 24px;padding:16px 0;border-top:1px solid var(--bench-line)}
+.dec h3{font-size:14px;margin:0;font-weight:600}
+.dec .opts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.dec .opts button{border:1px solid var(--bench-line);border-radius:4px;text-align:left}
+.dec section p+p{margin-top:4px;color:var(--bench-soft)}
+@media(max-width:640px){.dec section{grid-template-columns:1fr}}
+
+/* ---------- product tokens ---------- */
+.cr{--ease:120ms ease-out;container-type:inline-size;container-name:cr;overflow:hidden;height:100%}
+.cr[data-font="1"]{--fs:"Geist",system-ui,sans-serif;--fm:"Martian Mono",ui-monospace,monospace;--mk:1}
+.cr[data-font="2"]{--fs:"IBM Plex Sans",system-ui,sans-serif;--fm:"IBM Plex Mono",ui-monospace,monospace;--mk:1.08}
+.cr[data-font="3"]{--fs:"Golos Text",system-ui,sans-serif;--fm:"JetBrains Mono",ui-monospace,monospace;--mk:1.04}
+.cr[data-radius="0"]{--r:0px}.cr[data-radius="2"]{--r:2px}.cr[data-radius="4"]{--r:4px}
+.cr[data-dens="1"]{--row:40px;--ctl:36px;--t:14px;--sub:12px;--lab:11px;--dat:13px;--h:20px;--nav:240px;--list:360px;--pad:16px;--fld:16px}
+.cr[data-dens="2"]{--row:32px;--ctl:32px;--t:13px;--sub:12px;--lab:11px;--dat:12px;--h:18px;--nav:208px;--list:380px;--pad:12px;--fld:12px}
+.cr[data-dens="3"]{--row:56px;--ctl:40px;--t:15px;--sub:13px;--lab:12px;--dat:14px;--h:24px;--nav:256px;--list:380px;--pad:20px;--fld:20px}
+.cr[data-font="2"][data-dens="1"]{--lab:12px;--dat:14px;--mk:1}
+.cr[data-mode=dark]{color-scheme:dark}
+.cr[data-mode=light]{color-scheme:light}
+.cr[data-color="1"][data-mode=dark]{--s:#0D0E0C;--on:#ECEEE6;--m:#171915;--om:#A9AD9F;--ra:#20231D;--o:#6B7062;--ov:#2B2E27;--p:#C6F432;--ph:#D7FA66;--op:#0D0E0C;--f:#C6F432;--e:#FF6257;--eh:#FF8279;--oe:#0D0E0C;--w:#FFB020;--ow:#0D0E0C;--ok:#35D28A}
+.cr[data-color="1"][data-mode=light]{--s:#F4F5EF;--on:#12140E;--m:#E7E9DF;--om:#474B3F;--ra:#FFFFFF;--o:#6A6F60;--ov:#CBCEC1;--p:#C6F432;--ph:#B3E31C;--op:#12140E;--f:#12140E;--e:#B42318;--eh:#912018;--oe:#FFFFFF;--w:#FFB020;--ow:#12140E;--ok:#156B3C}
+.cr[data-color="2"][data-mode=dark]{--s:#0A0B0D;--on:#E9EBEE;--m:#15171A;--om:#A3A8B0;--ra:#1E2125;--o:#6C727B;--ov:#2A2E33;--p:#B4F000;--ph:#C8FF33;--op:#0A0B0D;--f:#B4F000;--e:#FF6B66;--eh:#FF8A86;--oe:#0A0B0D;--w:#FFB224;--ow:#0A0B0D;--ok:#3DD598}
+.cr[data-color="2"][data-mode=light]{--s:#F6F7F8;--on:#0F1114;--m:#E8EAED;--om:#464B53;--ra:#FFFFFF;--o:#666C75;--ov:#CACED4;--p:#B4F000;--ph:#A2D900;--op:#0F1114;--f:#0F1114;--e:#B3261E;--eh:#8F1D17;--oe:#FFFFFF;--w:#FFB224;--ow:#0F1114;--ok:#0F6B45}
+.cr[data-color="3"][data-mode=dark]{--s:#171816;--on:#F0F1EC;--m:#22241F;--om:#B3B6AA;--ra:#2C2F28;--o:#7F8475;--ov:#383B33;--p:#D2F26A;--ph:#DFF88F;--op:#171816;--f:#D2F26A;--e:#FF7A70;--eh:#FF968E;--oe:#171816;--w:#FFBC47;--ow:#171816;--ok:#58D9A0}
+.cr[data-color="3"][data-mode=light]{--s:#FFFFFF;--on:#1A1C17;--m:#F0F1EB;--om:#50544A;--ra:#FFFFFF;--o:#70756A;--ov:#D6D9CD;--p:#CDEF5C;--ph:#BDE342;--op:#1A1C17;--f:#1A1C17;--e:#B42318;--eh:#912018;--oe:#FFFFFF;--w:#FFBC47;--ow:#1A1C17;--ok:#156B3C}
+.cr[data-warn=brown][data-mode=light]{--w:#8A5700;--ow:#FFFFFF}
+
+/* ---------- product ---------- */
+.app{--ctlh:var(--ctl);--rowh:var(--row);--inp:var(--t);height:100%;display:flex;flex-direction:column;background:var(--s);color:var(--on);font:400 var(--t)/1.5 var(--fs);position:relative;overflow:hidden}
+.app button,.app input,.app select,.app textarea{font:inherit;color:inherit;letter-spacing:inherit}
+.app h1,.app h2,.app h3,.app p,.app ul,.app dl,.app dd{margin:0;padding:0}
+.app ul{list-style:none}
+.app a{color:var(--on);text-underline-offset:3px}
+.app :focus-visible{outline:2px solid var(--f);outline-offset:2px}
+.app svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;display:block}
+.lab{font:500 calc(var(--lab)*var(--mk))/1.4 var(--fm);letter-spacing:.05em;text-transform:uppercase;color:var(--om)}
+.lab,.mono,.nav .c,.lh .c{font-variant-ligatures:none}
+.mono{font-family:var(--fm);font-size:calc(var(--dat)*var(--mk));line-height:1.5}
+.soft{color:var(--om)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skip{position:absolute;left:8px;top:-60px;z-index:9;background:var(--f);color:var(--s)!important;padding:0 12px;min-height:var(--ctlh);display:flex;align-items:center;border-radius:var(--r);font-weight:500}
+.skip:focus{top:8px}
+
+.btn{min-height:var(--ctlh);padding:4px 12px;border:1px solid var(--o);border-radius:var(--r);background:var(--m);font-weight:500!important;line-height:1.3!important;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;transition:background var(--ease)}
+.btn:hover{background:var(--ra)}
+.btn:active,.ico:active{transform:translateY(1px)}
+.btn{position:relative;overflow:hidden}
+.btn .in2{display:inline-flex;align-items:center;gap:8px}
+.btn.pri{background:var(--p);color:var(--op)!important;border-color:var(--op)}
+.btn.pri:hover{background:var(--ph)}
+.btn.dan{background:var(--e);color:var(--oe)!important;border-color:var(--e)}
+.btn.dan:hover{background:var(--eh)}
+.btn[disabled]{background:var(--m);color:var(--om)!important;border-color:var(--ov);cursor:not-allowed}
+.ico{width:var(--ctlh);height:var(--ctlh);flex:none;display:inline-grid;place-items:center;background:none;border:0;border-radius:var(--r);cursor:pointer;color:var(--om)!important;transition:background var(--ease);padding:0}
+.ico:hover{background:var(--ra);color:var(--on)!important}
+.ico[aria-pressed=true]{color:var(--on)!important}
+.ico[aria-pressed=true].star svg{fill:currentColor}
+.link{background:none;border:0;padding:4px 0;text-decoration:underline;text-underline-offset:3px;cursor:pointer;text-align:left}
+
+.demo{background:var(--w);color:var(--ow);padding:8px var(--pad);font-weight:500;line-height:1.4;flex:none}
+.top{flex:none;display:flex;align-items:center;gap:8px;padding:0 var(--pad);height:48px;border-bottom:1px solid var(--ov)}
+.wm{font:600 16px/1 var(--fs);letter-spacing:.08em;margin-right:auto}
+.sw{display:flex;border:1px solid var(--o);border-radius:var(--r)}
+.sw button{background:none;border:0;min-width:32px;height:28px;padding:0 8px;display:grid;place-items:center;cursor:pointer;color:var(--om);font-size:13px;font-weight:500}
+.sw button:hover{background:var(--m);color:var(--on)}
+.sw button[aria-pressed=true]{background:var(--ra);color:var(--on);box-shadow:0 0 0 1px var(--on) inset}
+.cr[data-sw=accent] .sw button[aria-pressed=true]{background:var(--p);color:var(--op);box-shadow:0 0 0 1px var(--op) inset}
+.sw button:focus-visible{outline-offset:-3px}
+.only-n{display:none!important}
+.body{flex:1;min-height:0;display:flex}
+.foot{flex:none;display:flex;flex-wrap:wrap;gap:0 16px;padding:4px var(--pad);border-top:1px solid var(--ov);font-size:12px;color:var(--om)}
+.foot a,.foot .link{color:var(--om);padding:4px 0;font-size:12px}
+.foot a:hover,.foot .link:hover{color:var(--on)}
+.foot span{padding:4px 0;margin-left:auto}
+
+.nav{width:var(--nav);flex:none;border-right:1px solid var(--ov);overflow-y:auto;padding:12px 8px;display:flex;flex-direction:column;gap:16px}
+.nav h2{padding:0 8px 4px}
+.nav button{width:100%;min-height:calc(var(--ctlh) - 4px);padding:4px 8px;display:flex;align-items:center;gap:8px;background:none;border:0;border-radius:var(--r);cursor:pointer;color:var(--om);font-weight:500;line-height:1.3;text-align:left;transition:background var(--ease)}
+.nav button:hover{background:var(--m);color:var(--on)}
+.nav button{position:relative;isolation:isolate}
+.nav button[aria-current],.nav button[aria-current]:hover{background:none;color:var(--op)}
+.nav button[aria-current]::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--p);border-radius:var(--r);box-shadow:0 0 0 1px var(--op) inset}
+.nav button:focus-visible{outline-offset:-2px}
+.nav button[aria-current]:focus-visible{outline-color:var(--op);outline-offset:-4px}
+.nav .n{flex:1;min-width:0;overflow-wrap:anywhere}
+.nav .c{font:400 calc(var(--lab)*var(--mk))/1 var(--fm)}
+.nav .who{margin-top:auto;padding:8px 8px 0;border-top:1px solid var(--ov);font-size:var(--sub);overflow-wrap:anywhere}
+
+.list{width:var(--list);flex:none;border-right:1px solid var(--ov);display:flex;flex-direction:column;min-height:0}
+.lh{padding:12px var(--pad);display:grid;gap:12px;border-bottom:1px solid var(--ov);flex:none}
+.lh>div:first-child{display:flex;align-items:center;gap:8px}
+.lh h1{font-size:16px;font-weight:600;line-height:1.3;flex:1;min-width:0;overflow-wrap:anywhere}
+.lh h1 .c{font:400 calc(var(--dat)*var(--mk))/1 var(--fm);color:var(--om);margin-left:4px}
+.scroll{flex:1;min-height:0;overflow-y:auto}
+.row{width:100%;height:var(--rowh);padding:0 var(--pad) 0 calc(var(--pad) - 4px);display:flex;align-items:center;gap:12px;background:none;border:0;border-left:4px solid transparent;text-align:left;cursor:pointer;transition:background var(--ease)}
+.row svg{color:var(--om)}
+.row:hover{background:var(--m)}
+.row[aria-current]{background:var(--m)}
+.row:focus-visible{outline-offset:-2px}
+.row{position:relative}
+.row[aria-current]::before{content:"";position:absolute;left:-4px;top:0;bottom:0;width:4px;background:var(--f);z-index:2}
+.plate{position:absolute;inset:0;z-index:3;pointer-events:none;transform:scaleX(0)}
+.row .st{width:16px;flex:none}
+.row .st svg{fill:currentColor}
+.row .tx{flex:1;min-width:0;display:grid;line-height:1.25}
+.row .nm,.row .us{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .nm{font-weight:500}
+.row .us{font-size:var(--sub);color:var(--om)}
+.cr[data-dens="2"] .row .tx{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:12px;align-items:baseline}
+.ph{height:var(--rowh);display:flex;align-items:center;gap:12px;padding:0 var(--pad)}
+.ph i,.bar{background:var(--ra);height:10px;border-radius:var(--r);display:block}
+.msg{padding:24px var(--pad);display:grid;gap:12px;justify-items:start}
+.msg h2{font-size:16px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.msg p{max-width:44ch}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+
+.pane{flex:1;min-width:0;overflow-y:auto;padding:24px 32px 40px}
+.pane>.in{max-width:560px;display:grid;gap:24px}
+.back{display:none;margin-bottom:12px}
+.rh{display:grid;gap:8px}
+.rh .t{display:flex;gap:16px;align-items:flex-start}
+.rh h2{padding-top:calc((var(--ctlh) - 1.3*var(--h))/2)!important}
+.rh h2,.ttl{font-size:var(--h);font-weight:600;line-height:1.3;overflow-wrap:anywhere;flex:1;min-width:0}
+.big{font-size:28px;font-weight:600;line-height:1.2;letter-spacing:-.3px}
+.tag{display:inline-block;background:var(--m);border:1px solid var(--ov);padding:2px 6px}
+.rh .t .acts{flex-wrap:nowrap;gap:4px}
+.flds{display:grid;gap:var(--fld)}
+.fl{display:grid;gap:4px}
+.fl .k{font-size:var(--sub);font-weight:500;color:var(--om)}
+.v{display:flex;align-items:flex-start;gap:4px;min-height:var(--ctlh)}
+.v .val{flex:1;min-width:0;overflow-wrap:anywhere;padding:calc((var(--ctlh) - 1.5em)/2) 0;white-space:pre-line}
+.v .val.mono{word-break:break-all}
+.sec .val{position:relative;overflow:hidden}
+.sec{background:var(--m);border:1px solid var(--o);border-radius:var(--r);padding:0 3px 0 12px}
+.sec .val{padding-top:calc((var(--ctlh) - 1.5em)/2 + 2px);padding-bottom:calc((var(--ctlh) - 1.5em)/2 + 2px)}
+.sec .ico{height:var(--ctlh);margin:3px 0}
+.sec .btn{margin:3px 0}
+.done{color:var(--ok);display:inline-flex;align-items:center;gap:4px;font-weight:500;align-self:center;white-space:nowrap;padding:0 4px;font-size:var(--sub)}
+.meta{border-top:1px solid var(--ov);padding-top:16px!important;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 24px}
+.meta dt{color:var(--om);font-size:var(--sub);line-height:1.7}
+.meta dd{overflow-wrap:anywhere}
+.hint{border:1px solid var(--ov);padding:12px;color:var(--om)}
+
+.alert{padding:12px;display:grid;gap:8px;justify-items:start;overflow-wrap:anywhere}
+.alert.err{background:var(--e);color:var(--oe)}
+.alert.war{background:var(--w);color:var(--ow)}
+.alert.suc{background:var(--ra);border:1px solid var(--ok);color:var(--ok);display:flex;align-items:center}
+.alert b{font-weight:600}
+.alert .link{color:inherit;font-weight:500}
+.alert :focus-visible{outline-color:currentColor}
+
+.form{max-width:480px;display:grid;gap:24px}
+.form.nar{max-width:400px}
+.grp{display:grid;gap:var(--fld)}
+.app label.k2,.grp .k2{font-weight:500;line-height:1.4}
+.help{color:var(--om);font-size:var(--sub)}
+.bad{color:var(--e);font-size:var(--sub);font-weight:500;display:flex;gap:4px;align-items:flex-start}
+.bad svg{margin-top:1px}
+.inp{width:100%;min-height:var(--ctlh);padding:4px 12px;background:var(--s);border:1px solid var(--o);border-radius:var(--r);font-size:var(--inp)!important}
+textarea.inp{min-height:96px;padding:8px 12px;resize:vertical;display:block}
+.inp.mono{font-family:var(--fm)!important;font-size:calc(var(--dat)*var(--mk))!important}
+.inp[aria-invalid=true]{border-color:var(--e)}
+.inp::placeholder{color:var(--om)}
+.line{display:flex;gap:4px}
+.line>.inp{flex:1;min-width:0}
+.gen{border:1px solid var(--o);border-radius:var(--r);background:var(--ra);padding:16px;display:grid;gap:16px;margin-top:4px}
+.gen .out{background:var(--m);border:1px solid var(--o);border-radius:var(--r);padding:10px 12px;word-break:break-all;min-height:calc(var(--dat)*3 + 22px)}
+.gen .len{display:grid;grid-template-columns:1fr 72px;gap:4px 16px;align-items:center}
+.gen .len label{grid-column:1/-1}
+.sets{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px}
+.chk{display:flex;gap:8px;align-items:flex-start;padding:4px 0;cursor:pointer}
+.chk input{appearance:none;width:18px;height:18px;margin:calc((1.5em - 18px)/2) 0 0;flex:none;border:1px solid var(--o);border-radius:var(--r);background:var(--s);display:grid;place-items:center;cursor:pointer}
+.chk input:checked{background:var(--p);border-color:var(--op)}
+.chk input:checked::after{content:"";width:9px;height:5px;border:solid var(--op);border-width:0 0 2px 2px;transform:rotate(-45deg) translate(1px,-1px)}
+.chk input[aria-invalid=true]{border-color:var(--e);border-width:2px}
+input[type=range]{appearance:none;width:100%;height:24px;background:none;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;background:var(--o)}
+input[type=range]::-moz-range-track{height:4px;background:var(--o)}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:14px;height:22px;margin-top:-9px;background:var(--p);border:1px solid var(--op);border-radius:var(--r)}
+input[type=range]::-moz-range-thumb{width:12px;height:20px;background:var(--p);border:1px solid var(--op);border-radius:var(--r)}
+
+.sess{border-top:1px solid var(--ov)}
+.sess li{display:flex;gap:16px;align-items:center;padding:8px 0;border-bottom:1px solid var(--ov);min-height:var(--rowh)}
+.sess .tx{flex:1;min-width:0;overflow-wrap:anywhere}
+.scrim{position:absolute;inset:0;background:#000000B3;display:grid;place-items:center;z-index:8;padding:16px}
+.dlg{background:var(--ra);border:1px solid var(--o);border-radius:var(--r);padding:24px;max-width:480px;width:100%;display:grid;gap:16px;align-content:start}
+.dlg h2{font-size:20px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.menu{position:absolute;inset:0;z-index:7;background:var(--s);display:flex;flex-direction:column}
+.menu .nav{width:100%;border:0;flex:1}
+
+@container cr (max-width:1099px){
+  .body>.nav{display:none}
+  .only-n{display:inline-grid!important}
+}
+@container cr (max-width:767px){
+  .app{--ctlh:44px;--rowh:max(44px,var(--row));--inp:16px;--pad:16px}
+  .sw{display:none}
+  .top{padding:0 4px;gap:0}
+  .only-s{display:inline-grid!important}
+  .list{width:100%;border:0}
+  .pane{padding:12px 16px 32px}
+  .app[data-pane=list] .pane.two,.app[data-pane=record] .list{display:none}
+  .back{display:inline-flex}
+  .rh .t{flex-direction:column;gap:8px}
+  .inp.mono{font-size:16px!important}
+  .foot{padding:0 16px}
+  .foot a,.foot .link{min-height:44px}
+  .foot span{display:none}
+  .rh h2{padding-top:0!important}
+  .cr[data-dens="2"] .row .tx{grid-template-columns:minmax(0,1fr);gap:0}
+  .row .nm{font-size:max(14px,var(--t))}
+  .scrim{padding:0}
+  .dlg{height:100%;border:0;border-radius:0}
+  .sess li{flex-wrap:wrap}
+}
+@container cr (min-width:768px){.only-s{display:none!important}}
+@media(prefers-reduced-motion:reduce){.app *{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="bench" id="bench"></header>
+<div id="say" role="status"></div>
+<main class="stage" id="stage"></main>
+<section class="dec" id="dec" aria-label="Анимации"></section>
+<script>
+const ICONS={"archive": "<rect width=\"20\" height=\"5\" x=\"2\" y=\"3\" rx=\"1\" /> <path d=\"M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8\" /> <path d=\"M10 12h4\" />", "arrow-left": "<path d=\"m12 19-7-7 7-7\" /> <path d=\"M19 12H5\" />", "building-2": "<path d=\"M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z\" /> <path d=\"M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2\" /> <path d=\"M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2\" /> <path d=\"M10 6h4\" /> <path d=\"M10 10h4\" /> <path d=\"M10 14h4\" /> <path d=\"M10 18h4\" />", "check": "<path d=\"M20 6 9 17l-5-5\" />", "chevron-down": "<path d=\"m6 9 6 6 6-6\" />", "circle-alert": "<circle cx=\"12\" cy=\"12\" r=\"10\" /> <line x1=\"12\" x2=\"12\" y1=\"8\" y2=\"12\" /> <line x1=\"12\" x2=\"12.01\" y1=\"16\" y2=\"16\" />", "copy": "<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\" /> <path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\" />", "credit-card": "<rect width=\"20\" height=\"14\" x=\"2\" y=\"5\" rx=\"2\" /> <line x1=\"2\" x2=\"22\" y1=\"10\" y2=\"10\" />", "eye-off": "<path d=\"M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49\" /> <path d=\"M14.084 14.158a3 3 0 0 1-4.242-4.242\" /> <path d=\"M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143\" /> <path d=\"m2 2 20 20\" />", "eye": "<path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\" /> <circle cx=\"12\" cy=\"12\" r=\"3\" />", "file-text": "<path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\" /> <path d=\"M14 2v4a2 2 0 0 0 2 2h4\" /> <path d=\"M10 9H8\" /> <path d=\"M16 13H8\" /> <path d=\"M16 17H8\" />", "folder": "<path d=\"M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z\" />", "globe": "<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\" /> <path d=\"M2 12h20\" />", "layers": "<path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z\" /> <path d=\"M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12\" /> <path d=\"M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17\" />", "menu": "<path d=\"M4 5h16\" /> <path d=\"M4 12h16\" /> <path d=\"M4 19h16\" />", "monitor": "<rect width=\"20\" height=\"14\" x=\"2\" y=\"3\" rx=\"2\" /> <line x1=\"8\" x2=\"16\" y1=\"21\" y2=\"21\" /> <line x1=\"12\" x2=\"12\" y1=\"17\" y2=\"21\" />", "moon": "<path d=\"M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401\" />", "pencil": "<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\" /> <path d=\"m15 5 4 4\" />", "plus": "<path d=\"M5 12h14\" /> <path d=\"M12 5v14\" />", "refresh-cw": "<path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\" /> <path d=\"M21 3v5h-5\" /> <path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\" /> <path d=\"M8 16H3v5\" />", "search": "<path d=\"m21 21-4.34-4.34\" /> <circle cx=\"11\" cy=\"11\" r=\"8\" />", "settings": "<path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\" /> <circle cx=\"12\" cy=\"12\" r=\"3\" />", "star": "<path d=\"M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z\" />", "sun": "<circle cx=\"12\" cy=\"12\" r=\"4\" /> <path d=\"M12 2v2\" /> <path d=\"M12 20v2\" /> <path d=\"m4.93 4.93 1.41 1.41\" /> <path d=\"m17.66 17.66 1.41 1.41\" /> <path d=\"M2 12h2\" /> <path d=\"M20 12h2\" /> <path d=\"m6.34 17.66-1.41 1.41\" /> <path d=\"m19.07 4.93-1.41 1.41\" />", "terminal": "<path d=\"M12 19h8\" /> <path d=\"m4 17 6-6-6-6\" />", "trash-2": "<path d=\"M10 11v6\" /> <path d=\"M14 11v6\" /> <path d=\"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6\" /> <path d=\"M3 6h18\" /> <path d=\"M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2\" />", "triangle-alert": "<path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\" /> <path d=\"M12 9v4\" /> <path d=\"M12 17h.01\" />", "user": "<path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\" /> <circle cx=\"12\" cy=\"7\" r=\"4\" />", "x": "<path d=\"M18 6 6 18\" /> <path d=\"m6 6 12 12\" />"};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ic=n=>`<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]||''}</svg>`;
+
+/* ---------- invented data ---------- */
+const ME='m.orlova@example.com';
+const BASE=[
+ {t:'login',name:'Cloudflare',user:ME,pw:'vK7#pQz2-Lm9xRt4Wd',urls:['https://dash.example.net'],folder:'work',fav:1,upd:'2026-12-21 18:42',note:'Второй фактор в телефоне. Аккаунт общий для DNS и Workers.',fields:[['Account ID','9f2c41d07be84a5c']]},
+ {t:'login',name:'GitHub',user:'morlova',pw:'0Oq1lI-Tz8!nBv5kXw3',urls:['https://github.example.com/login'],folder:'work',fav:1,upd:'2026-12-19 09:15'},
+ {t:'login',name:'GitHub, рабочий',user:'m.orlova@northwind.example',pw:'f4Rk_92mZs!pLq8T',urls:['https://github.example.com/northwind'],folder:'work',upd:'2026-11-30 12:01'},
+ {t:'login',name:'Hetzner',user:'K1048822',pw:'Yb6^tNw3Vj9@eHs1',urls:['https://robot.example.net'],folder:'work',upd:'2026-10-14 21:33'},
+ {t:'login',name:'npm',user:'morlova',pw:'p8Xc$2LuGd7-QaZ5',urls:['https://registry.example.org'],folder:'work',upd:'2026-09-02 10:20'},
+ {t:'login',name:'Postgres, staging',user:'app_rw',pw:'Wq3n7Ks0eJ5vRb8YtM2d',urls:['postgres://db.staging.northwind.example:5432/app'],org:'northwind-api',ref:'postgres-staging',upd:'2026-12-27 16:08'},
+ {t:'login',name:'Sentry',user:'ci@northwind.example',pw:'u9Lr-4BfPx6*zGm2',urls:['https://sentry.example.io'],org:'northwind-api',ref:'sentry',upd:'2026-12-03 11:47'},
+ {t:'note',name:'Ключи вебхуков, порядок замены',org:'northwind-api',ref:'webhook-rotation',upd:'2026-12-12 15:30',note:'1. Выпустить новый ключ.\n2. Добавить его вторым на приёмнике.\n3. Подождать сутки и отозвать старый.'},
+ {t:'ssh',name:'deploy@staging',user:'ed25519',org:'northwind-api',ref:'deploy-staging',upd:'2026-08-17 08:55',ro:[['Открытый ключ','ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleOnlyNotARealKey00000000000',0],['Отпечаток','SHA256:3xAmPl3f1ng3rpr1ntN0tR3al',0],['Закрытый ключ','-----BEGIN OPENSSH PRIVATE KEY----- example',1]]},
+ {t:'login',name:'Банк «Полюс»',user:'+7 700 000-00-00',pw:'Hs5!vMk8-Rn2qJx7',urls:['https://online.polus.example'],folder:'home',fav:1,upd:'2026-12-01 20:12'},
+ {t:'card',name:'Карта «Полюс» ·· 4417',user:'M ORLOVA',folder:'home',upd:'2026-05-09 13:00',ro:[['Владелец','M ORLOVA',0],['Номер','0000 0000 0000 4417',1],['Срок','08/29',0],['Код','000',1]]},
+ {t:'login',name:'Домашний роутер',user:'admin',pw:'Zt4&bWc9Pf1+yKe6',urls:['http://192.168.1.1'],folder:'home',upd:'2026-03-22 19:40'},
+ {t:'id',name:'Загранпаспорт',user:'Орлова Мария',folder:'home',upd:'2026-02-11 17:25',ro:[['Имя','Орлова Мария',0],['Номер документа','N00000000',1],['Email',ME,0]]},
+ {t:'login',name:'Почта',user:ME,pw:'Jd7%hTq2-Vs8nLz4C',urls:['https://mail.example.com'],upd:'2026-12-24 08:03',fav:1},
+ {t:'note',name:'Коды от домофонов',folder:'home',upd:'2026-01-15 22:10',note:'Дом 14: 27К4409\nДача: 1180'},
+ {t:'login',name:'Транспортная карта',user:'9643 1108',pw:'Cx2=mRg6Bw9#sUv3',urls:['https://transit.example.kz'],upd:'2025-11-04 07:51'},
+].map((r,i)=>({id:'r'+i,...r}));
+const LONG={id:'long',t:'login',name:'Личный кабинет поставщика электроэнергии и горячей воды, квартира на Набережной, лицевой счёт 4410-2281-0093-17',user:'maria.konstantinovna.orlova-verkhnevolzhskaya+utilities.naberezhnaya@very-long-subdomain.mail.example.com',pw:'q8Zr2Lx7Vn4Tb9Wm3Kc6Yd1Hs5Jf0Pg8Ru2Ea7Xi4No9Qt3Bv6Mz1Lk5Wj0Gy8Dh2Sf7Cp4Ur9Ie3Ta6Xo1Nb5Vq0Zm8Kw2Lj7Yg4Hd9Rs3Fc6Pu1Ei5At0Ox8Bn2Qv',urls:['https://lk.energosbyt-i-teplosnabzhenie.example.com/accounts/4410-2281-0093-17/payments/history?period=2026-01..2026-12&view=detailed'],folder:'home',upd:'2026-12-28 09:30',note:'Показания передавать с 20 по 25 число каждого месяца. Если кабинет не открывается, звонить в расчётный центр и называть лицевой счёт целиком, вместе с дефисами: по короткому номеру находят соседнюю квартиру.\n\nДоговор переоформлен на новую собственницу, старый логин отключён.',fields:[['Контрольный вопрос для оператора расчётного центра','Девичья фамилия бабушки по материнской линии']]};
+const TYPES={login:['globe','Логин','Login'],note:['file-text','Заметка','Note'],card:['credit-card','Карта','Card'],id:['user','Личность','Identity'],ssh:['terminal','SSH-ключ','SSH key']};
+const SESS=[['Chrome, Linux','28.12.2026 09:12',1],['Расширение, Firefox','28.12.2026 08:40'],['Телефон, Android','27.12.2026 23:05'],['CLI, workstation','21.12.2026 14:18']];
+
+/* ---------- state ---------- */
+const PRE={S:{font:'2',color:'1',radius:'2',dens:'1'},A:{font:'1',color:'1',radius:'2',dens:'1'},B:{font:'2',color:'2',radius:'0',dens:'2'},C:{font:'3',color:'3',radius:'4',dens:'3'}};
+const REC='S';
+const S={screen:'vault',st:'data',v:REC,ax:{...PRE[REC]},cmp:false,w:innerWidth<700?375:1280,theme:'dark',lang:'ru',demo:false,warn:'amber',sw:'neutral',
+ nav:'all',q:'',sel:'r0',pane:'list',menu:false,rev:{},cop:'',dlg:null,fav:{},made:false,hello:false,busy:false,mo:1};
+const STATES={
+ vault:[['data','Обычное'],['empty','Пустое хранилище'],['nomatch','Поиск без совпадений'],['load','Загрузка'],['error','Ошибка загрузки'],['long','Длинный текст']],
+ login:[['data','Правка записи'],['empty','Новая, пустая'],['field','Ошибки в полях'],['error','Ошибка сохранения'],['long','Длинный текст']],
+ signup:[['empty','Пустая форма'],['data','Заполнена'],['field','Ошибки в полях'],['refused','Адреса нет в списке'],['error','Ошибка сети'],['long','Длинный email']],
+ shell:[['data','Обычное'],['empty','Одна сессия'],['error','Ошибка загрузки'],['long','Длинный текст']]};
+const L=(ru,en)=>S.lang==='ru'?ru:en;
+const sysDark=matchMedia('(prefers-color-scheme: dark)');
+sysDark.addEventListener('change',()=>render());
+const mode=()=>S.theme==='sys'?(sysDark.matches?'dark':'light'):S.theme;
+let F={},G={len:20,up:1,lo:1,di:1,sy:1,amb:0,open:false,out:''},U={};
+
+let NEW=[],TR=new Set(),GONE=new Set(),nid=0;
+const raw=()=>(S.st==='empty'&&S.screen==='vault'&&!S.made?[]:S.made?NEW.filter(r=>r.fresh):[...(S.st==='long'?[LONG]:[]),...BASE,...NEW.filter(r=>!r.fresh)]).filter(r=>!GONE.has(r.id)).sort((a,b)=>a.name.localeCompare(b.name,'ru'));
+const recs=()=>raw().filter(r=>!TR.has(r.id));
+const isFav=r=>S.fav[r.id]??!!r.fav;
+const folders=()=>[['work',S.st==='long'?'Рабочие доступы, которые нужно передать до конца первого квартала':L('Работа','Work')],['home',L('Дом','Home')]];
+const orgs=()=>['northwind-api'].concat(S.st==='long'?['northwind-internal-billing-and-reconciliation-service-production']:[]);
+function inNav(r,n){return n==='all'||n==='fav'&&isFav(r)||n==='none'&&!r.folder&&!r.org||n==='f:'+r.folder||n==='o:'+r.org}
+function navName(n){return n==='all'?L('Все записи','All records'):n==='fav'?L('Избранное','Favorites'):n==='arch'?L('Архив','Archive'):n==='trash'?L('Корзина','Trash'):n==='none'?L('Без папки','No folder'):n[0]==='f'?folders().find(f=>'f:'+f[0]===n)?.[1]:n.slice(2)}
+function shown(){const q=S.q.trim().toLowerCase();return raw().filter(r=>(S.nav==='trash'?TR.has(r.id):!TR.has(r.id)&&inNav(r,S.nav))&&(!q||[r.name,r.user,...(r.urls||[])].some(x=>x&&x.toLowerCase().includes(q))))}
+const when=u=>{const[d,t]=u.split(' ');return S.lang==='ru'?d.split('-').reverse().join('.')+' '+t:u};
+
+function formFrom(r){return{id:r?.id||null,name:r?.name||'',user:r?.user||'',pw:r?.pw||'',urls:[...(r?.urls||[''])],folder:r?.folder||'',note:r?.note||'',fields:(r?.fields||[]).map(f=>[...f]),err:{},dirty:false,save:false,rev:false}}
+function enter(){ /* set up the data that a screen and a state need */
+ S.dlg=null;S.menu=false;S.busy=false;S.rev={};S.cop='';G.open=false;
+ if(S.screen==='vault'){S.q=S.st==='nomatch'?'терраформ':'';if(S.st==='long'){S.nav='all';S.sel='long'}else if(!recs().some(r=>r.id===S.sel))S.sel='r0';if(S.st==='nomatch')S.nav='all'}
+ if(S.screen==='login'){
+  F=formFrom(S.st==='empty'?null:S.st==='long'?LONG:raw().find(r=>r.id===S.sel&&r.t==='login')||BASE[0]);
+  S.pane='record';G.open=true;gen();
+  if(S.st==='field'){F.name='';F.urls=['dash example net'];F.dirty=true;checkForm()}
+  if(S.st==='error'){F.save=true;F.dirty=true}}
+ if(S.screen==='signup'){
+  U={email:'',name:'',p1:'',p2:'',ok:false,rev:false,err:{},top:''};
+  if(S.st!=='empty')Object.assign(U,{email:ME,name:'Мария Орлова',p1:'медленный-трамвай-7-вишня',p2:'медленный-трамвай-7-вишня',ok:true});
+  if(S.st==='field'){Object.assign(U,{email:'m.orlova@',p1:'qwerty2026',p2:'qwerty2025',ok:false});checkUp()}
+  if(S.st==='refused')U.top='refused';if(S.st==='error')U.top='net';
+  if(S.st==='long')Object.assign(U,{email:LONG.user,name:'Мария Константиновна Орлова-Верхневолжская'})}
+}
+function checkForm(){F.err={};if(!F.name.trim())F.err.name=L('Введите название: по нему запись ищут в списке.','Enter a name: it is how you find the record in the list.');
+ F.urls.forEach((u,i)=>{if(u&&(/\s/.test(u)||!/[.:]/.test(u)))F.err['url'+i]=L('Уберите пробелы и проверьте адрес. Пример: https://dash.example.net','Remove the spaces and check the address. Example: https://dash.example.net')});
+ return!Object.keys(F.err).length}
+function weak(p){return /^(qwerty|password|пароль|123)/i.test(p)||new Set(p).size<6}
+function checkUp(){U.err={};if(!/^\S+@\S+\.\S+$/.test(U.email))U.err.email=L('Введите адрес целиком. Пример: name@example.com','Enter the full address. Example: name@example.com');
+ if(U.p1.length<12)U.err.p1=L(`Сейчас символов: ${U.p1.length}. Нужно не меньше 12.`,`Characters now: ${U.p1.length}. Use at least 12.`);
+ else if(weak(U.p1))U.err.p1=L('Такой пароль легко подобрать. Возьмите четыре-пять случайных слов.','This password is easy to guess. Use four or five random words.');
+ if(U.p1!==U.p2)U.err.p2=L('Пароли не совпадают. Введите мастер-пароль ещё раз.','The passwords do not match. Enter the master password again.');
+ if(!U.ok)U.err.ok=L('Подтвердите, что понимаете это.','Confirm that you understand this.');
+ return!Object.keys(U.err).length}
+function sets(){const s=[];if(G.up)s.push('ABCDEFGHIJKLMNOPQRSTUVWXYZ');if(G.lo)s.push('abcdefghijklmnopqrstuvwxyz');if(G.di)s.push('0123456789');if(G.sy)s.push('!@#$%^&*-_=+');return G.amb?s.map(x=>x.replace(/[O0Il1]/g,'')):s}
+function rnd(n){const a=new Uint32Array(1),m=Math.floor(2**32/n)*n;do crypto.getRandomValues(a);while(a[0]>=m);return a[0]%n}
+function gen(){const s=sets();if(!s.length){G.out='';return}const all=s.join(''),o=s.map(x=>x[rnd(x.length)]);while(o.length<G.len)o.push(all[rnd(all.length)]);for(let i=o.length-1;i>0;i--){const j=rnd(i+1);[o[i],o[j]]=[o[j],o[i]]}G.out=o.join('')}
+
+/* ---------- product views ---------- */
+let P=''; /* id prefix of the frame being drawn */
+const btn=(a,txt,cls='',x='')=>`<button type="button" class="btn ${cls}" data-a="${a}" ${x}>${txt}</button>`;
+const ico=(a,n,label,x='',cls='')=>`<button type="button" class="ico ${cls}" data-a="${a}" id="${P}${a.replace(/\W/g,'_')}" aria-label="${esc(label)}" title="${esc(label)}" ${x}>${ic(n)}</button>`;
+const copied=k=>S.cop===k?`<span class="done">${ic('check')}${L('Скопировано','Copied')}</span>`:'';
+
+function top_(signed){return`<header class="top">
+ ${signed?ico('menu','menu',L('Меню','Menu'),'','only-n'):'<span class="only-s" style="width:12px"></span>'}<span class="wm">CREDHOLD</span>
+ <div class="sw" role="group" aria-label="${L('Язык','Language')}">${[['ru','RU','Русский'],['en','EN','English']].map(l=>`<button type="button" id="${P}l${l[0]}" data-a="lang:${l[0]}" aria-pressed="${S.lang===l[0]}" aria-label="${l[2]}" title="${l[2]}">${l[1]}</button>`).join('')}</div>
+ <div class="sw" role="group" aria-label="${L('Тема','Theme')}">${[['sys','monitor',L('Как в системе','Same as system')],['light','sun',L('Светлая','Light')],['dark','moon',L('Тёмная','Dark')]].map(l=>`<button type="button" id="${P}t${l[0]}" data-a="theme:${l[0]}" aria-pressed="${S.theme===l[0]}" aria-label="${l[2]}" title="${l[2]}">${ic(l[1])}</button>`).join('')}</div>
+ <button type="button" id="${P}ls" class="ico only-s" data-a="lang:${S.lang==='ru'?'en':'ru'}" aria-label="${L('Switch to English','Переключить на русский')}" title="${L('English','Русский')}"><b style="font-weight:500">${L('EN','RU')}</b></button>
+ ${ico('cycle',{sys:'monitor',light:'sun',dark:'moon'}[S.theme],L('Тема: ','Theme: ')+{sys:L('как в системе','system'),light:L('светлая','light'),dark:L('тёмная','dark')}[S.theme],'','only-s')}
+</header>`}
+function foot_(){return`<footer class="foot"><button type="button" class="link" data-a="stub:Ссылка ведёт на репозиторий">${L('Исходный код, AGPL-3.0','Source code, AGPL-3.0')}</button><button type="button" class="link" data-a="stub:Страницы лицензий в макете нет">${L('Лицензии','Licenses')}</button><span>${L('Совместим с клиентами Bitwarden','Compatible with Bitwarden clients')}</span></footer>`}
+function nav_(k){const all=recs(),cur=S.screen==='shell'?'set':S.nav;
+ const it=(n,icon,name,c)=>`<li><button type="button" id="${P}${k}${n.replace(/\W/g,'_')}" data-a="nav:${esc(n)}" ${cur===n?'aria-current="page"':''}>${ic(icon)}<span class="n">${esc(name)}</span>${c==null?'':`<span class="c">${c}</span>`}</button></li>`;
+ const n=x=>all.filter(r=>inNav(r,x)).length;
+ return`<nav class="nav" aria-label="${L('Разделы','Sections')}" data-scroll="nav">
+ <ul>${it('all','layers',navName('all'),n('all'))}${it('fav','star',navName('fav'),n('fav'))}${it('arch','archive',navName('arch'),0)}${it('trash','trash-2',navName('trash'),raw().filter(r=>TR.has(r.id)).length)}</ul>
+ <div><h2 class="lab">${L('Папки','Folders')}</h2><ul>${folders().map(f=>it('f:'+f[0],'folder',f[1],n('f:'+f[0]))).join('')}${it('none','folder',navName('none'),n('none'))}</ul></div>
+ <div><h2 class="lab">${L('Организации','Organizations')}</h2><ul>${orgs().map(o=>it('o:'+o,'building-2',o,n('o:'+o))).join('')}</ul></div>
+ <ul>${it('set','settings',L('Настройки','Settings'))}</ul>
+ <div class="who"><div class="soft">${esc(S.st==='long'?LONG.user:ME)}</div><button type="button" style="padding-left:0" data-a="stub:Экран разблокировки в макет не входит">${L('Заблокировать','Lock')}</button>${k==='m'?`<p class="soft" style="padding:8px 0">${L('Совместим с клиентами Bitwarden','Compatible with Bitwarden clients')}</p>`:''}</div></nav>`}
+function list_(){const rs=shown(),load=S.st==='load'&&S.screen==='vault',err=S.st==='error'&&S.screen==='vault',all=recs();
+ let b;
+ if(load)b=`<div role="status"><span class="sr">${L('Загружаем записи','Loading records')}</span>${[62,48,70,40,55,66,45,58,50].map(w=>`<div class="ph"><i style="width:16px;height:16px"></i><i style="width:${w}%"></i></div>`).join('')}</div>`;
+ else if(err)b=`<div class="msg" role="alert"><h2>${L('Записи не загрузились','The records did not load')}</h2><p class="soft">${L('Сервер не ответил. Проверьте сеть и повторите.','The server did not answer. Check the network and try again.')}</p>${btn('retry',L('Повторить','Try again'),'pri')}</div>`;
+ else if(!all.length&&S.nav!=='trash')b=`<div class="msg">${S.hello?`<div class="alert suc" role="status">${ic('check')}${L('Аккаунт создан','Account created')}</div>`:''}<h2>${L('В хранилище пока нет записей','The vault has no records yet')}</h2><p class="soft">${L('Создайте первую запись или перенесите их из другого менеджера паролей.','Create the first record or move your records from another password manager.')}</p><div class="acts">${btn('new',L('Создать запись','Create a record'),'pri')}${btn('stub:Импорт в макет не входит',L('Импортировать','Import'))}</div></div>`;
+ else if(!rs.length&&S.q)b=`<div class="msg" role="status"><h2>${L('Нет записей по запросу','No records match')} «${esc(S.q)}»</h2><p class="soft">${L('Поиск смотрит названия, имена пользователей и адреса.','Search covers names, usernames and addresses.')}${S.nav!=='all'?' '+L('Сейчас он ограничен разделом','It is now limited to')+` «${esc(navName(S.nav))}».`:''}</p>${btn('clear',L('Очистить поиск','Clear the search'))}</div>`;
+ else if(!rs.length)b=`<div class="msg"><h2>${S.nav==='trash'?L('Корзина пуста','The trash is empty'):S.nav==='arch'?L('В архиве ничего нет','The archive is empty'):L('Здесь пока нет записей','No records here yet')}</h2><p class="soft">${S.nav==='trash'?L('Сюда попадают удалённые записи. Их можно восстановить.','Deleted records come here. You can restore them.'):S.nav==='arch'?L('Сюда можно убрать записи, которые не нужны в списке.','Move records here when you do not need them in the list.'):L('Перенесите запись сюда или создайте новую.','Move a record here or create a new one.')}</p>${btn('nav:all',L('Показать все записи','Show all records'))}</div>`;
+ else b=`<ul data-rows>${rs.map(r=>`<li><button type="button" class="row" id="${P}row-${r.id}" data-a="open:${r.id}" title="${esc(r.name)}" ${(S.screen==='vault'?S.sel:F.id)===r.id?'aria-current="true"':''}>${ic(TYPES[r.t][0])}<span class="tx"><span class="nm">${esc(r.name)}</span><span class="us">${esc(r.t==='note'?L('Заметка','Note'):r.user||'')}</span></span>${isFav(r)?`<span class="st" title="${L('В избранном','Favorite')}">${ic('star')}<span class="sr">${L('В избранном','Favorite')}</span></span>`:'<span class="st"></span>'}</button></li>`).join('')}</ul>`;
+ return`<section class="list" aria-label="${L('Список записей','Record list')}"><div class="lh"><div><h1>${esc(navName(S.nav))}${load||err?'':` <span class="c">${rs.length}</span>`}</h1>${all.length?btn('new',ic('plus')+L('Создать','Create')):''}</div>
+ ${all.length?`<div class="fl"><label class="k" for="${P}q">${L('Поиск по названию, имени или адресу','Search by name, username or address')}</label><input class="inp" type="search" id="${P}q" data-i="q" value="${esc(S.q)}" autocomplete="off" ${load||err?'disabled':''}></div>`:''}</div><div class="scroll" data-scroll="list">${b}</div></section>`}
+const back=()=>`<button type="button" class="btn back" data-a="back">${ic('arrow-left')}${L('К списку','Back to list')}</button>`;
+function fieldRow(r,key,label,val,o={}){const k=r.id+key,open=S.rev[k];
+ if(o.sec)return`<div class="fl"><div class="k">${esc(label)}</div><div class="v sec"><div class="val mono" id="${P}val${k}">${open?esc(val):'<span aria-hidden="true">••••••••••••</span><span class="sr">'+L('Значение скрыто','Value hidden')+'</span>'}</div>${ico('rev:'+k,open?'eye-off':'eye',open?L('Скрыть: ','Hide: ')+label:L('Показать: ','Show: ')+label)}${o.pri?`<button type="button" class="btn pri" id="${P}cp${k}" data-a="copy:${k}">${S.cop===k?`<span class="in2">${ic('check')}${L('Скопировано','Copied')}</span>`:ic('copy')+L('Скопировать','Copy')}</button>`:copied(k)+ico('copy:'+k,'copy',L('Скопировать: ','Copy: ')+label)}</div></div>`;
+ return`<div class="fl"><div class="k">${esc(label)}</div><div class="v"><div class="val ${o.mono?'mono':''}">${esc(val)}</div>${o.nocopy?'':copied(k)+ico('copy:'+k,'copy',L('Скопировать: ','Copy: ')+label)}</div></div>`}
+function record_(){
+ if(S.st==='load')return`<section class="pane two"><div class="in" aria-hidden="true"><i class="bar" style="width:40%;height:20px"></i><i class="bar" style="width:70%"></i><i class="bar" style="width:100%;height:36px"></i><i class="bar" style="width:55%"></i></div></section>`;
+ const r=S.st==='error'?null:shown().find(x=>x.id===S.sel);
+ if(!r)return`<section class="pane two"><p class="soft">${recs().length&&S.st!=='error'?L('Выберите запись в списке.','Select a record in the list.'):L('Здесь откроется выбранная запись.','The selected record opens here.')}</p></section>`;
+ const T=TYPES[r.t],ed=r.t==='login'||r.t==='note';
+ return`<section class="pane two" aria-label="${L('Запись','Record')}" data-scroll="pane">${back()}<div class="in">
+ <div class="rh"><div><span class="tag lab">${L(T[1],T[2])}</span></div><div class="t"><h2>${esc(r.name)}</h2><div class="acts">${TR.has(r.id)?btn('restore',L('Восстановить','Restore'))+btn('purge',L('Удалить навсегда','Delete forever'),'dan'):ico('fav','star',isFav(r)?L('Убрать из избранного','Remove from favorites'):L('В избранное','Add to favorites'),`aria-pressed="${isFav(r)}"`,'star')+ico('trash','trash-2',L('Удалить в корзину','Move to trash'))+(ed?btn('edit',ic('pencil')+L('Изменить','Edit')):'')}</div></div></div>
+ <div class="flds">${r.t==='login'?fieldRow(r,'u',L('Имя пользователя','Username'),r.user)+fieldRow(r,'p',L('Пароль','Password'),r.pw,{sec:1,pri:1})+r.urls.map((u,i)=>fieldRow(r,'a'+i,L('Адрес','Address'),u)).join(''):''}
+ ${(r.ro||[]).map((f,i)=>fieldRow(r,'x'+i,f[0],f[1],{sec:f[2],mono:r.t==='ssh'})).join('')}
+ ${(r.fields||[]).map((f,i)=>fieldRow(r,'c'+i,f[0],f[1],{mono:r.id!=='long'})).join('')}
+ ${r.note?fieldRow(r,'n',r.t==='note'?L('Текст','Text'):L('Заметка','Note'),r.note):''}</div>
+ ${ed?'':`<p class="hint">${L('В вебе эту запись можно только посмотреть. Изменить её можно в официальных приложениях.','On the web you can only view this record. Edit it in the official apps.')}</p>`}
+ <dl class="meta">${r.org?`<dt>${L('Организация','Organization')}</dt><dd>${esc(r.org)}</dd><dt>${L('Ссылка на секрет','Secret reference')}</dt><dd class="mono" style="word-break:break-all">credhold://${esc(r.org)}/${esc(r.ref)}</dd>`:`<dt>${L('Папка','Folder')}</dt><dd>${esc(r.folder?navName('f:'+r.folder):navName('none'))}</dd>`}<dt>${L('Изменена','Changed')}</dt><dd class="mono">${when(r.upd)}</dd></dl></div></section>`}
+const errp=(k,m)=>m?`<div class="bad" id="${P}e-${k}">${ic('circle-alert')}<span>${esc(m)}</span></div>`:'';
+function inp(scope,k,label,val,o={}){const e=o.err,id=P+scope+k;return`<div class="fl"><label class="k2" for="${id}">${label}</label>${o.help?`<div class="help" id="${id}-h">${o.help}</div>`:''}<div class="line"><input class="inp ${o.mono?'mono':''}" id="${id}" data-i="${scope}.${k}" type="${o.type||'text'}" value="${esc(val)}" autocomplete="off" spellcheck="false" ${e?`aria-invalid="true" aria-describedby="${P}e-${k}"`:o.help?`aria-describedby="${id}-h"`:''}>${o.after||''}</div>${errp(k,e)}</div>`}
+function gen_(){const s=sets(),bits=s.length?Math.floor(G.len*Math.log2(s.join('').length)):0,c=(k,l)=>`<label class="chk"><input type="checkbox" id="${P}g${k}" data-g="${k}" ${G[k]?'checked':''}><span>${l}</span></label>`;
+ return`<div class="gen" role="group" aria-label="${L('Генератор паролей','Password generator')}">
+ <div class="fl"><div style="display:flex;align-items:center"><span class="lab" style="flex:1">${L('Новый пароль','New password')}</span>${ico('regen','refresh-cw',L('Другой вариант','Another one'))}</div><div class="out mono">${esc(G.out)||`<span class="soft">${L('Нет символов для пароля','No characters to use')}</span>`}</div><div class="help">${s.length?L('Стойкость: ','Strength: ')+`<span class="mono">${bits}</span> `+L('бит','bits')+', '+(bits<60?L('слабый','weak'):bits<100?L('хороший','good'):L('отличный','excellent')):''}</div></div>
+ <div class="len"><label class="k2" for="${P}glen">${L('Длина','Length')}</label><input type="range" id="${P}glen" min="8" max="64" value="${G.len}" data-g="len"><input class="inp mono" type="number" min="8" max="64" value="${G.len}" id="${P}glenn" data-g="lenn" aria-label="${L('Длина числом','Length as a number')}"></div>
+ <div><div class="sets">${c('up',L('Заглавные A–Z','Uppercase A–Z'))}${c('lo',L('Строчные a–z','Lowercase a–z'))}${c('di',L('Цифры 0–9','Digits 0–9'))}${c('sy',L('Знаки !@#$','Symbols !@#$'))}</div>${c('amb',L('Без похожих: 0 и O, 1, l и I','No lookalikes: 0 and O, 1, l and I'))}</div>
+ <div class="fl">${s.length?'':`<div class="bad">${ic('circle-alert')}<span>${L('Выберите хотя бы один набор символов.','Select at least one character set.')}</span></div>`}<div class="acts">${btn('usegen',L('Подставить в форму','Use in the form'),'',s.length?'':'disabled')}${btn('gen',L('Закрыть','Close'))}</div></div></div>`}
+function form_(){return`<section class="pane two" data-scroll="pane">${back()}<form class="form" data-form="login" novalidate>
+ <h2 class="ttl">${F.id?L('Правка логина','Edit login'):L('Новый логин','New login')}</h2>
+ ${F.save?`<div class="alert err" role="alert"><div><b>${L('Запись не сохранена.','The record was not saved.')}</b> ${L('Сервер не ответил. Всё, что вы ввели, осталось в форме.','The server did not answer. Everything you entered is still in the form.')}</div><button type="submit" class="link">${L('Повторить сохранение','Save again')}</button></div>`:''}
+ <div class="grp">${inp('F','name',L('Название','Name'),F.name,{err:F.err.name})}${inp('F','user',L('Имя пользователя','Username'),F.user)}
+ <div>${inp('F','pw',L('Пароль','Password'),F.pw,{mono:1,type:F.rev?'text':'password',after:ico('frev',F.rev?'eye-off':'eye',F.rev?L('Скрыть пароль','Hide password'):L('Показать пароль','Show password'))+btn('gen',L('Генератор','Generator'),'',`aria-expanded="${G.open}" id="${P}genb"`)})}${G.open?gen_():''}</div></div>
+ <div class="grp">${F.urls.map((u,i)=>inp('F','url'+i,F.urls.length>1?L('Адрес','Address')+' '+(i+1):L('Адрес','Address'),u,{err:F.err['url'+i],after:F.urls.length>1?ico('delurl:'+i,'x',L('Убрать адрес','Remove address')):''})).join('')}<div>${btn('addurl',ic('plus')+L('Добавить адрес','Add address'))}</div>
+ <div class="fl"><label class="k2" for="${P}ffolder">${L('Папка','Folder')}</label><select class="inp" id="${P}ffolder" data-i="F.folder"><option value="">${L('Без папки','No folder')}</option>${folders().map(f=>`<option value="${f[0]}" ${F.folder===f[0]?'selected':''}>${esc(f[1])}</option>`).join('')}</select></div>
+ <div class="fl"><label class="k2" for="${P}fnote">${L('Заметка','Note')}</label><textarea class="inp" id="${P}fnote" data-i="F.note" rows="4">${esc(F.note)}</textarea></div></div>
+ <div class="grp"><h3 class="lab">${L('Свои поля','Custom fields')}</h3>${F.fields.map((f,i)=>`<div class="fl"><div class="line" style="flex-wrap:wrap;gap:8px 4px"><input class="inp" style="flex:1 1 140px" id="${P}cn${i}" data-i="F.cn${i}" value="${esc(f[0])}" aria-label="${L('Название поля','Field name')}" placeholder="${L('Название поля','Field name')}"><input class="inp mono" style="flex:1 1 140px" id="${P}cv${i}" data-i="F.cv${i}" value="${esc(f[1])}" aria-label="${L('Значение','Value')}" placeholder="${L('Значение','Value')}">${ico('delf:'+i,'x',L('Убрать поле','Remove field'))}</div></div>`).join('')}<div>${btn('addf',ic('plus')+L('Добавить поле','Add field'))}</div></div>
+ <div class="acts"><button type="submit" class="btn pri" style="min-width:120px" ${S.busy?'aria-disabled="true"':''}>${S.busy?L('Сохраняем…','Saving…'):L('Сохранить','Save')}</button>${btn('cancel',L('Отмена','Cancel'))}</div></form></section>`}
+function signup_(){const t=U.top;return`<main class="pane" data-scroll="pane" id="${P}main"><form class="form nar" data-form="signup" novalidate style="margin:0 auto">
+ <div class="fl" style="gap:8px"><h1 class="big">${L('Создание аккаунта','Create an account')}</h1><p class="soft">${S.demo?L('На демо-сервере зарегистрироваться может каждый. Данные стираются каждую ночь.','Anyone can sign up on the demo server. The data is erased every night.'):L('Нужен адрес из списка разрешённых. Список ведёт администратор сервера.','You need an address from the allowlist. The server admin keeps the list.')}</p></div>
+ ${t?`<div class="alert err" role="alert"><div>${t==='net'?`<b>${L('Аккаунт не создан.','The account was not created.')}</b> ${L('Сервер не ответил. Введённое осталось в форме.','The server did not answer. Your input is still in the form.')}`:`<b>${L('Этого адреса нет в списке разрешённых.','This address is not on the allowlist.')}</b> ${L('Попросите администратора сервера добавить его или укажите другой адрес.','Ask the server admin to add it, or enter another address.')}`}</div>${t==='net'?`<button type="submit" class="link">${L('Повторить','Try again')}</button>`:''}</div>`:''}
+ <div class="grp">${inp('U','email','Email',U.email,{type:'email',err:U.err.email})}${inp('U','name',L('Имя','Name'),U.name)}</div>
+ <div class="grp"><div class="alert war" role="note"><div><b>${L('Мастер-пароль нельзя восстановить.','The master password cannot be recovered.')}</b> ${L('Его не знает ни сервер, ни администратор. Если вы его забудете, все записи пропадут.','Neither the server nor its admin knows it. If you forget it, you lose all your records.')}</div></div>
+ ${inp('U','p1',L('Мастер-пароль','Master password'),U.p1,{mono:1,type:U.rev?'text':'password',help:L('Не меньше 12 символов. Удобно взять четыре-пять случайных слов.','At least 12 characters. Four or five random words work well.'),err:U.err.p1,after:ico('urev',U.rev?'eye-off':'eye',U.rev?L('Скрыть мастер-пароль','Hide master password'):L('Показать мастер-пароль','Show master password'))})}
+ ${inp('U','p2',L('Мастер-пароль ещё раз','Master password again'),U.p2,{mono:1,type:U.rev?'text':'password',err:U.err.p2})}
+ <div><label class="chk"><input type="checkbox" id="${P}uok" data-u="ok" ${U.ok?'checked':''} ${U.err.ok?`aria-invalid="true" aria-describedby="${P}e-ok"`:''}><span>${L('Понимаю: если забуду мастер-пароль, доступ к записям не вернёт никто','I understand: if I forget the master password, no one can restore my access')}</span></label>${errp('ok',U.err.ok)}</div></div>
+ <div class="fl" style="gap:12px"><button type="submit" class="btn pri" ${S.busy?'aria-disabled="true"':''}>${S.busy?L('Создаём ключи…','Creating keys…'):L('Создать аккаунт','Create account')}</button><p class="soft">${L('Уже есть аккаунт?','Already have an account?')} <button type="button" class="link" style="color:var(--on)" data-a="stub:Экран входа в макет не входит">${L('Войти','Sign in')}</button></p></div></form></main>`}
+let gone=[];
+function shell_(){let ss=S.st==='empty'?SESS.slice(0,1):SESS.filter((_,i)=>!gone.includes(i));if(S.st==='long')ss=[SESS[0],['Расширение в браузере на рабочем ноутбуке, который выдали на время ремонта основного: Firefox Developer Edition','27.12.2026 11:02'],...SESS.slice(1)];
+ return`<section class="pane" data-scroll="pane"><div class="in" style="max-width:720px"><h1 class="big">${L('Настройки','Settings')}</h1>
+ <div class="fl" style="gap:12px"><div class="fl"><h2 class="ttl">${L('Сессии','Sessions')}</h2><p class="soft">${L('Устройства, на которых вы вошли. Отозванная сессия потребует мастер-пароль.','Devices where you are signed in. A revoked session asks for the master password.')}</p></div>
+ ${S.st==='error'?`<div class="alert err" role="alert"><div><b>${L('Список сессий не загрузился.','The session list did not load.')}</b> ${L('Сервер не ответил. Сами сессии не изменились.','The server did not answer. The sessions did not change.')}</div><button type="button" class="link" data-a="retry">${L('Повторить','Try again')}</button></div>`:
+ `<ul class="sess">${ss.map((s,i)=>`<li><div class="tx"><div style="font-weight:500">${esc(s[0])}</div><div class="mono soft">${s[1]}</div></div>${s[2]?`<span class="tag lab">${L('Это устройство','This device')}</span>`:btn('ask:'+i,L('Отозвать','Revoke'),'',`aria-label="${L('Отозвать сессию','Revoke session')}: ${esc(s[0])}"`)}</li>`).join('')}</ul>${ss.length===1?`<p class="soft">${L('Других сессий нет.','There are no other sessions.')}</p>`:''}`}</div></div></section>`}
+function dlg_(){const d=S.dlg;if(!d)return'';const x=d.k==='purge'?[L('Удалить навсегда','Delete forever')+` «${d.name}»?`,L('Запись исчезнет с сервера. Вернуть её будет нельзя.','The record leaves the server. You cannot get it back.'),L('Отмена','Cancel'),L('Удалить навсегда','Delete forever')]:d.k==='dirty'?[L('Закрыть форму без сохранения?','Close the form without saving?'),L('Введённые изменения пропадут.','Your changes will be lost.'),L('Вернуться к форме','Back to the form'),L('Закрыть без сохранения','Close without saving')]:[L('Отозвать сессию','Revoke the session')+` «${d.name}»?`,L('Это устройство выйдет из аккаунта. Чтобы войти снова, понадобится мастер-пароль.','This device signs out. It needs the master password to sign in again.'),L('Отмена','Cancel'),L('Отозвать','Revoke')];
+ return`<div class="scrim" data-a="dno"><div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="${P}dt"><h2 id="${P}dt">${esc(x[0])}</h2><p>${esc(x[1])}</p><div class="acts">${btn('dno',x[2],'',`id="${P}safe"`)}${btn('dyes',x[3],'dan')}</div></div></div>`}
+function app(p,ax,h){P=p;const sc=S.screen,signed=sc!=='signup';
+ const body=sc==='signup'?signup_():`<div class="body" id="${p}main" tabindex="-1">${nav_('n')}${sc==='shell'?shell_():list_()+(sc==='login'?form_():record_())}</div>`;
+ return`<div class="cr" lang="${S.lang}" data-mode="${mode()}" data-warn="${S.warn}" data-sw="${S.sw}" data-font="${ax.font}" data-color="${ax.color}" data-radius="${ax.radius}" data-dens="${ax.dens}" style="height:${h}px"><div class="app" data-pane="${S.pane}"><a class="skip" href="#${p}main" data-a="skip">${L('К содержанию','Skip to content')}</a>
+ ${S.demo?`<div class="demo">${L('Демо-сервер: не храните здесь настоящие пароли. Данные стираются каждую ночь.','Demo server: do not store real passwords here. The data is erased every night.')}</div>`:''}
+ ${top_(signed)}${body}${foot_()}
+ ${S.menu&&signed?`<div class="menu" role="dialog" aria-modal="true" aria-label="${L('Меню','Menu')}"><div class="top"><span class="wm" style="padding-left:12px">CREDHOLD</span>${ico('menu','x',L('Закрыть меню','Close menu'))}</div>${nav_('m')}</div>`:''}${dlg_()}</div></div>`}
+
+/* ---------- bench ---------- */
+const seg=(name,opts,cur,label)=>`<div class="ctl">${label?`<span>${label}</span>`:''}<div class="seg" role="group" aria-label="${label||name}">${opts.map(o=>`<button type="button" id="b-${name}-${o[0]}" data-b="${name}:${o[0]}" aria-pressed="${String(cur)===o[0]}">${o[1]}</button>`).join('')}</div></div>`;
+const AX={font:[['1','Geist + Martian Mono'],['2','IBM Plex Sans + Plex Mono'],['3','Golos Text + JetBrains Mono']],color:[['1','Оливковая, #C6F432'],['2','Холодная, #B4F000'],['3','Мягкая, #D2F26A']],radius:[['0','0 px'],['2','2 px'],['4','4 px']],dens:[['1','Строка 40, текст 14'],['2','Строка 32, текст 13'],['3','Строка 56, текст 15']]};
+const AXN={font:'Шрифты',color:'Цвета',radius:'Радиус',dens:'Плотность'};
+function bench(){const sel=(k,o,cur,label)=>`<label class="ctl">${label}<select id="b-${k}" data-bs="${k}">${o.map(x=>`<option value="${x[0]}" ${x[0]===cur?'selected':''}>${x[1]}</option>`).join('')}</select></label>`;
+ const mix=Object.keys(PRE).find(k=>Object.keys(AX).every(a=>PRE[k][a]===S.ax[a]));
+ $('#bench').innerHTML=`<div class="bench-row"><h1>Макет Credhold <span>ничего не отправляет, данные выдуманы</span></h1></div>
+ <div class="bench-row">${seg('screen',[['vault','Записи'],['login','Форма логина'],['signup','Регистрация'],['shell','Оболочка']],S.screen,'')}${sel('st',STATES[S.screen],S.st,'Состояние')}${seg('v',[['S','Выбрано'],['A','A'],['B','B'],['C','C'],['all','Рядом']],S.cmp?'all':mix||'','Вариант')}${seg('w',[['375','375'],['768','768'],['1280','1280']],S.cmp?'375':S.w,'Ширина')}${seg('theme',[['dark','Тёмная'],['light','Светлая']],mode(),'Тема')}${seg('demo',[['0','Прод'],['1','Демо']],S.demo?'1':'0','Сервер')}${seg('mo',[['1','Как будет'],['5','В 5 раз медленнее'],['0','Выключены']],S.mo,'Анимации')}</div>
+ ${S.cmp?'':`<div class="bench-row">${Object.keys(AX).map(a=>sel('ax-'+a,AX[a],S.ax[a],AXN[a])).join('')}</div>`}`}
+const DEMO=[
+ ['made','Создание записи','Акцентная плашка проходит по новой строке и оставляет за собой запись. Соседние строки раздвигаются.','400 мс'],
+ ['del','Удаление','Красная плашка зачёркивает строку, нижние строки закрывают просвет, счётчик корзины сменяется.','120 + 180 мс'],
+ ['nav','Выбор','Метка строки и плашка раздела едут к новому месту, как курсор в игровом меню. Стрелки можно зажать.','120–180 мс'],
+ ['rev','Показ пароля','Светлая плашка открывает пароль слева направо.','280 мс'],
+ ['cop','Копирование','«Скопировано» выезжает снизу. В буфер пароль попадает сразу, до анимации.','180 мс'],
+ ['reel','Генератор','Символы прокручиваются и останавливаются слева направо.','280 мс'],
+ ['dlg','Диалог','Раскрывается от средней линии.','180 мс'],
+ ['bad','Ошибка в поле','Поле один раз коротко вздрагивает, текст ошибки стоит рядом.','180 мс'],
+ ['boot','Вход в хранилище','Навигация, список и запись раскрываются по очереди. Только после входа, не при каждом переходе.','до 520 мс']];
+function dec(){$('#dec').innerHTML=`<div><h2>Где есть движение</h2><p class="lead">Кнопка показывает анимацию в макете выше. Чтобы рассмотреть, включите «В 5 раз медленнее». Если в системе включено уменьшение движения, всё меняется сразу.</p>${DEMO.map(d=>`<section><h3>${d[1]}</h3><div><div class="opts"><button type="button" id="d-${d[0]}" data-demo="${d[0]}">Показать</button></div><p>${d[2]}</p><p>${d[3]}</p></div></section>`).join('')}</div>`}
+function demo(k){$('#bench').scrollIntoView();S.cmp=false;F.dirty=false;if(!S.mo)S.mo=1;const base=(sc,st,o={})=>{S.fx=null;go(sc,st,{made:false,hello:false,nav:'all',q:'',pane:'record',...o})},T=f=>setTimeout(f,450);
+ const live=()=>raw().filter(r=>!TR.has(r.id)&&r.t==='login');
+ if(k==='made'){base('vault','data',{pane:'list'});T(()=>{const id='n'+ ++nid;NEW.push({id,t:'login',name:'Vercel '+nid,user:ME,pw:'Kd8!rTn4-Wq2xLs6B',urls:['https://vercel.example.com'],folder:'work',upd:'2026-12-28 12:40'});S.sel=id;S.fx=['made',id];say('Запись создана');render()})}
+ if(k==='del'){base('vault','data',{pane:'list',sel:(live()[3]||live()[0]).id});T(()=>act('trash','',null))}
+ if(k==='nav'){base('vault','data',{pane:'list',sel:shown()[1]?.id});let n=1;const go1=()=>{const rs=shown();if(++n>7||!rs[n])return T(()=>act('nav','f:work'));S.sel=rs[n].id;S.fx=['open'];render();setTimeout(go1,160*S.mo)};T(go1)}
+ if(k==='rev'){base('vault','data',{sel:live()[0].id});T(()=>act('rev',S.sel+'p'))}
+ if(k==='cop'){base('vault','data',{sel:live()[0].id});T(()=>act('copy',S.sel+'p'))}
+ if(k==='reel'){base('login','data');T(()=>act('regen',''))}
+ if(k==='dlg'){base('shell','data');T(()=>act('ask','1'))}
+ if(k==='bad'){base('login','empty');T(()=>{checkForm();S.fx=['bad'];render()})}
+ if(k==='boot'){base('signup','data');T(()=>{NEW=NEW.filter(r=>!r.fresh);S.fx=['boot'];go('vault','data',{made:true,hello:true,pane:'list',nav:'all'})})}}
+
+/* ---------- motion ----------
+ One device: a flat plate crosses the object. Only transform, opacity and clip-path move; nothing loops; input never waits. */
+const still=matchMedia('(prefers-reduced-motion: reduce)');
+const M={fast:120,base:180,slow:280,out:'cubic-bezier(.2,.8,.2,1)',io:'cubic-bezier(.6,0,.3,1)'};
+const moves=()=>S.mo&&!still.matches;
+function an(el,kf,ms,o={}){if(!el||!moves())return null;return el.animate(kf,{duration:ms*S.mo,easing:M.out,fill:'backwards',...o,delay:(o.delay||0)*S.mo})}
+function snap(){if(!moves())return null;return[...document.querySelectorAll('.cr')].map(c=>{const z=c.getBoundingClientRect().width/c.offsetWidth,g={z,rows:{},c:{}};
+ c.querySelectorAll('.row').forEach(e=>g.rows[e.id]=e.getBoundingClientRect().top);const m=c.querySelector('.row[aria-current]');g.sel=m?.getBoundingClientRect().top;
+ c.querySelectorAll('.app>.body>.nav button[id]').forEach(e=>{g.c[e.id]=e.querySelector('.c')?.textContent;if(e.hasAttribute('aria-current'))g.nav=e.getBoundingClientRect().top});g.dlg=!!c.querySelector('.dlg');return g})}
+function plate(host,color,ms){if(!host||!moves())return;const i=document.createElement('i');i.className='plate';i.style.background=`var(${color})`;host.append(i);
+ an(i,[{transform:'scaleX(0)',transformOrigin:'0 0',easing:M.io},{transform:'scaleX(1)',transformOrigin:'0 0',offset:.5},{transform:'scaleX(1)',transformOrigin:'100% 0',offset:.5,easing:M.io},{transform:'scaleX(0)',transformOrigin:'100% 0'}],ms).onfinish=()=>i.remove()}
+function reel(el,txt){if(!el||!moves())return;const set=sets().join('')||'0',t0=performance.now(),ms=M.slow*S.mo;(function f(t){if(!el.isConnected||el.dataset.t!==txt)return;const n=Math.floor(Math.max(0,t-t0)/ms*txt.length);if(n>=txt.length){el.textContent=txt;return}let o=txt.slice(0,n);for(let i=n;i<txt.length;i++)o+=set[Math.random()*set.length|0];el.textContent=o;requestAnimationFrame(f)})(t0)}
+function play(was){if(!moves()){S.fx=null;return}const[k,id]=S.fx||[];S.fx=null;
+ document.querySelectorAll('.cr').forEach((c,i)=>{const w=was?.[i];if(!w)return;const q=x=>c.querySelector(x),z=w.z;
+  /* rows that stay slide to their new place; the marker and the nav plate travel */
+  const box=q('.scroll')?.getBoundingClientRect(),same=[...c.querySelectorAll('.row')].filter(e=>e.id in w.rows).length;
+  c.querySelectorAll('.row').forEach((e,n)=>{const b=e.getBoundingClientRect();if(b.top>box.bottom)return;const o=w.rows[e.id];
+   if(o!=null){const d=(o-b.top)/z;if(Math.abs(d)>1)an(e,[{transform:`translateY(${d}px)`},{transform:'none'}],M.base)}
+   else if(same&&k!=='made'||k!=='boot'&&k!=='made'&&Object.keys(w.rows).length)an(e,[{opacity:0},{opacity:1}],M.fast)});
+  const m=q('.row[aria-current]');if(m&&w.sel!=null){const d=(w.sel-m.getBoundingClientRect().top)/z;if(Math.abs(d)>1&&k!=='made')an(m,[{transform:`translateY(${d}px)`},{transform:'none'}],M.fast,{pseudoElement:'::before'})}
+  const nv=q('.app>.body>.nav button[aria-current]');if(nv&&w.nav!=null){const d=(w.nav-nv.getBoundingClientRect().top)/z;if(Math.abs(d)>1)an(nv,[{transform:`translateY(${d}px)`},{transform:'none'}],M.base,{pseudoElement:'::before'})}
+  c.querySelectorAll('.app>.body>.nav button[id]').forEach(e=>{const x=e.querySelector('.c');if(x&&e.id in w.c&&w.c[e.id]!==x.textContent)an(x,[{transform:'translateY(-8px)',opacity:0},{transform:'none',opacity:1}],M.base)});
+  if(q('.dlg')&&!w.dlg){an(q('.scrim'),[{opacity:0},{opacity:1}],M.fast);an(q('.dlg'),[{clipPath:'inset(50% 0)'},{clipPath:'inset(0)'}],M.base)}
+  const step=x=>c.querySelectorAll(x).forEach((e,n)=>an(e,[{opacity:0,transform:'translateX(12px)'},{opacity:1,transform:'none'}],M.base,{delay:Math.min(n,6)*20}));
+  if(k==='open'||k==='made')step('.pane.two .rh,.pane.two .flds>.fl,.pane.two .meta,.pane.two .ttl,.pane.two .grp>.fl');
+  if(k==='made'){const e=q(`[id$="row-${id}"]`);e?.scrollIntoView({block:'nearest'});plate(e,'--p',M.slow+M.fast);an(e?.querySelector('.tx'),[{opacity:0},{opacity:0,offset:.5},{opacity:1,offset:.5},{opacity:1}],M.slow+M.fast)}
+  if(k==='rev'){const e=q(`[id$="val${CSS.escape(id)}"]`);plate(e,'--on',M.slow);an(e,[{color:'transparent'},{color:'transparent',offset:.5},{color:'var(--on)',offset:.5},{color:'var(--on)'}],M.slow)}
+  if(k==='cop')c.querySelectorAll('.in2,.done').forEach(e=>an(e,[{transform:'translateY(100%)',opacity:0},{transform:'none',opacity:1}],M.base));
+  if(k==='genopen')an(q('.gen'),[{clipPath:'inset(0 0 100% 0)'},{clipPath:'inset(0)'}],M.base);
+  if(k==='genopen'||k==='reel'){const e=q('.gen .out');e.dataset.t=G.out;reel(e,G.out)}
+  if(k==='usegen')plate2(q('[id$=Fpw]'));
+  if(k==='menu')an(q('.menu'),[{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0)'}],M.base);
+  if(k==='bad')c.querySelectorAll('.inp[aria-invalid=true],.bad').forEach(e=>an(e,[{transform:'translateX(-6px)'},{transform:'translateX(4px)'},{transform:'none'}],M.base));
+  if(k==='boot'){['.app>.body>.nav','.list','.pane.two'].forEach((x,n)=>an(q(x),[{clipPath:'inset(0 0 100% 0)'},{clipPath:'inset(0)'}],M.slow,{delay:n*80}));an(q('.alert.suc'),[{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0)'}],M.slow,{delay:240})}
+ })}
+function plate2(e){an(e,[{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0)'}],M.slow)}
+/* the row is struck by a plate, then the state changes and the rows below close the gap */
+function drop(id,change,text,kind){const next=()=>{const rs=shown(),i=rs.findIndex(r=>r.id===id);change();const a=shown();S.sel=a[Math.min(i,a.length-1)]?.id;S.rev={};S.fx=['open'];if(S.w<768&&!S.cmp)S.pane='list';say(text);render()};
+ const e=$('.cr [id$="row-'+id+'"]');if(!moves()||!e||!e.offsetWidth)return next();if(e.dataset.x)return;e.dataset.x=1;
+ const i=document.createElement('i');i.className='plate';i.style.background=`var(${kind==='ok'?'--p':'--e'})`;e.append(i);an(i,[{transform:'scaleX(0)',transformOrigin:'0 0'},{transform:'scaleX(1)',transformOrigin:'0 0'}],M.fast,{fill:'both',easing:M.io}).onfinish=next}
+
+/* ---------- drawing ---------- */
+function render(){
+ const a=document.activeElement,id=a&&a.id,pos=a&&a.selectionStart!=null&&/^(text|search|password|textarea)$/.test(a.type)?[a.selectionStart,a.selectionEnd]:null;
+ const was=snap(),sc={};document.querySelectorAll('.cr').forEach((c,i)=>c.querySelectorAll('[data-scroll]').forEach(e=>sc[i+e.dataset.scroll]=e.scrollTop));
+ const st=$('#stage'),avail=st.clientWidth-32,sl=st.scrollLeft;
+ if(S.cmp)st.innerHTML=['A','B','C'].map(k=>`<figure><figcaption>${k}: ${AX.font.find(f=>f[0]===PRE[k].font)[1]}, ${PRE[k].radius} px, строка ${{1:40,2:32,3:56}[PRE[k].dens]} px </figcaption><div style="width:375px">${app('f'+k,PRE[k],780)}</div></figure>`).join('');
+ else{const w=S.w,h=w===375?780:800,z=w===375?1:Math.min(1,avail/w);st.innerHTML=`<figure>${z<1?`<figcaption>Ширина ${w} px, показано в масштабе ${Math.round(z*100)}%</figcaption>`:''}<div class="scaler" style="width:${w*z}px;height:${h*z}px">${app('f0',S.ax,h).replace('style="',`style="width:${w}px;transform:scale(${z});`)}</div></figure>`}
+ st.scrollLeft=sl;
+ bench();dec();
+ document.querySelectorAll('.cr').forEach((c,i)=>c.querySelectorAll('[data-scroll]').forEach(e=>e.scrollTop=sc[i+e.dataset.scroll]||0));
+ play(was);
+ if(S.dlg&&!S.dlg.seen){S.dlg.seen=1;$('[id$=safe]')?.focus();return}
+ if(id){const e=document.getElementById(id);if(e){e.focus({preventScroll:true});if(pos)try{e.setSelectionRange(...pos)}catch{}}}
+}
+let sayT;function say(t){$('#say').textContent=t;clearTimeout(sayT);sayT=setTimeout(()=>$('#say').textContent='',4000)}
+function top0(){document.querySelectorAll('.cr [data-scroll=pane]').forEach(e=>e.scrollTop=0)}
+function go(screen,st,o={}){S.screen=screen;S.st=st;Object.assign(S,o);enter();render();top0()}
+function guard(fn){if(S.screen==='login'&&F.dirty)return S.dlg={k:'dirty',fn},render();fn()}
+let copT;
+function act(k,v,el){
+ switch(k){
+ case'lang':S.lang=v;break;
+ case'theme':S.theme=v;break;
+ case'cycle':S.theme={sys:'light',light:'dark',dark:'sys'}[S.theme];break;
+ case'menu':S.menu=!S.menu;if(S.menu)S.fx=['menu'];break;
+ case'stub':say(v);return;
+ case'skip':document.getElementById(el.getAttribute('href').slice(1))?.focus();return;
+ case'nav':return guard(()=>{S.hello=false;if(v==='set')return go('shell','data');const st=S.screen==='vault'?S.st:'data';S.nav=v;S.q='';S.screen='vault';S.st=st==='nomatch'?'data':st;S.menu=false;S.pane='list';F.dirty=false;const r=shown();if(!r.some(x=>x.id===S.sel))S.sel=r[0]?.id;render()});
+ case'open':return guard(()=>{if(S.screen!=='vault'){S.screen='vault';S.st='data';F.dirty=false}S.sel=v;S.pane='record';S.rev={};S.cop='';S.fx=['open'];render();top0()});
+ case'back':return guard(()=>{if(S.screen==='login')go('vault','data',{pane:'list'});else{S.pane='list';render();$('[id$="row-'+S.sel+'"]')?.focus()}});
+ case'new':return guard(()=>{const f=!recs().length;if(f&&!S.made)NEW=NEW.filter(r=>!r.fresh);S.fx=['open'];go('login','empty',{made:S.made||f,hello:false})});
+ case'edit':{const r=raw().find(x=>x.id===S.sel);if(r.t==='note'){say('Форма заметки в макет не входит, показана форма логина');return}S.fx=['open'];return go('login',r.id==='long'?'long':'data')}
+ case'fav':{const r=raw().find(x=>x.id===S.sel);S.fav[r.id]=!isFav(r);break}
+ case'trash':return drop(S.sel,()=>TR.add(S.sel),L('Запись в корзине','Moved to the trash'));
+ case'restore':return drop(S.sel,()=>TR.delete(S.sel),L('Запись восстановлена','Record restored'),'ok');
+ case'purge':{const r=raw().find(x=>x.id===S.sel);S.dlg={k:'purge',name:r.name};break}
+ case'rev':S.rev[v]=!S.rev[v];if(S.rev[v])S.fx=['rev',v];break;
+ case'copy':{const r=raw().find(x=>x.id===S.sel),key=v.slice(r.id.length),n=+key.slice(1);const val={u:r.user,p:r.pw,n:r.note,a:r.urls?.[n],x:r.ro?.[n]?.[1],c:r.fields?.[n]?.[1]}[key[0]];navigator.clipboard?.writeText(val).catch(()=>{});S.cop=v;S.fx=['cop'];say('Скопировано');clearTimeout(copT);copT=setTimeout(()=>{S.cop='';render()},2500);break}
+ case'clear':S.q='';if(S.st==='nomatch')S.st='data';render();$('[id$="q"][data-i]')?.focus();return;
+ case'retry':if(S.screen==='shell')return go('shell','data');S.st='load';render();setTimeout(()=>{if(S.st==='load')go('vault','data')},900);return;
+ case'frev':F.rev=!F.rev;break;
+ case'urev':U.rev=!U.rev;break;
+ case'gen':G.open=!G.open;if(G.open){gen();S.fx=['genopen']}break;
+ case'regen':gen();S.fx=['reel'];break;
+ case'usegen':S.fx=['usegen'];F.pw=G.out;F.rev=true;F.dirty=true;G.open=false;say('Пароль подставлен');render();$('[id$="Fpw"]')?.focus();return;
+ case'addurl':F.urls.push('');render();$(`[id$="Furl${F.urls.length-1}"]`)?.focus();return;
+ case'delurl':F.urls.splice(+v,1);F.dirty=true;break;
+ case'addf':F.fields.push(['','']);render();$(`[id$="cn${F.fields.length-1}"]`)?.focus();return;
+ case'delf':F.fields.splice(+v,1);F.dirty=true;break;
+ case'cancel':return guard(()=>go('vault','data',{pane:'record'}));
+ case'ask':S.dlg={k:'rev',i:+v,name:(S.st==='long'?[SESS[0],['Расширение в браузере на рабочем ноутбуке'],...SESS.slice(1)]:SESS.filter((_,i)=>!gone.includes(i)))[+v][0]};break;
+ case'dno':S.dlg=null;break;
+ case'dyes':{const d=S.dlg;S.dlg=null;if(d.k==='dirty'){F.dirty=false;return d.fn()}if(d.k==='purge'){render();const id=S.sel;return drop(id,()=>GONE.add(id),L('Запись удалена навсегда','Record deleted forever'))}const i=SESS.findIndex(s=>s[0]===d.name);if(i>0)gone.push(i);say('Сессия отозвана');break}
+ }render()}
+document.addEventListener('click',e=>{
+ const dm=e.target.closest('[data-demo]');if(dm)return demo(dm.dataset.demo);
+ const b=e.target.closest('[data-b]');if(b){const[k,v]=b.dataset.b.split(':');
+  if(k==='screen')return go(v,STATES[v][0][0],{made:false,hello:false,pane:v==='login'?'record':'list'});
+  if(k==='v'){if(v==='all')S.cmp=true;else{S.cmp=false;S.v=v;S.ax={...PRE[v]}}}
+  else if(k==='w'){S.w=+v;S.cmp=false;S.menu=false}else if(k==='theme')S.theme=v;else if(k==='mo')S.mo=+v;else if(k==='demo')S.demo=v==='1';else if(k==='sw'){S.sw=v;if(!S.cmp&&S.w<768)S.w=1280}else if(k==='warn'){S.warn=v;if(v==='brown'){S.theme='light';if(!S.demo&&S.screen!=='signup')S.demo=true}}
+  else if(k.startsWith('ax-')){S.cmp=false;S.ax[k.slice(3)]=v}
+  render();if(b.closest('#dec'))$('#bench').scrollIntoView();return}
+ const a=e.target.closest('[data-a]');if(!a)return;if(a.classList.contains('scrim')&&e.target!==a)return;
+ e.preventDefault();const s=a.dataset.a,i=s.indexOf(':');act(i<0?s:s.slice(0,i),i<0?'':s.slice(i+1),a)});
+document.addEventListener('change',e=>{const t=e.target;
+ if(t.dataset.bs){const k=t.dataset.bs;if(k==='st')return go(S.screen,t.value,{made:false,hello:false,pane:S.screen==='login'||t.value==='long'&&S.pane==='record'?'record':'list'});S.ax[k.slice(3)]=t.value;return render()}
+ if(t.dataset.g&&t.type==='checkbox'){G[t.dataset.g]=t.checked?1:0;gen();render()}
+ if(t.dataset.g==='lenn'){G.len=Math.min(64,Math.max(8,+t.value||8));gen();render()}
+ if(t.dataset.u){U.ok=t.checked;delete U.err.ok;render()}
+ if(t.dataset.i==='F.folder'){F.folder=t.value;F.dirty=true}});
+document.addEventListener('input',e=>{const t=e.target;
+ if(t.dataset.g==='len'){G.len=+t.value;gen();const g=t.closest('.gen');g.querySelector('.out').textContent=G.out;g.querySelector('[data-g=lenn]').value=G.len;const m=g.querySelector('.help .mono');if(m)m.textContent=Math.floor(G.len*Math.log2(sets().join('').length));return}
+ const i=t.dataset.i;if(!i)return;
+ if(i==='q'){S.q=t.value;if(S.st==='nomatch')S.st='data';const r=shown();if(r.length&&!r.some(x=>x.id===S.sel))S.sel=r[0].id;return render()}
+ const[o,k]=i.split('.');if(o==='U'){U[k]=t.value;return}
+ F.dirty=true;const n=+k.replace(/\D/g,'');if(k.startsWith('url'))F.urls[n]=t.value;else if(k.startsWith('cn'))F.fields[n][0]=t.value;else if(k.startsWith('cv'))F.fields[n][1]=t.value;else F[k]=t.value});
+document.addEventListener('submit',e=>{e.preventDefault();if(S.busy)return;const f=e.target.dataset.form;
+ if(f==='login'){F.save=false;if(!checkForm()){S.fx=['bad'];render();$('.cr [aria-invalid=true]')?.focus();return}S.busy=true;render();setTimeout(()=>{if(S.screen!=='login')return;F.dirty=false;
+  const old=raw().find(r=>r.id===F.id),d=new Date(),p=n=>String(n).padStart(2,'0'),rec={t:'login',name:F.name.trim(),user:F.user,pw:F.pw,urls:F.urls.filter(Boolean),folder:F.folder||undefined,note:F.note,fields:F.fields.filter(f=>f[0]||f[1]),upd:`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`};
+  let id;if(old){Object.assign(old,rec);id=old.id}else{id='n'+ ++nid;NEW.push({id,...rec,fresh:S.made});if(!inNav(rec,S.nav))S.nav='all'}
+  S.sel=id;S.fx=['made',id];say(old?L('Изменения сохранены','Changes saved'):L('Запись создана','Record created'));go('vault',id==='long'?'long':'data',{pane:innerWidth&&S.w<768&&!old?'list':'record'})},900)}
+ if(f==='signup'){U.top='';if(!checkUp()){S.fx=['bad'];render();$('.cr [aria-invalid=true]')?.focus();return}S.busy=true;render();setTimeout(()=>{if(S.screen!=='signup')return;NEW=NEW.filter(r=>!r.fresh);S.fx=['boot'];go('vault','data',{made:true,hello:true,pane:'list',nav:'all'})},1200)}});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){if(S.dlg){S.dlg=null;return render()}if(S.menu){S.menu=false;return render()}}
+ if(e.key==='Tab'){const m=[...document.querySelectorAll('.dlg,.menu')].pop();if(m&&m.contains(document.activeElement)){const f=[...m.querySelectorAll('button')],i=f.indexOf(document.activeElement);if(e.shiftKey&&i===0||!e.shiftKey&&i===f.length-1){e.preventDefault();f[e.shiftKey?f.length-1:0].focus()}}}
+ const row=e.target.closest?.('.row'),q=e.target.dataset?.i==='q';
+ if((row||q)&&(e.key==='ArrowDown'||e.key==='ArrowUp')){const rs=[...e.target.closest('.list').querySelectorAll('.row')];if(!rs.length)return;e.preventDefault();const n=q?rs[0]:rs[Math.min(rs.length-1,Math.max(0,rs.indexOf(row)+(e.key==='ArrowDown'?1:-1)))];n.focus({preventScroll:true});n.scrollIntoView({block:'nearest'});if(S.screen==='vault'){const id=n.id,narrow=n.closest('.cr').offsetWidth<768;if(!narrow){S.sel=n.dataset.a.slice(5);S.rev={};S.cop='';render();document.getElementById(id)?.focus()}}}});
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(render,120)});
+enter();render();
+</script>
+</body>
+</html>

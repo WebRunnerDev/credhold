@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: Credhold
-description: Dense password and secret manager interface for developers. Dark surfaces, monospace data, and one acid-green accent.
+description: Dense password and secret manager interface for developers. Dark surfaces, monospace data, one acid-green accent, and short game-menu motion.
 x-zsd:
   profile: "0.1"
   kind: project
@@ -9,13 +9,14 @@ x-zsd:
     method: authored
     paths:
       - docs/design/brief.md
-    captured: 2026-12-23
+      - docs/design/mockup.html
+    captured: 2026-12-28
   review:
     status: draft
   intent:
     audience: Developers and their friends who keep real passwords and secrets, organization administrators, and visitors of the demo server.
     primary-task: Find a record and copy a password or another field with the keyboard.
-    character: The tool of an actual security company. Strict grid, dense lists, almost square corners, monospace service labels and data.
+    character: The tool of an actual security company. Strict grid, dense lists, almost square corners, monospace service labels and data. Actions answer with short motion, a little like a game menu.
     density: compact
     theme: dark
     references:
@@ -68,12 +69,8 @@ x-zsd:
       input: outline
       ring: focus
   unresolved:
-    - "Proposed, not selected by the developer: Geist and Martian Mono as the font families."
-    - "Proposed: the exact hex values of all colors. The developer selected only the accent family."
-    - "Proposed: 2px radius, text wordmark, Lucide icons, 120ms state transitions."
     - "Missing: pictogram and site icon."
     - "Missing: paths of font files, components, and styles. The project has no interface code at this time."
-    - "Proposed: type scale, spacing scale, control and row heights, layout widths, breakpoints, scrim, icon size, and the system default mode."
     - "The focus color in the light mode is not the accent. The accent on light surfaces has a contrast of 1.17:1."
     - "Missing: keyboard shortcuts for search, list movement, and copy."
     - "Missing: timestamp format for the two languages."
@@ -86,6 +83,7 @@ x-zsd:
     nav-width: 240px
     list-width: 360px
     form-max: 400px
+    record-form-max: 480px
     dialog-max: 480px
   breakpoints:
     md: 768px
@@ -97,7 +95,28 @@ x-zsd:
     scrim: "#000000B3"
   motion:
     duration-fast: 120ms
-    easing-standard: ease-out
+    duration-base: 180ms
+    duration-slow: 280ms
+    duration-max: 520ms
+    stagger: 20ms
+    easing-standard: "cubic-bezier(0.2, 0.8, 0.2, 1)"
+    easing-plate: "cubic-bezier(0.6, 0, 0.3, 1)"
+    properties: [transform, opacity, clip-path, background-color]
+    technique: CSS and the Web Animations API, no library
+    effects:
+      hover: { target: control and row, effect: fill color changes, duration: fast }
+      press: { target: control, effect: move-down, distance: 1px, duration: fast }
+      select: { target: row marker and navigation fill, effect: move to the new item, duration: "fast for the marker, base for the fill" }
+      create: { target: row, effect: plate crosses and uncovers, color: primary, duration: fast plus slow }
+      delete: { target: row, effect: "plate covers, then the rows below close the gap", color: error, duration: fast then base }
+      restore: { target: row, effect: "plate covers, then the rows below close the gap", color: primary, duration: fast then base }
+      open-record: { target: fields, effect: "appear in sequence, stagger apart", distance: 12px, duration: base }
+      reveal: { target: secret value, effect: plate crosses and uncovers, color: on-surface, duration: slow }
+      copy: { target: result text, effect: moves up into the action, duration: base }
+      generate: { target: characters, effect: "run, then stop from left to right", duration: slow }
+      open-layer: { target: "dialog, menu, generator panel", effect: opens from the center line or an edge, duration: base }
+      invalid: { target: field and message, effect: one sideways movement, distance: 6px, duration: base }
+      unlock: { target: "navigation, list, record view", effect: "open in sequence, 80ms apart", duration: max }
   accessibility:
     target-min: "{spacing.control-height-touch}"
     focus-width: 2px
@@ -120,8 +139,8 @@ x-zsd:
         error: "#B42318"
         error-hover: "#912018"
         on-error: "#FFFFFF"
-        warning: "#8A5700"
-        on-warning: "#FFFFFF"
+        warning: "#FFB020"
+        on-warning: "#12140E"
         success: "#156B3C"
 colors:
   surface: "#0D0E0C"
@@ -143,55 +162,55 @@ colors:
   success: "#35D28A"
 typography:
   headline-xl:
-    fontFamily: "Geist, system-ui, sans-serif"
+    fontFamily: "IBM Plex Sans, system-ui, sans-serif"
     fontSize: 48px
     fontWeight: 600
     lineHeight: 1.05
     letterSpacing: -1px
   headline-lg:
-    fontFamily: "Geist, system-ui, sans-serif"
+    fontFamily: "IBM Plex Sans, system-ui, sans-serif"
     fontSize: 28px
     fontWeight: 600
     lineHeight: 1.2
     letterSpacing: -0.3px
   headline-md:
-    fontFamily: "Geist, system-ui, sans-serif"
+    fontFamily: "IBM Plex Sans, system-ui, sans-serif"
     fontSize: 20px
     fontWeight: 600
     lineHeight: 1.3
     letterSpacing: 0px
   body-lg:
-    fontFamily: "Geist, system-ui, sans-serif"
+    fontFamily: "IBM Plex Sans, system-ui, sans-serif"
     fontSize: 16px
     fontWeight: 400
     lineHeight: 1.6
     letterSpacing: 0px
   body-md:
-    fontFamily: "Geist, system-ui, sans-serif"
+    fontFamily: "IBM Plex Sans, system-ui, sans-serif"
     fontSize: 14px
     fontWeight: 400
     lineHeight: 1.5
     letterSpacing: 0px
   label-md:
-    fontFamily: "Geist, system-ui, sans-serif"
+    fontFamily: "IBM Plex Sans, system-ui, sans-serif"
     fontSize: 14px
     fontWeight: 500
     lineHeight: 1.4
     letterSpacing: 0px
   label-mono:
-    fontFamily: "Martian Mono, ui-monospace, monospace"
-    fontSize: 11px
+    fontFamily: "IBM Plex Mono, ui-monospace, monospace"
+    fontSize: 12px
     fontWeight: 500
     lineHeight: 1.4
-    letterSpacing: 0.8px
+    letterSpacing: 0.6px
   data-md:
-    fontFamily: "Martian Mono, ui-monospace, monospace"
-    fontSize: 13px
+    fontFamily: "IBM Plex Mono, ui-monospace, monospace"
+    fontSize: 14px
     fontWeight: 400
     lineHeight: 1.5
     letterSpacing: 0px
   data-lg:
-    fontFamily: "Martian Mono, ui-monospace, monospace"
+    fontFamily: "IBM Plex Mono, ui-monospace, monospace"
     fontSize: 18px
     fontWeight: 500
     lineHeight: 1.4
@@ -371,7 +390,6 @@ components:
 
 ## Overview
 
-The primary task is to find a record and copy a field with the keyboard.
 The dark mode is primary. The light mode has the same states.
 
 ### Implementation
@@ -387,7 +405,7 @@ Map shadcn/ui variables with `x-zsd.implementation.shadcn-map`.
 - `surface-raised`: Use for dialogs, menus, and panels.
 - `outline`: Use for the boundary of controls, secret fields, dialogs, menus, and panels.
 - `outline-variant`: Use for dividers and tag boundaries.
-- `primary`: The accent. Use it only as a fill: main action, current navigation item, on-state controls.
+- `primary`: The accent. Use it only as a fill: main action, current navigation item, on-state controls, created record.
 - `primary-hover`: Use for the hover state of a `primary` fill.
 - `on-primary`: Use for text, icons, and the boundary on `primary` fills.
 - `focus`: Use for the focus outline, the selected-row marker, and the skip link.
@@ -424,6 +442,7 @@ Controls use `control-height` and list rows use `row-height`.
 The header holds the wordmark, the menu action, and the language and mode switches.
 The footer holds a source code link.
 Forms for sign-up, sign-in, unlock, and settings use one column within `x-zsd.layout.form-max`.
+The record form uses `record-form-max`.
 Pages without a record list use navigation and one content region.
 
 ### Responsive behavior
@@ -471,6 +490,7 @@ Search, select, and multi-line fields use the same rules.
 - Use `input-disabled` for disabled and read-only fields. A read-only field stays focusable.
 - A secret in a form uses `input` with `data-md` and a reveal action.
 - A checkbox or switch in the on state uses `primary` with an `on-primary` mark.
+- The selected language or mode uses `surface-raised`, not `primary`.
 
 ### Row
 
@@ -533,14 +553,17 @@ In an alert, links and the focus outline use the alert text color.
 ## Do's and Don'ts
 
 - Do slow the user down before an action that the user cannot undo.
-- Do not use gradients, blur, glitch effects, illustrations, generated images, or emoji as icons.
+- Do not use an item of `must-avoid`.
 - Do not use the marks of Bitwarden. Use its name only in the text "compatible with Bitwarden clients".
 - Do not show a status with color only.
-- Do not load fonts or other assets from other domains.
+- Do not load assets from other domains.
 
 ## Motion
 
-Use `x-zsd.motion.duration-fast` and `x-zsd.motion.easing-standard` only for state transitions.
+Use only `x-zsd.motion.effects`. A plate is a flat fill that crosses an object.
+
+Send requests and accept input immediately. A new action stops motion.
+Animate only objects in view, without loops.
 With reduced motion, change states immediately.
 
 ## Iconography
@@ -549,7 +572,6 @@ Icons use the `icon` size and `x-zsd.border.width-icon`. Give an icon-only contr
 
 ## Imagery
 
-On the landing page, use real product screens and terminal text.
 The wordmark is the text `CREDHOLD` in uppercase.
 
 ## Accessibility
