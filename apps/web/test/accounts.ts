@@ -84,7 +84,7 @@ export const messageOf = async (response: Response) => {
 
 /** Registers an account through the protocol. `change` replaces fields of the last request. */
 export const register = async (
-  registration: (token: string) => object = v2Registration,
+  registration: (token: string) => { email: string } = v2Registration,
   change: object = {},
 ) => {
   const send = (step: string, body: object) =>
@@ -93,7 +93,8 @@ export const register = async (
       { method: "POST", body: JSON.stringify(body) },
       { REGISTRATION: "open" },
     );
-  const started = await send("send-verification-email", { email: EMAIL, name: "Алиса 🦊" });
+  const { email } = registration("");
+  const started = await send("send-verification-email", { email, name: "Алиса 🦊" });
   const finished = await send("finish", { ...registration(await started.text()), ...change });
   expect(finished.status).toBe(200);
 };

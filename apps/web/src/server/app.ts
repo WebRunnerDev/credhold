@@ -8,6 +8,7 @@ import { identity } from "./identity";
 import { lastNightlyRun } from "./nightly";
 import { PROTOCOL_PREFIXES } from "./prefixes";
 import { answerError } from "./protocol";
+import { recordsApi } from "./records";
 import { registration } from "./registration";
 import { service } from "./service";
 import { sync } from "./sync";
@@ -33,6 +34,7 @@ app.route("/api", service);
 app.route("/api", sync);
 app.route("/api/devices", devicesApi);
 app.route("/api/accounts", accounts);
+app.route("/api/ciphers", recordsApi);
 app.route("/", disabledFeatures);
 
 app.onError(answerError);

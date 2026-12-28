@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
-import { check, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { check, index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import type { AccountKeys, MasterPasswordUnlock } from "../account-data";
+import type { RecordContent } from "../vault";
 
 /** The latest run of each scheduled job. */
 export const jobRuns = sqliteTable("job_runs", {
@@ -90,3 +91,28 @@ export const devices = sqliteTable(
 );
 
 export type Device = typeof devices.$inferSelect;
+
+/**
+ * The records of every vault. Columns hold only what the server decides or selects by, and win over
+ * the document (ADR 0011). What each user has of their own, such as the folder, does not belong here.
+ */
+export const records = sqliteTable(
+  "records",
+  {
+    id: text("id").primaryKey(),
+    /**
+     * The owner. Always set today: null is left for a record of an organization, since SQLite cannot
+     * drop a NOT NULL later without building the table anew.
+     */
+    userId: text("user_id").references(() => users.id, { onDelete: "cascade" }),
+    /** A number from the CipherType enum of the official clients. */
+    type: integer("type").notNull(),
+    /** What the client sent, with camelCase names and any field we do not know. */
+    content: text("content", { mode: "json" }).$type<RecordContent>().notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    revisedAt: integer("revised_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [index("records_user_id").on(table.userId)],
+);
+
+export type StoredRecord = typeof records.$inferSelect;

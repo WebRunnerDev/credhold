@@ -72,6 +72,10 @@ function toCamelCase(value: unknown): unknown {
 export const inEitherCase = <Schema extends z.ZodType>(schema: Schema) =>
   z.preprocess(toCamelCase, schema);
 
+/** The same for an object that keeps the fields we do not know. */
+export const looseObject = <Shape extends z.ZodRawShape>(shape: Shape) =>
+  inEitherCase(z.looseObject(shape));
+
 /**
  * Reads a JSON body with field names in either case. The schema sees those of the body itself in
  * camelCase, and wraps every object inside it in `inEitherCase`.
