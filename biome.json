@@ -6,12 +6,15 @@
       "**",
       "!**/*.md",
       "!docs/design/mockup.html",
+      "!tools/zero-slop-design",
+      "!packages/design/src/theme.css",
       "!**/routeTree.gen.ts",
       "!apps/web/migrations/meta",
       "!packages/crypto/test-vectors"
     ]
   },
   "formatter": { "indentStyle": "space", "lineWidth": 100 },
+  "css": { "parser": { "tailwindDirectives": true } },
   "linter": {
     "rules": {
       "style": {

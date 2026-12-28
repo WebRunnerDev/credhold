@@ -35,6 +35,7 @@ x-zsd:
     must-avoid:
       - Neon glow, glitch effects, scan lines.
       - Gradient blobs and glass surfaces.
+      - Shadows.
       - Illustrations of locks, shields, or keys. Generated images. Stock photos.
       - Emoji as icons.
       - The yellow of Cyberpunk 2077 and direct quotes of game interfaces.
@@ -44,11 +45,12 @@ x-zsd:
     preserve: []
   implementation:
     token-source: DESIGN.md
-    component-sources: []
-    style-sources: []
-    font-assets: []
+    component-sources: [apps/web/src/components/ui]
+    style-sources: [packages/design/src/styles.css]
+    font-assets: [packages/design/src/fonts.css]
     image-assets: []
     icon-assets: []
+    checks: [design-check.config.json, packages/design/build/check.ts]
     shadcn-map:
       background: surface
       foreground: on-surface
@@ -70,7 +72,6 @@ x-zsd:
       ring: focus
   unresolved:
     - "Missing: pictogram and site icon."
-    - "Missing: paths of font files, components, and styles. The project has no interface code at this time."
     - "The focus color in the light mode is not the accent. The accent on light surfaces has a contrast of 1.17:1."
     - "Missing: keyboard shortcuts for search, list movement, and copy."
     - "Missing: timestamp format for the two languages."

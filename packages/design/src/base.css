@@ -1,0 +1,49 @@
+/* What DESIGN.md says about every page and every control. */
+@theme {
+  --animate-open-layer: open-from-center var(--zsd-x-zsd-motion-duration-base)
+    var(--zsd-x-zsd-motion-easing-standard);
+
+  @keyframes open-from-center {
+    from {
+      clip-path: inset(50% 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+}
+
+@layer base {
+  :root {
+    --control-height: var(--zsd-spacing-control-height);
+
+    @variant max-zsd-md {
+      --control-height: var(--zsd-spacing-control-height-touch);
+    }
+
+    @media (pointer: coarse) {
+      --control-height: var(--zsd-spacing-control-height-touch);
+    }
+  }
+
+  body {
+    min-width: var(--zsd-x-zsd-layout-viewport-min);
+    @apply bg-background text-foreground font-zsd-body-md text-zsd-body-md;
+  }
+
+  :focus-visible {
+    outline: var(--zsd-x-zsd-accessibility-focus-width) solid var(--ring);
+    outline-offset: var(--zsd-x-zsd-accessibility-focus-offset);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      /* biome-ignore lint/complexity/noImportantStyles: it has to win over the class of any control */
+      transition-duration: 0s !important;
+      /* biome-ignore lint/complexity/noImportantStyles: the same */
+      animation-duration: 0s !important;
+    }
+  }
+}

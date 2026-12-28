@@ -14,7 +14,9 @@
     "typecheck": "bun run --filter '*' typecheck",
     "lint": "biome check --error-on-warnings",
     "lint:fix": "biome check --write",
-    "test": "vitest run"
+    "test": "vitest run",
+    "design:theme": "bun run --cwd packages/design theme",
+    "design:check": "bun run --cwd packages/design check"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",

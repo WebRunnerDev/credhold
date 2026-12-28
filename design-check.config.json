@@ -1,0 +1,14 @@
+{
+  "root": ".",
+  "ignore": [
+    "docs/design/mockup.html",
+    "tools/zero-slop-design/**",
+    "packages/design/src/theme.css",
+    "apps/web/src/routeTree.gen.ts",
+    "apps/web/test/**",
+    "apps/web/e2e/**",
+    "**/*.test.ts",
+    "**/*.d.ts"
+  ],
+  "rules": { "dimension-value": "error" }
+}

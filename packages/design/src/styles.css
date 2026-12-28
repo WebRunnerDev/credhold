@@ -1,0 +1,20 @@
+/* The default theme of Tailwind is left out on purpose: a class such as p-4 or text-sm has no value
+   here, and `bun run design:check` refuses it. The values come from DESIGN.md through theme.css. */
+@layer theme, base, components, utilities;
+@import "./fonts.css";
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "./theme.css";
+@import "./base.css";
+
+/* dark: follows the mode that the user chose, as the theme does. */
+@custom-variant dark {
+  &:where(:root[data-mode="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-mode]) *) {
+      @slot;
+    }
+  }
+}

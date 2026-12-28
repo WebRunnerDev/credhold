@@ -1,4 +1,5 @@
 import { cloudflare } from "@cloudflare/vite-plugin";
+import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
@@ -19,6 +20,7 @@ export default defineConfig({
     }),
     tanstackStart(),
     react(),
+    tailwindcss(),
     forbidCryptoInServer(),
   ],
   // Vite's own CORS middleware answers every preflight before the Worker sees it.
