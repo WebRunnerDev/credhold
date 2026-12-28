@@ -47,7 +47,7 @@ async function buildWorkerWith(additions: Record<string, string>) {
 
 describe("crypto package in the Worker build", () => {
   it.each([
-    ["the server API", "apps/web/src/server/app.ts"],
+    ["the server API", "packages/server/src/app.ts"],
     ["the Worker entry", "apps/web/src/worker.ts"],
     ["a page", "apps/web/src/routes/index.tsx"],
   ])("fails when %s imports it", async (_, file) => {
@@ -56,7 +56,7 @@ describe("crypto package in the Worker build", () => {
 
   it("fails when the server imports it through another package, and names that package", async () => {
     const build = buildWorkerWith({
-      "apps/web/src/server/app.ts": importOf("packages/api/src/index.ts"),
+      "packages/server/src/app.ts": importOf("packages/api/src/index.ts"),
       "packages/api/src/index.ts": importOf(CRYPTO),
     });
 
@@ -65,7 +65,7 @@ describe("crypto package in the Worker build", () => {
   });
 
   it("fails when the server imports the Bitwarden SDK directly", async () => {
-    const file = "apps/web/src/server/app.ts";
+    const file = "packages/server/src/app.ts";
 
     await expect(buildWorkerWith({ [file]: 'import "@bitwarden/sdk-internal";' })).rejects.toThrow(
       FORBIDDEN,
@@ -75,7 +75,7 @@ describe("crypto package in the Worker build", () => {
   it("fails when the server imports a WASM file of the crypto package", async () => {
     const code = importOf("packages/crypto/src/planted.wasm");
 
-    await expect(buildWorkerWith({ "apps/web/src/server/app.ts": code })).rejects.toThrow(
+    await expect(buildWorkerWith({ "packages/server/src/app.ts": code })).rejects.toThrow(
       FORBIDDEN,
     );
   });
@@ -83,7 +83,7 @@ describe("crypto package in the Worker build", () => {
   it("fails on a dynamic import", async () => {
     const code = `export const load = () => import(${JSON.stringify(repo(CRYPTO))});`;
 
-    await expect(buildWorkerWith({ "apps/web/src/server/app.ts": code })).rejects.toThrow(
+    await expect(buildWorkerWith({ "packages/server/src/app.ts": code })).rejects.toThrow(
       FORBIDDEN,
     );
   });

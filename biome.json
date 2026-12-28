@@ -9,7 +9,7 @@
       "!tools/zero-slop-design",
       "!packages/design/src/theme.css",
       "!**/routeTree.gen.ts",
-      "!apps/web/migrations/meta",
+      "!packages/server/migrations/meta",
       "!packages/crypto/test-vectors"
     ]
   },

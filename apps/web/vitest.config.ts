@@ -17,7 +17,11 @@ export default defineConfig(async () => ({
     exclude: [...configDefaults.exclude, "build/**", "e2e/**"],
     // Vitest ignores this limit in the root config; every project has to set it.
     maxWorkers: 2,
-    setupFiles: ["./test/apply-migrations.ts"],
-    provide: { d1Migrations: await readD1Migrations(`${import.meta.dirname}/migrations`) },
+    setupFiles: ["../../packages/server/test/apply-migrations.ts"],
+    provide: {
+      d1Migrations: await readD1Migrations(
+        `${import.meta.dirname}/../../packages/server/migrations`,
+      ),
+    },
   },
 }));

@@ -1,0 +1,30 @@
+{
+  "name": "@credhold/server",
+  "version": "0.0.0",
+  "description": "The whole server: the Bitwarden protocol and the Credhold API. apps/web deploys it in its Worker, together with the pages.",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": {
+    ".": "./src/app.ts",
+    "./nightly": "./src/system/nightly.ts",
+    "./prefixes": "./src/http/prefixes.ts"
+  },
+  "scripts": {
+    "typecheck": "wrangler types --config ../../apps/web/wrangler.jsonc --include-main-module=false && tsc",
+    "db:generate": "drizzle-kit generate"
+  },
+  "dependencies": {
+    "@credhold/api": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^5.0.5",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.13.2",
+    "@types/node": "^26.6.12",
+    "drizzle-kit": "^0.31.11",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node", "@cloudflare/vitest-plugin/types"],
+    // The tests that compare the server's copies with the crypto package read its source, and its
+    // variant for Bun does not check with the types of Workers.
+    "customConditions": ["browser"]
+  },
+  "include": ["src", "test", "*.config.ts", "worker-configuration.d.ts"]
+}
