@@ -2,8 +2,9 @@ import { eq } from "drizzle-orm";
 import { folders, records, type User } from "./db/schema";
 
 // The access rule of every route, and which records and folders a user may reach. Not every check is
-// here: records.ts refuses the records of organizations, and answers `edit`, `viewPassword` and
-// `permissions` as for the user's own record. Both must change when a user may reach other records.
+// here: vault/record-request.ts refuses the records of organizations, and vault/record-answer.ts
+// answers `edit`, `viewPassword` and `permissions` as for the user's own record. Both must change when
+// a user may reach other records.
 
 type AccessRule =
   /** No session needed. */
@@ -14,12 +15,12 @@ type AccessRule =
    * Needs a session, and has the id of a record in the path, or a list of them in the body. In the
    * path, someone else's record gets the same answer as one that does not exist: `ownRecords` below
    * keeps it out of the query. In a list, one such record refuses the whole request, while those that
-   * do not exist are skipped. The top of vault.ts tells why, and why the difference gives nothing away.
+   * do not exist are skipped. The top of vault/ids.ts tells why, and why the difference gives nothing away.
    */
   | "own record"
   /**
    * The same for folders and `ownFolders`. A folder to put a record in is checked too, on every route
-   * that takes one, whatever its rule: see `checkFolder` in vault.ts.
+   * that takes one, whatever its rule: see `checkFolder` in vault/records.ts.
    */
   | "own folder";
 

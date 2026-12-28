@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { check, index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import type { AccountKeys, MasterPasswordUnlock } from "../accounts/account-data";
-import type { FolderContent, RecordContent } from "../vault/vault";
+import type { FolderContent, RecordContent } from "../vault/content";
 
 /** The latest run of each scheduled job. */
 export const jobRuns = sqliteTable("job_runs", {
@@ -9,7 +9,7 @@ export const jobRuns = sqliteTable("job_runs", {
   lastRunAt: integer("last_run_at", { mode: "timestamp_ms" }).notNull(),
 });
 
-/** Requests that no route answered, one row per distinct request. See unknown-paths.ts. */
+/** Requests that no route answered, one row per distinct request. See system/unknown-paths.ts. */
 export const unknownPaths = sqliteTable(
   "unknown_paths",
   {
@@ -39,7 +39,7 @@ export const users = sqliteTable("users", {
   email: text("email").notNull().unique(),
   name: text("name"),
   masterPasswordHint: text("master_password_hint"),
-  /** The hash of the client's hash, and how it was made (ADR 0003). See password-hash.ts. */
+  /** The hash of the client's hash, and how it was made (ADR 0003). See auth/password-hash.ts. */
   passwordHash: text("password_hash").notNull(),
   passwordSalt: text("password_salt").notNull(),
   passwordHashAlgorithm: text("password_hash_algorithm").notNull(),
@@ -55,7 +55,7 @@ export const users = sqliteTable("users", {
    * which is as good as any other value: it is only ever compared.
    */
   securityStamp: text("security_stamp").notNull().default(""),
-  /** Null while TOTP is off. Sealed, see sealed.ts, so never the same twice even for one secret. */
+  /** Null while TOTP is off. Sealed, see auth/sealed.ts, so never the same twice even for one secret. */
   totpSecret: text("totp_secret"),
   /**
    * The time step of the last code that was accepted. It and those before it are used up. It stays
@@ -79,7 +79,7 @@ export const users = sqliteTable("users", {
 
 export type User = typeof users.$inferSelect;
 
-/** Where a user has signed in: one row, and at most one session, per device. See sessions.ts. */
+/** Where a user has signed in: one row, and at most one session, per device. See auth/sessions.ts. */
 export const devices = sqliteTable(
   "devices",
   {
@@ -98,7 +98,7 @@ export const devices = sqliteTable(
     /** SHA-256. The token itself is never stored. */
     refreshTokenHash: text("refresh_token_hash").notNull().unique(),
     refreshTokenExpiresAt: integer("refresh_token_expires_at", { mode: "timestamp_ms" }).notNull(),
-    /** Set if the device is remembered: it signs in without a code. See second-factor.ts. */
+    /** Set if the device is remembered: it signs in without a code. See auth/second-factor.ts. */
     rememberTokenHash: text("remember_token_hash"),
     rememberTokenExpiresAt: integer("remember_token_expires_at", { mode: "timestamp_ms" }),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
@@ -164,7 +164,7 @@ export const recordPreferences = sqliteTable(
     recordId: text("record_id")
       .notNull()
       .references(() => records.id, { onDelete: "cascade" }),
-    /** A folder of the same user: vault.ts sees to that. Its records stay when it is deleted. */
+    /** A folder of the same user: vault/records.ts sees to that. Its records stay when it is deleted. */
     folderId: text("folder_id").references(() => folders.id, { onDelete: "set null" }),
     favorite: integer("favorite", { mode: "boolean" }).notNull().default(false),
   },

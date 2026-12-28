@@ -4,7 +4,8 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { hashPassword } from "../auth/password-hash";
 import { emailAllowlist, users } from "../db/schema";
-import { limitBody, ProtocolError, readBody } from "../http/protocol";
+import { limitBody, readBody } from "../http/body";
+import { ProtocolError } from "../http/protocol-error";
 import {
   accountKeys,
   email,

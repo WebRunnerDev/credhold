@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
 import { type Device, devices, users } from "../db/schema";
-import { ProtocolError } from "../http/protocol";
+import { ProtocolError } from "../http/protocol-error";
 import { signedIn } from "./sessions";
 
 // The answers follow Vaultwarden 1.38.0 (src/api/core/accounts.rs, src/db/models/device.rs),

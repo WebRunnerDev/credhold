@@ -11,7 +11,8 @@ import {
   userDecryptionAnswer,
 } from "../accounts/account-data";
 import { users } from "../db/schema";
-import { limitBody, ProtocolError, readBody } from "../http/protocol";
+import { limitBody, readBody } from "../http/body";
+import { ProtocolError } from "../http/protocol-error";
 import { CODE_REQUIRED, checkSecondFactor } from "./second-factor";
 import { checkPassword, openSession, refreshSession } from "./sessions";
 

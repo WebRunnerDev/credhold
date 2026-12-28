@@ -1,19 +1,20 @@
 import { type Context, Hono } from "hono";
 import { z } from "zod";
 import { signedIn } from "../auth/sessions";
-import type { StoredFolder } from "../db/schema";
-import { ID_PATH, limitBody, omitFields, ProtocolError, readBody } from "../http/protocol";
+import { limitBody, readBody } from "../http/body";
+import { omitFields } from "../http/field-names";
+import { ProtocolError } from "../http/protocol-error";
+import { type FolderContent, MAX_CONTENT_BODY_BYTES } from "./content";
+import { folderAnswer } from "./folder-answer";
 import {
   createFolder,
   deleteFolder,
   deleteFolders,
   editFolder,
-  type FolderContent,
   listFolders,
-  MAX_CONTENT_BODY_BYTES,
-  MAX_IDS_BODY_BYTES,
   readFolder,
-} from "./vault";
+} from "./folders";
+import { ID_PATH, MAX_IDS_BODY_BYTES } from "./ids";
 
 // The answers follow Vaultwarden 1.38.0 (src/api/core/folders.rs, src/db/models/folder.rs),
 // https://github.com/dani-garcia/vaultwarden, licensed under AGPL-3.0.
@@ -28,13 +29,6 @@ async function readContent(c: Context): Promise<FolderContent> {
   if (!request.name?.trim()) throw new ProtocolError("The Name field is required.");
   return omitFields(request, NOT_CONTENT);
 }
-
-export const folderAnswer = ({ id, content, revisedAt }: StoredFolder) => ({
-  ...content,
-  id,
-  revisionDate: revisedAt.toISOString(),
-  object: "folder",
-});
 
 const folderBody = limitBody(MAX_CONTENT_BODY_BYTES, 400);
 

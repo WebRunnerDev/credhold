@@ -4,7 +4,7 @@ import { createMiddleware } from "hono/factory";
 import { sign, verify } from "hono/jwt";
 import { revised } from "../db/revision";
 import { type Device, devices, type User, users } from "../db/schema";
-import { ProtocolError } from "../http/protocol";
+import { ProtocolError } from "../http/protocol-error";
 import { hashPassword, isOutdated, verifyPassword } from "./password-hash";
 import type { Remembering } from "./second-factor";
 import { serverKey } from "./server-keys";

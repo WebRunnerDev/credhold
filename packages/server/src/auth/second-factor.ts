@@ -3,7 +3,7 @@ import { and, eq, lt } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { revised } from "../db/revision";
 import { type Device, devices, type User, users } from "../db/schema";
-import { ProtocolError } from "../http/protocol";
+import { ProtocolError } from "../http/protocol-error";
 import { hashRecoveryCode, newRecoveryCode } from "./recovery-code";
 import { unseal } from "./sealed";
 import { decodeSecret, stepOfCode } from "./totp";

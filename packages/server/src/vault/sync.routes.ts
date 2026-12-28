@@ -2,10 +2,11 @@ import { Hono } from "hono";
 import { userDecryptionAnswer } from "../accounts/account-data";
 import { profileAnswer } from "../accounts/accounts.routes";
 import { signedIn } from "../auth/sessions";
-import { folderAnswer } from "./folders.routes";
+import { folderAnswer } from "./folder-answer";
+import { listFolders } from "./folders";
 import globalDomains from "./global-domains.json";
-import { recordAnswer } from "./records.routes";
-import { listFolders, listRecords } from "./vault";
+import { recordAnswer } from "./record-answer";
+import { listRecords } from "./records";
 
 // The answers follow Vaultwarden 1.38.0 (src/api/core/ciphers.rs, src/api/core/mod.rs), and
 // global-domains.json is its src/static/global_domains.json,

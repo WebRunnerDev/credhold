@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { inEitherCase, looseObject } from "../http/protocol";
+import { inEitherCase, looseObject } from "../http/field-names";
 
 // What the server keeps of an account as the client sent it. The objects are loose: a field that we
 // do not know is stored and goes back to the client. Everything in them is opaque to the server

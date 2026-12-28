@@ -6,7 +6,8 @@ import { hashPassword, verifyPassword } from "../auth/password-hash";
 import { signedIn } from "../auth/sessions";
 import { revised } from "../db/revision";
 import { type User, users } from "../db/schema";
-import { limitBody, ProtocolError, readBody } from "../http/protocol";
+import { limitBody, readBody } from "../http/body";
+import { ProtocolError } from "../http/protocol-error";
 import {
   accountKeysAnswer,
   findMismatch,

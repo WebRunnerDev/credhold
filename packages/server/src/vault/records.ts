@@ -1,33 +1,21 @@
 import { and, eq, exists, getTableColumns, lt, type SQL, sql } from "drizzle-orm";
 import { type DrizzleD1Database, drizzle } from "drizzle-orm/d1";
-import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import { ownFolders, ownRecords } from "../access-rules";
 import { revised } from "../db/revision";
 import {
   folders,
   recordPreferences,
   records,
-  type StoredFolder,
   type StoredRecord,
   type User,
   users,
 } from "../db/schema";
-import { ProtocolError } from "../http/protocol";
+import { ProtocolError } from "../http/protocol-error";
+import { checkSize } from "./content";
+import { checkIds, isOneOf, notFound } from "./ids";
 
-// The records and folders of a user in D1. Whoever calls this knows neither the tables nor the limits
-// of D1, and need not think of the revision date of the user.
-//
-// Asked for by its id, a record or a folder that the user may not reach is the same as one that does
-// not exist. A list of ids, and the folder of a record that is saved, tell the two apart: what does not
-// exist is passed over, since a client may not have synced since it was deleted, and what is another
-// user's refuses the request. That gives away only that an id is in use, and ids are random UUIDs, so
-// nobody can find one by guessing.
-
-/** Everything a client sends as the content of a record. See records.ts for what is not content. */
-export type RecordContent = Record<string, unknown>;
-
-/** The same for a folder. See folders.ts. */
-export type FolderContent = Record<string, unknown>;
+// The records of a user in D1. Whoever calls this knows neither the tables nor the limits of D1, and need
+// not think of the revision date of the user. What a request learns about an id is told in ids.ts.
 
 /** What a user has set for themselves on a record. */
 export interface Preferences {
@@ -41,32 +29,6 @@ export type NewRecord = Pick<StoredRecord, "type" | "content"> & Preferences;
 
 /** A record as one user has it. */
 export type VaultRecord = StoredRecord & Required<Preferences>;
-
-/**
- * D1 takes 2,000,000 bytes for a row: https://developers.cloudflare.com/d1/platform/limits/. The
- * columns beside the content take under 200 of them.
- */
-const MAX_CONTENT_BYTES = 2_000_000 - 1000;
-
-/**
- * The limit for a request with the content of a record or a folder: escapes and spaces take more room
- * in a body than in the vault.
- */
-export const MAX_CONTENT_BODY_BYTES = 2 * MAX_CONTENT_BYTES;
-
-/** The limit for a request with a list of ids. See `isOneOf`. */
-export const MAX_IDS_BODY_BYTES = 2_000_000;
-
-function checkSize(what: "record" | "folder", content: RecordContent | FolderContent): void {
-  if (new TextEncoder().encode(JSON.stringify(content)).length > MAX_CONTENT_BYTES) {
-    // Not 413: the Android app shows the message of a 400 only.
-    throw new ProtocolError(`The ${what} is too large to be stored`);
-  }
-}
-
-// Clients that read a record after a push notification take 404 for "deleted", and remove their copy.
-// They do not remove it when an edit gets 404.
-const notFound = () => new ProtocolError("Resource not found.", 404);
 
 const selectRecords = (database: DrizzleD1Database, user: User, which?: SQL) =>
   database
@@ -224,13 +186,6 @@ export async function editRecord(
 }
 
 /**
- * Whether a column has one of these ids. They go as one parameter, because D1 takes only 100 of them
- * per query. It takes 2,000,000 bytes for one, and MAX_IDS_BODY_BYTES keeps the lists under that.
- */
-const isOneOf = (column: SQLiteColumn, ids: string[]) =>
-  sql`${column} in (select value from json_each(${JSON.stringify(ids)}))`;
-
-/**
  * Sets the preferences of the user on a record. Its content and its revision date stay: nobody's copy
  * of it gets out of date.
  */
@@ -252,21 +207,6 @@ export async function preferRecord(
   // Deleted since it was read above.
   if (!current) throw notFound();
   return current;
-}
-
-/**
- * Refuses a list of ids with one that the user may not reach, before anything is written. `own` is
- * the condition for those they may. Ids that do not exist pass: the write does not find them either.
- */
-async function checkIds(
-  db: D1Database,
-  table: typeof records | typeof folders,
-  own: SQL,
-  ids: string[],
-): Promise<void> {
-  // Not `not`: the owner of a record may be null, and then `own` is null as well.
-  const others = and(isOneOf(table.id, ids), sql`(${own}) is not true`);
-  if ((await drizzle(db).$count(table, others)) > 0) throw notFound();
 }
 
 /**
@@ -296,87 +236,4 @@ export async function moveRecords(
         ),
       ),
   ]);
-}
-
-export const listFolders = (db: D1Database, user: User): Promise<StoredFolder[]> =>
-  drizzle(db).select().from(folders).where(ownFolders(user)).all();
-
-export async function readFolder(db: D1Database, user: User, id: string): Promise<StoredFolder> {
-  const folder = await drizzle(db)
-    .select()
-    .from(folders)
-    .where(and(ownFolders(user), eq(folders.id, id)))
-    .get();
-  if (!folder) throw notFound();
-  return folder;
-}
-
-export async function createFolder(
-  db: D1Database,
-  user: User,
-  content: FolderContent,
-): Promise<StoredFolder> {
-  checkSize("folder", content);
-  const database = drizzle(db);
-  const revision = revised();
-  const folder = { id: crypto.randomUUID(), userId: user.id, content, ...revision };
-  await database.batch([
-    database.insert(folders).values(folder),
-    database.update(users).set(revision).where(eq(users.id, user.id)),
-  ]);
-  return folder;
-}
-
-export async function editFolder(
-  db: D1Database,
-  user: User,
-  id: string,
-  content: FolderContent,
-): Promise<StoredFolder> {
-  checkSize("folder", content);
-  await readFolder(db, user, id);
-  const database = drizzle(db);
-  const revision = revised();
-  const [[edited]] = await database.batch([
-    database
-      .update(folders)
-      .set({ content, ...revision })
-      .where(and(ownFolders(user), eq(folders.id, id)))
-      .returning(),
-    database.update(users).set(revision).where(eq(users.id, user.id)),
-  ]);
-  // Deleted since it was read above.
-  if (!edited) throw notFound();
-  return edited;
-}
-
-/** Deletes the folders of the user that `ids` name, and tells how many there were. */
-async function deleteOwnFolders(db: D1Database, user: User, ids: string[]): Promise<number> {
-  const database = drizzle(db);
-  const which = and(ownFolders(user), isOneOf(folders.id, ids));
-  // The folders go last: once they are deleted, `which` no longer tells whether there were any.
-  const [, deleted] = await database.batch([
-    database
-      .update(users)
-      .set(revised())
-      .where(
-        and(
-          eq(users.id, user.id),
-          exists(database.select({ id: folders.id }).from(folders).where(which)),
-        ),
-      ),
-    database.delete(folders).where(which).returning({ id: folders.id }),
-  ]);
-  return deleted.length;
-}
-
-/** Deletes a folder. The records in it stay, in no folder. */
-export async function deleteFolder(db: D1Database, user: User, id: string): Promise<void> {
-  if ((await deleteOwnFolders(db, user, [id])) === 0) throw notFound();
-}
-
-/** The same for those of these folders that exist, or for none if one of them is another user's. */
-export async function deleteFolders(db: D1Database, user: User, ids: string[]): Promise<void> {
-  await checkIds(db, folders, ownFolders(user), ids);
-  await deleteOwnFolders(db, user, ids);
 }

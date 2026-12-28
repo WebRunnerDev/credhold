@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { signedIn } from "../auth/sessions";
-import { ProtocolError } from "../http/protocol";
+import { ProtocolError } from "../http/protocol-error";
 
 // Clients have no switch for a feature that the server lacks: they call it and show what they get.
 // So these paths answer as Vaultwarden 1.38.0 does with the feature turned off
