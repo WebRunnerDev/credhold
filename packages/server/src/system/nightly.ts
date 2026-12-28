@@ -1,11 +1,12 @@
-import { eq } from "drizzle-orm";
+import { eq, lte } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
-import { jobRuns } from "../db/schema";
+import { attempts, jobRuns } from "../db/schema";
 
 const JOB = "nightly";
 
-/** Runs the nightly jobs. There are none yet, so it only records that the schedule fired. */
+/** Runs the nightly jobs, and records that they ran. */
 export async function runNightlyJobs(db: D1Database, startedAt: Date): Promise<void> {
+  await drizzle(db).delete(attempts).where(lte(attempts.forgottenAt, startedAt));
   await drizzle(db)
     .insert(jobRuns)
     .values({ job: JOB, lastRunAt: startedAt })

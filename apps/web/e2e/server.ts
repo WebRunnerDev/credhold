@@ -9,7 +9,8 @@ export function startServer() {
     workers: [
       {
         configPath: inject("builtWorkerConfig"),
-        vars: { REGISTRATION: "allowlist" },
+        // All the tests come from one address, and each registers an account.
+        vars: { REGISTRATION: "allowlist", RATE_LIMIT_BURST: "1000" },
         secrets: { AUTH_SECRET: "a-secret-that-only-the-tests-know" },
       },
     ],

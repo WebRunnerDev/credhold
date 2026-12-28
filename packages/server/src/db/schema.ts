@@ -24,6 +24,17 @@ export const unknownPaths = sqliteTable(
   ],
 );
 
+/**
+ * How many attempts an address or an email has used up lately. See auth/attempt-limit.ts. A row whose
+ * time has come means nothing any more, and the nightly job deletes it.
+ */
+export const attempts = sqliteTable("attempts", {
+  /** A keyed hash: the table does not tell who tried, nor for which email. */
+  key: text("key").primaryKey(),
+  /** Every attempt moves it one period further. */
+  forgottenAt: integer("forgotten_at", { mode: "timestamp_ms" }).notNull(),
+});
+
 /** Who may register while registration is by the list. Filled by hand until it has a page. */
 export const emailAllowlist = sqliteTable(
   "email_allowlist",

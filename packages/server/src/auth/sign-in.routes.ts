@@ -8,6 +8,7 @@ import {
 } from "../accounts/account-data";
 import { findKdf } from "../accounts/kdf";
 import { limitBody, readBody } from "../http/body";
+import { clientAddress } from "../http/client-address";
 import { ProtocolError } from "../http/protocol-error";
 import { CODE_REQUIRED } from "./second-factor";
 import { refreshSession } from "./sessions";
@@ -87,6 +88,7 @@ identity.post("/connect/token", smallBody, async (c) => {
         device,
         client,
         clientVersion: c.req.header("Bitwarden-Client-Version"),
+        address: clientAddress(c),
       });
       if (!session) return c.json(CODE_REQUIRED, 400);
       const { user, tokens, rememberToken } = session;

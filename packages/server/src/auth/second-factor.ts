@@ -3,7 +3,7 @@ import { and, eq, lt } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { revised } from "../db/revision";
 import { type Device, devices, type User, users } from "../db/schema";
-import { ProtocolError } from "../http/protocol-error";
+import { WrongGuess } from "./attempt-limit";
 import { hashRecoveryCode, newRecoveryCode } from "./recovery-code";
 import { unseal } from "./sealed";
 import { decodeSecret, stepOfCode } from "./totp";
@@ -69,9 +69,8 @@ export async function checkSecondFactor(
   if (provider === RECOVERY_CODE && (await useRecoveryCode(env, user, token))) {
     return { remembering: FORGOTTEN };
   }
-  // The one place where a guess fails, for a limit on attempts to count. The web vault looks for
-  // "Two-step token is invalid" to say that the recovery code is wrong.
-  throw new ProtocolError("Two-step token is invalid. Try again.");
+  // The web vault looks for "Two-step token is invalid" to say that the recovery code is wrong.
+  throw new WrongGuess("Two-step token is invalid. Try again.");
 }
 
 /** Whether the code is good. It then is not any more, nor are those of the time before it. */

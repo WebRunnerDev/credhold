@@ -41,11 +41,12 @@ interface KdfChange {
  * anew. The security stamp stays, so no session ends.
  */
 export async function changeKdf(
-  db: D1Database,
+  env: Env,
   user: User,
+  address: string,
   { masterPasswordHash, authenticationData, unlockData }: KdfChange,
 ): Promise<void> {
-  await confirmPassword(masterPasswordHash, user);
+  await confirmPassword(env, user, { clientHash: masterPasswordHash, address });
   const mismatch = findMismatch(authenticationData, unlockData, user.email);
   if (mismatch) throw new ProtocolError(mismatch);
   const knownKeyId = user.masterPasswordUnlock.containedKeyId;
@@ -54,7 +55,7 @@ export async function changeKdf(
     throw new ProtocolError("Invalid user key sent in master-password unlock data.");
   }
 
-  const updated = await drizzle(db)
+  const updated = await drizzle(env.DB)
     .update(users)
     .set({
       ...(await hashPassword(authenticationData.masterPasswordAuthenticationHash)),

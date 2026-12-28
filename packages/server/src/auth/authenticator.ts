@@ -4,7 +4,7 @@ import { sign, verify } from "hono/jwt";
 import { revised } from "../db/revision";
 import { type User, users } from "../db/schema";
 import { ProtocolError } from "../http/protocol-error";
-import { confirmPassword } from "./passwords";
+import { type Confirmation, confirmPassword } from "./passwords";
 import { newRecoveryCode } from "./recovery-code";
 import { seal, unseal } from "./sealed";
 import { serverKey } from "./server-keys";
@@ -43,8 +43,8 @@ async function checkVerificationToken(env: Env, user: User, secret: string, toke
 }
 
 /** Offers a new secret while TOTP is off. It is not stored until a code proves that it was taken. */
-export async function readAuthenticator(env: Env, user: User, clientHash: string) {
-  await confirmPassword(clientHash, user);
+export async function readAuthenticator(env: Env, user: User, confirmation: Confirmation) {
+  await confirmPassword(env, user, confirmation);
   const current = await secretOf(env, user);
   const secret = current ?? randomSecret();
   return {
@@ -121,7 +121,7 @@ export async function turnTotpOff(
 }
 
 /** Null until TOTP is first turned on. */
-export async function readRecoveryCode(env: Env, user: User, clientHash: string) {
-  await confirmPassword(clientHash, user);
+export async function readRecoveryCode(env: Env, user: User, confirmation: Confirmation) {
+  await confirmPassword(env, user, confirmation);
   return user.recoveryCode && (await unseal(env, "recovery code", user.id, user.recoveryCode));
 }

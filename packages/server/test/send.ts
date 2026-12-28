@@ -2,8 +2,19 @@ import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test"
 import { env, exports } from "cloudflare:workers";
 import worker from "./worker";
 
-const request = (path: string, init?: RequestInit) =>
-  new Request(`https://vault.example.com${path}`, init);
+let requests = 0;
+
+/**
+ * From an address of its own unless told which, so that the limit on attempts only shows in the tests
+ * that are about it.
+ */
+const request = (path: string, init?: RequestInit) => {
+  const headers = new Headers(init?.headers);
+  requests += 1;
+  const address = `10.${requests >> 16}.${(requests >> 8) & 255}.${requests & 255}`;
+  if (!headers.has("CF-Connecting-IP")) headers.set("CF-Connecting-IP", address);
+  return new Request(`https://vault.example.com${path}`, { ...init, headers });
+};
 
 /** Sends a request to the Worker's HTTP entry, the way a client reaches a deployed server. */
 export const send = (path: string, init?: RequestInit) =>

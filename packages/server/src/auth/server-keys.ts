@@ -17,6 +17,7 @@ const SEALING = { name: "AES-GCM", length: 256 };
 const ALGORITHMS = {
   "session token": SIGNING,
   "user verification token": SIGNING,
+  "attempt limit": SIGNING,
   "TOTP secret": SEALING,
   "recovery code": SEALING,
 };
@@ -30,7 +31,7 @@ type Purpose = keyof typeof ALGORITHMS;
 export async function serverKey({ AUTH_SECRET }: Env, purpose: Purpose): Promise<CryptoKey> {
   if (!AUTH_SECRET || AUTH_SECRET.length < MIN_LENGTH) {
     throw new Error(
-      `AUTH_SECRET is missing or shorter than ${MIN_LENGTH} characters, so nobody can sign in. ` +
+      `AUTH_SECRET is missing or shorter than ${MIN_LENGTH} characters, so nobody can sign in or register. ` +
         'Set it as "The server secret" in README.md says.',
     );
   }

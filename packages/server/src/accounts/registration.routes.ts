@@ -1,5 +1,8 @@
 import { Hono } from "hono";
+import { createMiddleware } from "hono/factory";
+import { limitRequests } from "../auth/attempt-limit";
 import { limitBody, readBody } from "../http/body";
+import { clientAddress } from "../http/client-address";
 import {
   clickedRequest,
   finishRegistration,
@@ -20,7 +23,16 @@ export const registration = new Hono<{ Bindings: Env }>();
 
 registration.use(limitBody(MAX_BODY_BYTES));
 
-registration.post("/send-verification-email", async (c) => {
+/**
+ * For the two steps that look at the email allowlist, the last of which also hashes a password and
+ * creates an account. The other one only reads its own request.
+ */
+const limited = createMiddleware<{ Bindings: Env }>(async (c, next) => {
+  await limitRequests(c.env, "registration", clientAddress(c));
+  await next();
+});
+
+registration.post("/send-verification-email", limited, async (c) => {
   const token = await startRegistration(c.env, await readBody(c, startRequest));
   // The iOS app does not ask for JSON and would take the quotes as a part of the token.
   return c.req.header("Accept")?.includes("application/json") ? c.json(token) : c.text(token);
@@ -32,7 +44,7 @@ registration.post("/verification-email-clicked", async (c) => {
   return c.body(null, 200);
 });
 
-registration.post("/finish", async (c) => {
+registration.post("/finish", limited, async (c) => {
   await finishRegistration(c.env, await readBody(c, finishRequest));
   return c.json({ object: "registerFinish" });
 });
