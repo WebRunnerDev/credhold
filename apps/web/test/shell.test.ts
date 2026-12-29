@@ -80,13 +80,18 @@ describe("the shell", () => {
     expect((await open({}, "/licenses")).status).toBe(200);
   });
 
-  it("marks the current page in the navigation, and no other", async () => {
-    const nav = (await open({}, "/licenses")).html.match(/<nav.*?<\/nav>/s)?.[0] ?? "";
-    const current = [...nav.matchAll(/<a[^>]*aria-current="page"[^>]*>/g)].map(([tag]) => tag);
+  it.each(["/", "/register", "/licenses", "/design", "/nope"])(
+    "has no menu before sign-in, and a way to the home page: %s",
+    async (path) => {
+      const { html } = await open({}, path);
+      const header = html.match(/<header.*?<\/header>/s)?.[0] ?? "";
 
-    expect(current).toHaveLength(1);
-    expect(current[0]).toContain('href="/licenses"');
-  });
+      expect(html).not.toContain("<nav");
+      expect(header).toContain('href="/"');
+      // The language and the mode.
+      expect(header.match(/<button/g)).toHaveLength(2);
+    },
+  );
 
   it("stays around the page for an unknown address", async () => {
     const { status, html } = await open({ "Accept-Language": "ru" }, "/nope");
@@ -95,5 +100,22 @@ describe("the shell", () => {
     expect(html).toContain("Такой страницы нет");
     expect(html).toContain("<footer");
     expect(html).toContain("<title>Такой страницы нет · Credhold</title>");
+  });
+});
+
+describe("the home page", () => {
+  it("says that the web vault is not ready and how to sign in to this server", async () => {
+    const { html } = await open({ "Accept-Language": "en" });
+
+    expect(html).toContain("The web vault is not ready yet");
+    expect(html).toMatch(/bw config server https?:\/\/[^<]+</);
+  });
+
+  it("keeps the words of the headline apart for a screen reader", async () => {
+    const { html } = await open({ "Accept-Language": "en" });
+    const headline = html.match(/<h1.*?<\/h1>/s)?.[0] ?? "";
+    const text = headline.replaceAll(/<!--.*?-->|<[^>]*>/g, "").trim();
+
+    expect(text).toBe("Passwords and secrets in one vault");
   });
 });

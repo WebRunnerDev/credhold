@@ -96,9 +96,9 @@ export function RegistrationForm({ work }: { work: ReturnType<typeof useRegistra
       ref={form}
       noValidate
       onSubmit={onSubmit}
+      data-quiet
       className="grid w-full max-w-(--zsd-x-zsd-layout-form-max) gap-zsd-xl"
     >
-      <p className="text-muted-foreground">{text.allowlist}</p>
       {failure && <FailureAlert id={ALERT_ID} failure={failure} canRetry={!isEmailRefused} />}
       <div className="grid gap-zsd-lg">
         <TextField
@@ -165,7 +165,7 @@ export function RegistrationForm({ work }: { work: ReturnType<typeof useRegistra
         // Until then the browser would send the form itself, which reloads the page.
         type={isLoaded ? "submit" : "button"}
         aria-disabled={isBusy}
-        className="justify-self-start"
+        className="min-h-zsd-control-height-touch"
       >
         <ChangingLabel labels={[text.create, text.loading, text.creating]} shown={label} />
       </Button>

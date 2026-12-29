@@ -2,8 +2,13 @@
 @theme {
   --animate-open-layer: open-from-center var(--zsd-x-zsd-motion-duration-base)
     var(--zsd-x-zsd-motion-easing-standard);
-  --animate-open-from-edge: open-from-edge var(--zsd-x-zsd-motion-duration-base)
-    var(--zsd-x-zsd-motion-easing-standard);
+  --animate-appear: appear var(--zsd-x-zsd-motion-duration-base)
+    var(--zsd-x-zsd-motion-easing-standard) backwards;
+  --animate-plate: plate var(--zsd-x-zsd-motion-duration-slow) var(--zsd-x-zsd-motion-easing-plate);
+  --animate-uncover: uncover var(--zsd-x-zsd-motion-duration-slow)
+    var(--zsd-x-zsd-motion-easing-plate) backwards;
+  --animate-plate-result: plate 400ms var(--zsd-x-zsd-motion-easing-plate);
+  --animate-uncover-result: uncover 400ms var(--zsd-x-zsd-motion-easing-plate) backwards;
 
   @keyframes open-from-center {
     from {
@@ -14,12 +19,35 @@
     }
   }
 
-  @keyframes open-from-edge {
+  /* Comes in from the left, covers the object, and leaves to the right. */
+  @keyframes plate {
     from {
       clip-path: inset(0 100% 0 0);
     }
-    to {
+    50% {
       clip-path: inset(0);
+    }
+    to {
+      clip-path: inset(0 0 0 100%);
+    }
+  }
+
+  /* The object comes out from under the plate as it leaves. The room above, below and on the right is
+     for the parts of letters that stick out of a tight line. */
+  @keyframes uncover {
+    from,
+    50% {
+      clip-path: inset(-20% 100% -20% 0);
+    }
+    to {
+      clip-path: inset(-20% -5% -20% 0);
+    }
+  }
+
+  @keyframes appear {
+    from {
+      opacity: 0;
+      transform: translateX(12px);
     }
   }
 }
@@ -55,6 +83,52 @@
       transition-duration: 0s !important;
       /* biome-ignore lint/complexity/noImportantStyles: the same */
       animation-duration: 0s !important;
+      /* biome-ignore lint/complexity/noImportantStyles: the same */
+      animation-delay: 0s !important;
     }
+  }
+}
+
+/* The plate between two pages. The old page is cut away from the left, which shows the plate under
+   it, and the new page then comes out over the plate. A browser without the names of transitions
+   changes the page at once. */
+::view-transition {
+  /* The page under the plate already works. */
+  pointer-events: none;
+}
+
+::view-transition-group(root),
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+:root:active-view-transition-type(wipe) {
+  &::view-transition-group(root) {
+    background: var(--zsd-colors-outline-variant);
+  }
+
+  &::view-transition-old(root) {
+    animation: cut-away 120ms var(--zsd-x-zsd-motion-easing-plate) both;
+  }
+
+  &::view-transition-new(root) {
+    animation: come-out 280ms var(--zsd-x-zsd-motion-easing-plate) 120ms both;
+  }
+}
+
+@keyframes cut-away {
+  to {
+    clip-path: inset(0 0 0 100%);
+  }
+}
+
+@keyframes come-out {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
   }
 }

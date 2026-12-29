@@ -22,6 +22,7 @@ export interface Design {
     accessibility: Record<string, string>;
     elevation: Record<string, string>;
     modes: Record<string, { colors: Record<string, string> }>;
+    "background-field"?: unknown;
     motion: Record<string, unknown> & { effects: Record<string, Record<string, string>> };
   };
 }

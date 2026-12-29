@@ -10,7 +10,8 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "border-primary-foreground bg-primary text-primary-foreground hover:bg-zsd-primary-hover active:bg-zsd-primary-hover",
+          // The plate of the hover state comes in from the left.
+          "relative isolate border-primary-foreground bg-primary text-primary-foreground before:absolute before:inset-0 before:-z-10 before:bg-zsd-primary-hover before:transition-[clip-path] before:duration-zsd-base before:ease-zsd-plate before:[clip-path:inset(0_100%_0_0)] hover:before:[clip-path:inset(0)] focus-visible:before:[clip-path:inset(0)] active:before:[clip-path:inset(0)] disabled:before:hidden",
         secondary:
           "border-input bg-secondary text-secondary-foreground hover:bg-zsd-surface-raised active:bg-zsd-surface-raised",
         destructive:
