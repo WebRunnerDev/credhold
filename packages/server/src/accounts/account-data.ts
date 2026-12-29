@@ -6,7 +6,7 @@ import { inEitherCase, looseObject } from "../http/field-names";
 // except the KDF and whether the keys are complete.
 
 /** Kept exactly as sent, so only checked for not being blank. */
-const opaque = z.string().regex(/\S/);
+export const opaque = z.string().regex(/\S/);
 
 /** Trimmed and in lowercase, as the clients turn it into the salt. */
 export const email = z
@@ -99,6 +99,11 @@ export const accountKeys = looseObject({
 
 export type AccountKeys = z.infer<typeof accountKeys>;
 
+/** The v1 and the v2 user key of an account that has become v2, each wrapped with the other. */
+export const v2UpgradeToken = looseObject({ wrappedUserKey1: opaque, wrappedUserKey2: opaque });
+
+export type V2UpgradeToken = z.infer<typeof v2UpgradeToken>;
+
 /** The keys of a v1 account, as the phones register it: the same pair under other names. */
 export const userAsymmetricKeys = looseObject({
   encryptedPrivateKey: opaque,
@@ -133,7 +138,13 @@ export const accountKeysAnswer = (keys: AccountKeys) => ({
 });
 
 /** What a client needs to unlock the vault with the master password. */
-export const userDecryptionAnswer = (unlock: MasterPasswordUnlock) => ({
+export const userDecryptionAnswer = ({
+  masterPasswordUnlock: unlock,
+  v2UpgradeToken: upgradeToken,
+}: {
+  masterPasswordUnlock: MasterPasswordUnlock;
+  v2UpgradeToken: V2UpgradeToken | null;
+}) => ({
   hasMasterPassword: true,
   masterPasswordUnlock: {
     ...unlock,
@@ -143,5 +154,6 @@ export const userDecryptionAnswer = (unlock: MasterPasswordUnlock) => ({
   },
   // Left out when there is none: the client then reports the id of its key.
   ...(unlock.containedKeyId ? { userKeyId: unlock.containedKeyId } : {}),
+  ...(upgradeToken ? { v2UpgradeToken: upgradeToken } : {}),
   object: "userDecryptionOptions",
 });

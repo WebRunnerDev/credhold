@@ -143,6 +143,9 @@ or 4, which the browser works out by itself: the server never sees the password 
 
 No email is sent: the first step of registration returns the token at once.
 
+A change of the email follows the same rule for the new address. The official web vault asks for a code
+from an email that never comes: any code will do. The old address stays on the allowlist.
+
 ## Limit on attempts
 
 Wrong passwords, TOTP codes and recovery codes are counted by address and by email, at sign-in and

@@ -139,7 +139,12 @@ export async function createRecord(
 }
 
 /** How much older the copy of a client may be. Not every client keeps the date to the millisecond. */
-const STALE_AFTER_MS = 2000;
+export const STALE_AFTER_MS = 2000;
+
+export const outOfDate = () =>
+  new ProtocolError(
+    "The client copy of this cipher is out of date. Resync the client and try again.",
+  );
 
 /**
  * Replaces the content of a record and the preferences of the user on it, unless the content has
@@ -185,9 +190,7 @@ export async function editRecord(
   ]);
   if (!current) throw notFound();
   if (edited) return current;
-  throw new ProtocolError(
-    "The client copy of this cipher is out of date. Resync the client and try again.",
-  );
+  throw outOfDate();
 }
 
 /**

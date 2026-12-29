@@ -10,13 +10,16 @@ import { limitBody, readBody } from "../http/body";
 import { clientAddress } from "../http/client-address";
 import {
   accountKeysAnswer,
+  email,
   keyId,
   masterPasswordAuthentication,
   masterPasswordUnlock,
   name,
+  opaque,
   passwordHint,
 } from "./account-data";
 import { deleteAccount } from "./deletion";
+import { changeEmail, checkEmailChange } from "./email-change";
 import { changeKdf, setUserKeyId } from "./kdf";
 import { changePassword } from "./master-password";
 import { profileAnswer, setName } from "./profile";
@@ -104,6 +107,29 @@ accounts.post("/password", signedIn, smallBody, async (c) => {
     // The old hint is about the old password, so it does not stay when there is no new one.
     hint: masterPasswordHint || null,
   });
+  return c.body(null, 200);
+});
+
+const emailTokenRequest = z.object({ masterPasswordHash: z.string(), newEmail: email });
+
+/**
+ * The first step of a change of the email. The official server mails a code to the new address. No mail
+ * is sent here, and this answer cannot tell the client so: it asks for the code all the same.
+ */
+accounts.post("/email-token", signedIn, smallBody, async (c) => {
+  const { masterPasswordHash, newEmail } = await readBody(c, emailTokenRequest);
+  const confirmation = { clientHash: masterPasswordHash, address: clientAddress(c) };
+  await checkEmailChange(c.env, c.var.session.user, newEmail, confirmation);
+  return c.body(null, 200);
+});
+
+/** The client sends the code as `token` too. Any will do, since nobody has been sent one. */
+const emailRequest = emailTokenRequest.extend({ newMasterPasswordHash: opaque, key: opaque });
+
+accounts.post("/email", signedIn, smallBody, async (c) => {
+  const { masterPasswordHash, ...change } = await readBody(c, emailRequest);
+  const confirmation = { clientHash: masterPasswordHash, address: clientAddress(c) };
+  await changeEmail(c.env, c.var.session, confirmation, change);
   return c.body(null, 200);
 });
 

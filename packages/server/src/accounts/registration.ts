@@ -78,14 +78,19 @@ export function readToken(token: string, expectedEmail: string): Start {
   throw new ProtocolError(EXPIRED);
 }
 
-async function checkAllowed(env: Env, address: string): Promise<void> {
-  if (env.REGISTRATION === "open") return;
+/** Whether an account may have this email: on the allowlist, or any while registration is open. */
+export async function isAllowed(env: Env, address: string): Promise<boolean> {
+  if (env.REGISTRATION === "open") return true;
   const listed = await drizzle(env.DB)
     .select()
     .from(emailAllowlist)
     .where(eq(emailAllowlist.email, address))
     .get();
-  if (!listed) throw new ProtocolError(NOT_ALLOWED);
+  return listed !== undefined;
+}
+
+async function checkAllowed(env: Env, address: string): Promise<void> {
+  if (!(await isAllowed(env, address))) throw new ProtocolError(NOT_ALLOWED);
 }
 
 /** The token for the next steps. */

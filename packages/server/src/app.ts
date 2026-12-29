@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { accounts } from "./accounts/accounts.routes";
+import { keyRotation } from "./accounts/key-rotation.routes";
 import { registration } from "./accounts/registration.routes";
 import { devicesApi } from "./auth/devices.routes";
 import { identity } from "./auth/sign-in.routes";
@@ -30,6 +31,7 @@ app.route("/api", service);
 app.route("/api", sync);
 app.route("/api/devices", devicesApi);
 app.route("/api/accounts", accounts);
+app.route("/api/accounts/key-management", keyRotation);
 app.route("/api/two-factor", twoFactor);
 app.route("/api/ciphers", recordsApi);
 app.route("/api/ciphers", recordStatesApi);

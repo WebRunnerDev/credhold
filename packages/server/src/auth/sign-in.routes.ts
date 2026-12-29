@@ -81,7 +81,7 @@ function signInAnswer(user: User, tokens: object) {
     ForcePasswordReset: false,
     MasterPasswordPolicy: { Object: "masterPasswordPolicy" },
     AccountKeys: accountKeysAnswer(user.accountKeys),
-    UserDecryptionOptions: userDecryptionAnswer(unlock),
+    UserDecryptionOptions: userDecryptionAnswer(user),
   };
 }
 

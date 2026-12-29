@@ -3,6 +3,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 import { drizzle } from "drizzle-orm/d1";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { ownFolders } from "../access-rules";
+import { inChunks, MAX_PARAMETERS } from "../db/parameters";
 import { revised } from "../db/revision";
 import { folders, recordPreferences, records, type User, users } from "../db/schema";
 import { checkSize, type FolderContent, type RecordContent } from "./content";
@@ -28,16 +29,9 @@ export interface VaultImport {
   }[];
 }
 
-/** https://developers.cloudflare.com/d1/platform/limits/ */
-const MAX_PARAMETERS = 100;
-
 /** The rows, in lists that each fit in one INSERT: every column of every row is a parameter. */
-function inStatements<Row>(table: SQLiteTable, rows: Row[]): Row[][] {
-  const size = Math.floor(MAX_PARAMETERS / Object.keys(getTableColumns(table)).length);
-  return Array.from({ length: Math.ceil(rows.length / size) }, (_, index) =>
-    rows.slice(index * size, (index + 1) * size),
-  );
-}
+const inStatements = <Row>(table: SQLiteTable, rows: Row[]): Row[][] =>
+  inChunks(rows, Math.floor(MAX_PARAMETERS / Object.keys(getTableColumns(table)).length));
 
 /**
  * Writes everything or nothing: D1 runs a batch as one transaction, and counts it as one query

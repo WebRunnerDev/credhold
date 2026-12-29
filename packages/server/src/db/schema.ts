@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { check, index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
-import type { AccountKeys, MasterPasswordUnlock } from "../accounts/account-data";
+import type { AccountKeys, MasterPasswordUnlock, V2UpgradeToken } from "../accounts/account-data";
 import type { FolderContent, RecordContent } from "../vault/content";
 
 /** The latest run of each scheduled job. */
@@ -61,6 +61,11 @@ export const users = sqliteTable("users", {
     .notNull(),
   /** The other keys of the account, v1 or v2, with any field we do not know. */
   accountKeys: text("account_keys", { mode: "json" }).$type<AccountKeys>().notNull(),
+  /**
+   * Set when a rotation has made the account v2 without ending its sessions: with it a client that
+   * still has the v1 user key gets the new one. The next rotation clears it.
+   */
+  v2UpgradeToken: text("v2_upgrade_token", { mode: "json" }).$type<V2UpgradeToken>(),
   /**
    * Replaced to end every session of the account at once. Empty for accounts from before this column,
    * which is as good as any other value: it is only ever compared.

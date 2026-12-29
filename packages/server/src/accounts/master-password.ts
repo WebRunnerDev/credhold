@@ -45,7 +45,7 @@ export function storeRewrapping(
   user: User,
   passwordHash: PasswordHash,
   unlockData: MasterPasswordUnlock,
-  more: Partial<Pick<User, "masterPasswordHint" | "securityStamp">> = {},
+  more: Partial<Pick<User, "email" | "masterPasswordHint" | "securityStamp">> = {},
 ) {
   const knownKeyId = user.masterPasswordUnlock.containedKeyId;
   return database
@@ -62,9 +62,13 @@ export function storeRewrapping(
     .where(
       and(
         eq(users.id, user.id),
-        // Unless the password, or the id of the key, has been changed since they were read.
+        // Unless the password, the key or its id has been changed since they were read.
         eq(users.passwordHash, user.passwordHash),
+        sql`json_extract(${users.masterPasswordUnlock}, '$.masterKeyWrappedUserKey') = ${user.masterPasswordUnlock.masterKeyWrappedUserKey}`,
         sql`json_extract(${users.masterPasswordUnlock}, '$.containedKeyId') IS ${knownKeyId ?? null}`,
+        more.email
+          ? sql`not exists (select 1 from users as others where others.email = ${more.email})`
+          : undefined,
       ),
     )
     .returning({ id: users.id });

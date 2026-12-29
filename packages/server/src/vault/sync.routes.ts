@@ -39,7 +39,7 @@ sync.get("/sync", signedIn, async (c) => {
     sends: [],
     // Clients that do not fill forms in ask to leave them out.
     domains: c.req.query("excludeDomains") === "true" ? null : domainsAnswer,
-    userDecryption: userDecryptionAnswer(user.masterPasswordUnlock),
+    userDecryption: userDecryptionAnswer(user),
     object: "sync",
   });
 });
