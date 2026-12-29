@@ -45,5 +45,5 @@ export async function readBody<Schema extends z.ZodType>(
   const issue = parsed.error.issues[0];
   const field = issue?.path.join(".");
   const reason = issue?.message ?? "Invalid request";
-  throw new ProtocolError(field ? `${field}: ${reason}` : reason);
+  throw new ProtocolError(field ? `${field}: ${reason}` : reason, 400, "", issue?.path);
 }

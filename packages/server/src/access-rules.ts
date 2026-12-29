@@ -20,7 +20,8 @@ type AccessRule =
   | "own record"
   /**
    * The same for folders and `ownFolders`. A folder to put a record in is checked too, on every route
-   * that takes one, whatever its rule: see `checkFolder` in vault/records.ts.
+   * that takes one, whatever its rule: see `checkFolder` in vault/records.ts. Only an import takes the
+   * id of another user's folder for no id at all: see vault/import.ts.
    */
   | "own folder";
 
@@ -69,6 +70,7 @@ export const ACCESS_RULES: Record<string, AccessRule> = {
 
   "GET /api/ciphers": "signed in",
   "POST /api/ciphers": "signed in",
+  "POST /api/ciphers/import": "signed in",
   "GET /api/ciphers/:id{[0-9a-f-]{36}}": "own record",
   "GET /api/ciphers/:id{[0-9a-f-]{36}}/details": "own record",
   "PUT /api/ciphers/:id{[0-9a-f-]{36}}": "own record",

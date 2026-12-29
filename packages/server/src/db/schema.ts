@@ -186,7 +186,10 @@ export const recordPreferences = sqliteTable(
     recordId: text("record_id")
       .notNull()
       .references(() => records.id, { onDelete: "cascade" }),
-    /** A folder of the same user: vault/records.ts sees to that. Its records stay when it is deleted. */
+    /**
+     * A folder of the same user: vault/records.ts and vault/import.ts see to that. Its records stay
+     * when it is deleted.
+     */
     folderId: text("folder_id").references(() => folders.id, { onDelete: "set null" }),
     favorite: integer("favorite", { mode: "boolean" }).notNull().default(false),
   },
