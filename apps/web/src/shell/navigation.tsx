@@ -2,7 +2,7 @@ import { Link, type LinkProps, useLocation } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
 import House from "lucide-react/icons/house";
 import Scale from "lucide-react/icons/scale";
-import { useLayoutEffect, useRef } from "react";
+import { type MouseEvent, useLayoutEffect, useRef } from "react";
 import { Icon } from "../components/ui/icon";
 import type { Dictionary } from "../i18n/dictionaries";
 import { animate } from "../lib/motion";
@@ -19,7 +19,7 @@ const ITEMS: Item[] = [
   { to: "/licenses", icon: Scale, label: ({ pages }) => pages.licenses.title },
 ];
 
-export function Navigation({ onSelect }: { onSelect?: () => void }) {
+export function Navigation({ onSelect }: { onSelect?: (event: MouseEvent) => void }) {
   const text = useText();
   const nav = useMovingFill();
   return (

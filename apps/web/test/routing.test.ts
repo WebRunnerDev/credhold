@@ -14,7 +14,7 @@ describe("routing between the server API and the pages", () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("text/html");
-    expect(await response.text()).toContain("<h1");
+    expect(await response.text()).toContain("The web vault is not ready yet");
   });
 
   it.each([

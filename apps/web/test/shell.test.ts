@@ -57,6 +57,20 @@ describe("the mode of a page", () => {
   );
 });
 
+describe("a stored copy of a page", () => {
+  it.each([
+    ["/", 200],
+    ["/licenses", 200],
+    ["/nope", 404],
+  ])("of %s is not for another choice or another browser language", async (path, status) => {
+    const response = await send(path);
+
+    expect(response.status).toBe(status);
+    const vary = response.headers.get("Vary")?.toLowerCase().split(/, */);
+    expect(vary).toEqual(expect.arrayContaining(["cookie", "accept-language"]));
+  });
+});
+
 describe("the shell", () => {
   it("links to the source code and to the licenses in the footer", async () => {
     const footer = (await open()).html.match(/<footer.*<\/footer>/s)?.[0];

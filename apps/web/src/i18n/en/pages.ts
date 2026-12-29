@@ -19,8 +19,9 @@ export const pages = {
   },
   failed: {
     title: "The page did not open",
-    details: "Something went wrong. Check the network and try again.",
+    details: "Something went wrong. Try again or go to the home page.",
     retry: "Try again",
+    retrying: "Trying again",
   },
   loading: "Loading the page",
   toHome: "Go to the home page",

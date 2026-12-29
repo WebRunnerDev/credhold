@@ -5,6 +5,7 @@ import Sun from "lucide-react/icons/sun";
 import type { ReactNode } from "react";
 import { Icon } from "../components/ui/icon";
 import { IconButton } from "../components/ui/icon-button";
+import { dictionaries } from "../i18n/dictionaries";
 import { LANGUAGES, type Language } from "../i18n/languages";
 import { usePreferences, useText } from "./preferences";
 import { MODES, type Mode } from "./stored-preferences";
@@ -22,14 +23,14 @@ export function LanguageSwitch() {
   const { language, choose } = usePreferences();
   const next = after(LANGUAGES, language);
   // The visible code comes first in the name: people who control the browser by voice say it.
-  const nameOf = (code: Language) => `${code.toUpperCase()}, ${LANGUAGE_NAMES[code]}`;
+  const nameOf = (code: Language, name: string) => `${code.toUpperCase()}, ${name}`;
   return (
     <>
       <Segments legend={shell.language}>
         {LANGUAGES.map((code) => (
           <Segment
             key={code}
-            label={nameOf(code)}
+            label={nameOf(code, LANGUAGE_NAMES[code])}
             lang={code}
             pressed={code === language}
             onClick={() => choose({ language: code })}
@@ -39,7 +40,7 @@ export function LanguageSwitch() {
         ))}
       </Segments>
       <IconButton
-        label={nameOf(next)}
+        label={nameOf(next, dictionaries[next].shell.switchToThis)}
         lang={next}
         className="zsd-md:hidden"
         onClick={() => choose({ language: next })}

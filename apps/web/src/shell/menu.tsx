@@ -1,7 +1,8 @@
+import { useLocation } from "@tanstack/react-router";
 import MenuIcon from "lucide-react/icons/menu";
 import X from "lucide-react/icons/x";
 import { Dialog } from "radix-ui";
-import { useEffect, useRef, useState } from "react";
+import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { Icon } from "../components/ui/icon";
 import { IconButton } from "../components/ui/icon-button";
 import { Bar, Wordmark } from "./bar";
@@ -27,9 +28,24 @@ export function Menu() {
     return () => removeEventListener("resize", closeWhenWide);
   });
 
-  const choosePage = () => {
+  const closeForPage = () => {
     isPageChosen.current = true;
     setOpen(false);
+  };
+
+  // Back and Forward change the page under the open menu.
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const lastPathname = useRef(pathname);
+  useEffect(() => {
+    if (lastPathname.current === pathname) return;
+    lastPathname.current = pathname;
+    if (isOpen) closeForPage();
+  });
+
+  const choosePage = (event: MouseEvent) => {
+    // With these keys the link opens in another tab or window, or is saved.
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    closeForPage();
   };
 
   return (
@@ -63,7 +79,7 @@ export function Menu() {
           <div className="flex-1 p-zsd-sm">
             <Navigation onSelect={choosePage} />
           </div>
-          <p className="border-border border-t p-zsd-lg text-muted-foreground">
+          <p className="zsd-md:hidden border-border border-t p-zsd-lg text-muted-foreground">
             {shell.compatible}
           </p>
         </Dialog.Content>

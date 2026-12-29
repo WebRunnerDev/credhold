@@ -3,6 +3,7 @@ import { Footer } from "./footer";
 import { Header } from "./header";
 import { MAIN_ID } from "./main-content";
 import { Navigation } from "./navigation";
+import { PageAnnouncer } from "./page-announcer";
 import { useText } from "./preferences";
 
 /** What stays around every page: the header, the navigation and the footer. */
@@ -30,6 +31,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </main>
       </div>
       <Footer />
+      <PageAnnouncer />
     </div>
   );
 }

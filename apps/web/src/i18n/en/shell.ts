@@ -4,6 +4,7 @@ export const shell = {
   menu: "Menu",
   closeMenu: "Close menu",
   language: "Language",
+  switchToThis: "Switch to English",
   mode: "Theme",
   modes: { system: "Same as system", light: "Light", dark: "Dark" },
   currentMode: (mode: string) => `Theme: ${mode}`,

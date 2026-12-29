@@ -5,9 +5,10 @@ own web vault and a CLI for developers and AI agents.
 
 **Status: early.** The server can register an account, sign it in with the master password and sync,
 but the vault is always empty: there is nothing to store records and folders in yet. What works
-today: one Worker that serves the shell of the web, in Russian and English, and answers the server paths, registration, sign-in,
-sessions, TOTP, the profile, a change of the KDF and sync by the Bitwarden protocol, a database, a
-log of the paths that clients asked for and the server does not have, and the checks below.
+today: one Worker that serves the shell of the web, in Russian and English, and answers the server
+paths, registration, sign-in, sessions, TOTP, the profile, a change of the KDF and sync by the
+Bitwarden protocol, a database, a log of the paths that clients asked for and the server does not
+have, and the checks below.
 
 ## Layout
 

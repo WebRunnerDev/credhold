@@ -1,5 +1,7 @@
 import { type ErrorComponentProps, Link, useRouter } from "@tanstack/react-router";
+import { type MouseEvent, useState } from "react";
 import { Button } from "../components/ui/button";
+import { focusMainContent } from "./main-content";
 import { Page, PageTitle } from "./page";
 import { useText } from "./preferences";
 
@@ -18,9 +20,16 @@ export function NotFoundPage() {
 export function FailedPage({ reset }: ErrorComponentProps) {
   const { pages } = useText();
   const router = useRouter();
-  const retry = async () => {
+  const [isRetrying, setRetrying] = useState(false);
+  const retry = async ({ currentTarget: button }: MouseEvent<HTMLButtonElement>) => {
+    if (isRetrying) return;
+    setRetrying(true);
     await router.invalidate();
     reset();
+    // The button is gone, also when the page fails again. Unless the user has moved on, the keyboard
+    // goes on from the content.
+    const { activeElement } = document;
+    if (activeElement === button || activeElement === document.body) focusMainContent();
   };
   return (
     <Page title={pages.failed.title}>
@@ -28,7 +37,13 @@ export function FailedPage({ reset }: ErrorComponentProps) {
         {pages.failed.details}
       </p>
       <div className="flex flex-wrap gap-zsd-sm">
-        <Button onClick={retry}>{pages.failed.retry}</Button>
+        <Button onClick={retry} aria-disabled={isRetrying}>
+          {/* Both labels take up room, so the width stays. */}
+          <span className="grid justify-items-center *:col-start-1 *:row-start-1">
+            <span className={isRetrying ? "invisible" : undefined}>{pages.failed.retry}</span>
+            <span className={isRetrying ? undefined : "invisible"}>{pages.failed.retrying}</span>
+          </span>
+        </Button>
         <Button asChild variant="secondary">
           <Link to="/">{pages.toHome}</Link>
         </Button>

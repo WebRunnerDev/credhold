@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 
-/** The header of the page and of the open menu, so that the wordmark stays in its place. */
+/** The header of the page and of the open menu, so that both have the same height and line below. */
 export function Bar({ children }: { children: ReactNode }) {
   return (
     <header className="flex items-center gap-zsd-xs border-border border-b px-zsd-xs py-zsd-xs zsd-md:gap-zsd-sm zsd-md:px-zsd-lg">
@@ -10,7 +10,7 @@ export function Bar({ children }: { children: ReactNode }) {
   );
 }
 
-export function Wordmark({ onSelect }: { onSelect?: () => void }) {
+export function Wordmark({ onSelect }: { onSelect?: (event: MouseEvent) => void }) {
   return (
     <Link
       to="/"

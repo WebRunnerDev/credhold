@@ -12,6 +12,9 @@ export const Route = createRootRoute({
     ],
     links: [{ rel: "stylesheet", href: styles }],
   }),
+  // The page depends on both. Without this the browser shows its stored copy on Back, in the language
+  // and the mode from before the user chose others.
+  headers: () => ({ Vary: "Cookie, Accept-Language" }),
   // The shell is part of the document, so it also stays around the error and not-found pages.
   shellComponent: ({ children }) => (
     <PreferencesProvider>
