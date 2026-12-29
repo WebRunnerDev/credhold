@@ -90,6 +90,7 @@ export const recordRequest = z.looseObject({
   encryptedFor: z.string().nullish(),
   encryptedByKeyId: z.string().nullish(),
   lastKnownRevisionDate: z.string().nullish(),
+  archivedDate: z.string().nullish(),
 });
 
 type RecordRequest = z.infer<typeof recordRequest>;
@@ -102,6 +103,12 @@ function isSealed(data: string | null | undefined): boolean {
   } catch {
     return false;
   }
+}
+
+/** A date that cannot be read is as good as none. */
+function readDate(text: string | null | undefined): Date | undefined {
+  const date = new Date(text ?? "");
+  return Number.isNaN(date.getTime()) ? undefined : date;
 }
 
 /** What is wrong with the request, if anything. */
@@ -131,13 +138,14 @@ export function readRecordRequest(
 ): NewRecord & { lastKnownRevisionDate?: Date } {
   const fault = findFault(request, user);
   if (fault) throw new ProtocolError(fault);
-  const known = new Date(request.lastKnownRevisionDate ?? "");
   return {
     type: request.type,
     content: omitFields(request, NOT_CONTENT),
     folderId: request.folderId,
     favorite: request.favorite ?? undefined,
-    // A date that cannot be read is as good as none.
-    lastKnownRevisionDate: Number.isNaN(known.getTime()) ? undefined : known,
+    // Unlike in Vaultwarden, a client that leaves it out does not take the record out of the archive:
+    // the SDK does so for any record that it does not know to be archived, even with an old copy.
+    archivedAt: request.archivedDate === null ? null : readDate(request.archivedDate),
+    lastKnownRevisionDate: readDate(request.lastKnownRevisionDate),
   };
 }

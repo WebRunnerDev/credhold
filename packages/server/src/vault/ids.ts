@@ -1,6 +1,7 @@
 import { and, type SQL, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
+import { z } from "zod";
 import type { folders, records } from "../db/schema";
 import { ProtocolError } from "../http/protocol-error";
 
@@ -16,6 +17,9 @@ export const ID_PATH = "/:id{[0-9a-f-]{36}}";
 
 /** The limit for a request with a list of ids. See `isOneOf`. */
 export const MAX_IDS_BODY_BYTES = 2_000_000;
+
+/** What the official clients send for several records or folders at once. */
+export const idsRequest = z.object({ ids: z.array(z.string()) });
 
 // Clients that read a record after a push notification take 404 for "deleted", and remove their copy.
 // They do not remove it when an edit gets 404.

@@ -101,6 +101,22 @@ describe("an import", () => {
     expect(await revisionDate()).toBe(START + SECOND);
   });
 
+  // The JSON file of an export has the date.
+  it("puts an archived record in the archive", async () => {
+    const archivedDate = "2026-11-01T10:00:00.000Z";
+
+    await importAll([
+      { ...login("bank"), archivedDate },
+      { ...login("mail"), archivedDate: null },
+    ]);
+
+    const { ciphers } = await synced();
+    expect(Object.fromEntries(ciphers.map((item) => [item.name, item.archivedDate]))).toEqual({
+      bank: archivedDate,
+      mail: null,
+    });
+  });
+
   it("keeps a record as if it had been saved alone, with the fields the server does not know", async () => {
     const newer = { ...login("bank"), newField: { Inner: [1] } };
     const alone = await succeed<Item>(callApi("/api/ciphers", token, newer));

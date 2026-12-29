@@ -8,7 +8,7 @@ import { MAX_CONTENT_BODY_BYTES, MAX_IMPORT_BODY_BYTES } from "./content";
 import { ID_PATH, MAX_IDS_BODY_BYTES } from "./ids";
 import { importVault } from "./import";
 import { importRequest, readImportRequest } from "./import-request";
-import { recordAnswer } from "./record-answer";
+import { recordAnswer, recordListAnswer } from "./record-answer";
 import { folderId, readRecordRequest, recordRequest } from "./record-request";
 import {
   createRecord,
@@ -53,7 +53,7 @@ export const recordsApi = new Hono<{ Bindings: Env }>();
 
 recordsApi.get("/", signedIn, async (c) => {
   const own = await listRecords(c.env.DB, c.var.session.user);
-  return c.json({ data: own.map(recordAnswer), object: "list", continuationToken: null });
+  return c.json(recordListAnswer(own));
 });
 
 recordsApi.post("/", signedIn, recordBody, async (c) => {

@@ -11,8 +11,10 @@ export const recordAnswer = ({
   content,
   createdAt,
   revisedAt,
+  deletedAt,
   folderId,
   favorite,
+  archivedAt,
 }: VaultRecord) => ({
   // Clients expect these to be there, whether or not they were sent.
   name: null,
@@ -27,9 +29,8 @@ export const recordAnswer = ({
   type,
   creationDate: createdAt.toISOString(),
   revisionDate: revisedAt.toISOString(),
-  // There is nothing to store these in yet.
-  deletedDate: null,
-  archivedDate: null,
+  deletedDate: deletedAt?.toISOString() ?? null,
+  archivedDate: archivedAt?.toISOString() ?? null,
   folderId,
   favorite,
   // Organizations and attachments are not supported.
@@ -42,4 +43,10 @@ export const recordAnswer = ({
   viewPassword: true,
   permissions: { delete: true, restore: true },
   object: "cipherDetails",
+});
+
+export const recordListAnswer = (records: VaultRecord[]) => ({
+  data: records.map(recordAnswer),
+  object: "list",
+  continuationToken: null,
 });

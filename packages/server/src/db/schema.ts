@@ -150,6 +150,8 @@ export const records = sqliteTable(
     content: text("content", { mode: "json" }).$type<RecordContent>().notNull(),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
     revisedAt: integer("revised_at", { mode: "timestamp_ms" }).notNull(),
+    /** When it was put in the trash, or null if it is not there. */
+    deletedAt: integer("deleted_at", { mode: "timestamp_ms" }),
   },
   (table) => [index("records_user_id").on(table.userId)],
 );
@@ -175,7 +177,7 @@ export type StoredFolder = typeof folders.$inferSelect;
 
 /**
  * What a user has set for themselves on a record they can reach, theirs or not (ADR 0011). A record
- * without a row here is in no folder and is not a favorite.
+ * without a row here is in no folder, not a favorite and not archived.
  */
 export const recordPreferences = sqliteTable(
   "record_preferences",
@@ -192,6 +194,8 @@ export const recordPreferences = sqliteTable(
      */
     folderId: text("folder_id").references(() => folders.id, { onDelete: "set null" }),
     favorite: integer("favorite", { mode: "boolean" }).notNull().default(false),
+    /** When the user archived it, or null if it is not in their archive. */
+    archivedAt: integer("archived_at", { mode: "timestamp_ms" }),
   },
   (table) => [
     primaryKey({ columns: [table.userId, table.recordId] }),

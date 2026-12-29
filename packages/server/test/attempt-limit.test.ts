@@ -289,6 +289,7 @@ describe("a signed-in user", () => {
     ["/api/accounts/kdf", kdfChange],
     ["/api/two-factor/get-authenticator", {}],
     ["/api/two-factor/get-recover", {}],
+    ["/api/ciphers/purge", {}],
   ])("has the same limit where %s asks for the password", async (path, body) => {
     const { access_token } = await signIn();
     const ask = (address: string, change: object = {}) =>

@@ -71,6 +71,13 @@
       "when": 1798523558853,
       "tag": "0009_api_key",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1798544486588,
+      "tag": "0010_trash_and_archive",
+      "breakpoints": true
     }
   ]
 }
