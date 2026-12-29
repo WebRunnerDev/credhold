@@ -1,5 +1,6 @@
 import type { Folder, OpenAccount, VaultRecord } from "@credhold/crypto";
 import { VaultClientError, type VaultClientErrorCode } from "./errors";
+import { isLongEnough, type PasswordVerdict, SUFFICIENT_SCORE } from "./new-password";
 import {
   type DeviceInfo,
   type EncryptedVault,
@@ -68,16 +69,43 @@ export class VaultClient {
     return this.#account ? "unlocked" : "locked";
   }
 
-  /** Creates a v2 account that opens with Argon2id. It does not sign in. */
-  async register(account: NewAccount): Promise<void> {
+  /** Loads the encryption ahead of its first use, so that the user waits less for it. */
+  async prepare(): Promise<void> {
+    await loadCrypto();
+  }
+
+  /**
+   * Whether a new master password will do. `register` does not ask: the page tells the user first.
+   * The password goes nowhere, not even to our server.
+   */
+  async judgeNewPassword({ email, name, masterPassword }: NewAccount): Promise<PasswordVerdict> {
+    if (!isLongEnough(masterPassword)) return "too-short";
+    const { crypto } = await loadCrypto();
+    const known = [email, name ?? ""].filter((text) => text.trim());
+    const score = await crypto.scorePassword({ password: masterPassword, known });
+    return score < SUFFICIENT_SCORE ? "easy-to-guess" : "good";
+  }
+
+  /**
+   * Creates a v2 account that opens with Argon2id. It does not sign in. After the signal the last
+   * request is not sent, so no account appears that the user no longer waits for.
+   */
+  async register(account: NewAccount, signal?: AbortSignal): Promise<void> {
     const { email, masterPassword, name, masterPasswordHint } = account;
     const emailVerificationToken = await this.#server
       .startRegistration(email, name)
       .catch(rename(NOT_ALLOWED, "email-not-allowed", "The email may not register here"));
+    signal?.throwIfAborted();
     const { crypto } = await loadCrypto();
     const registration = await crypto.createAccount({ email, masterPassword });
+    signal?.throwIfAborted();
     await this.#server
       .finishRegistration({ ...registration, emailVerificationToken, masterPasswordHint })
+      .catch((cause) => {
+        if (!(cause instanceof VaultClientError) || cause.code !== "network") throw cause;
+        const message = "The server did not say whether it created the account";
+        throw new VaultClientError("registration-unconfirmed", message, { cause });
+      })
       .catch(rename(NOT_ALLOWED, "email-taken", "The email is registered already"));
   }
 

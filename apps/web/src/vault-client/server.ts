@@ -5,6 +5,9 @@ import { VaultClientError } from "./errors";
 // The requests of the Bitwarden protocol that the vault client makes (ADR 0006), as the official
 // clients make them.
 
+/** Our server's own: auth/attempt-limit.ts in packages/server/src. */
+const TOO_MANY_ATTEMPTS = "too_many_attempts";
+
 /** An answer of the server other than success. */
 export class Refusal extends VaultClientError {
   constructor(
@@ -14,7 +17,8 @@ export class Refusal extends VaultClientError {
     /** The code that clients act on, such as "invalid_grant". */
     readonly reasonCode: string,
   ) {
-    super("server", `The server answered ${status}${reason && `: ${reason}`}`);
+    const code = reasonCode === TOO_MANY_ATTEMPTS ? "too-many-attempts" : "server";
+    super(code, `The server answered ${status}${reason && `: ${reason}`}`);
   }
 }
 

@@ -4,13 +4,13 @@ import type { SavedSession, SessionStore } from "../src/vault-client/session";
 import { VaultClient } from "../src/vault-client/vault-client";
 
 /** Runs the built Worker with a new, empty database for the tests of the file. */
-export function startServer() {
+export function startServer(vars: Record<string, string> = {}) {
   const harness = createTestHarness({
     workers: [
       {
         configPath: inject("builtWorkerConfig"),
         // All the tests come from one address, and each registers an account.
-        vars: { REGISTRATION: "allowlist", RATE_LIMIT_BURST: "1000" },
+        vars: { REGISTRATION: "allowlist", RATE_LIMIT_BURST: "1000", ...vars },
         secrets: { AUTH_SECRET: "a-secret-that-only-the-tests-know" },
       },
     ],

@@ -10,6 +10,10 @@ export type VaultClientErrorCode =
    * registered already or, far less likely, has just left the list. The server does not say which.
    */
   | "email-taken"
+  /** The last request of a registration got no answer: the account may exist or not. */
+  | "registration-unconfirmed"
+  /** Too many attempts came from this address of late. */
+  | "too-many-attempts"
   /** Nobody is signed in, or not on this device any more. The saved tokens are of no use. */
   | "signed-out"
   /** There are no keys in memory, or they were wiped before the work was done. */
