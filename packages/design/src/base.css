@@ -2,10 +2,21 @@
 @theme {
   --animate-open-layer: open-from-center var(--zsd-x-zsd-motion-duration-base)
     var(--zsd-x-zsd-motion-easing-standard);
+  --animate-open-from-edge: open-from-edge var(--zsd-x-zsd-motion-duration-base)
+    var(--zsd-x-zsd-motion-easing-standard);
 
   @keyframes open-from-center {
     from {
       clip-path: inset(50% 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+
+  @keyframes open-from-edge {
+    from {
+      clip-path: inset(0 100% 0 0);
     }
     to {
       clip-path: inset(0);

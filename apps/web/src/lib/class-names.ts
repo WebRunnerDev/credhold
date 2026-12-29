@@ -12,7 +12,7 @@ const merge = extendTailwindMerge({
       spacing: [isToken],
       radius: [isToken],
       ease: [isToken],
-      animate: ["open-layer"],
+      animate: ["open-layer", "open-from-edge"],
     },
     classGroups: {
       "font-size": [{ text: [isTypography] }],
