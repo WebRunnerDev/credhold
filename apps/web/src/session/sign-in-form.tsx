@@ -35,7 +35,7 @@ export function SignInForm({ email = "" }: { email?: string }) {
     }
     submit(
       { email: !EMAIL.test(credentials.email), password: !credentials.masterPassword },
-      (access) => access.signIn(credentials),
+      (access, onReady) => access.signIn(credentials, onReady),
     );
   };
 

@@ -22,12 +22,40 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** What an attempt waits for before its first request, in this order. */
+type LoadingStep = "client" | "encryption" | "session";
+
+/** Holds back one step of the loading until `release`. */
+function hold(step: LoadingStep) {
+  const reached = Promise.withResolvers<void>();
+  const released = Promise.withResolvers<void>();
+  return {
+    reached: reached.promise,
+    release: released.resolve,
+    before:
+      <T>(ownStep: LoadingStep, work: () => Promise<T>) =>
+      async () => {
+        if (ownStep === step) {
+          reached.resolve();
+          await released.promise;
+        }
+        return work();
+      },
+  };
+}
+
 /** The storage of a browser, which tells the other tabs of a change, and the tabs over it. */
 class Browser {
   readonly content = new Map<string, string>();
   readonly #tabs: { access: VaultAccess; channel: EventTarget }[] = [];
 
-  open({ serverUrl = server.url() } = {}): VaultAccess {
+  open({
+    serverUrl = server.url(),
+    loading,
+  }: {
+    serverUrl?: string;
+    loading?: ReturnType<typeof hold>;
+  } = {}): VaultAccess {
     const others = () => this.#tabs.filter(({ channel }) => channel !== own);
     const changed = (key: string) => {
       if (key === SESSION_KEY) for (const { access } of others()) void access.followStore();
@@ -45,6 +73,14 @@ class Browser {
     };
     const own = new EventTarget();
     const store = new BrowserStore(() => storage);
+    const makeClient = async () => {
+      const client = newClient(serverUrl, { store, deviceId: store.deviceIdentifier() });
+      if (loading) {
+        client.prepare = loading.before("encryption", client.prepare.bind(client));
+        store.load = loading.before("session", store.load.bind(store));
+      }
+      return client;
+    };
     const access = new VaultAccess({
       store,
       tabs: {
@@ -55,11 +91,18 @@ class Browser {
           }
         },
       },
-      loadClient: async () => newClient(serverUrl, { store, deviceId: store.deviceIdentifier() }),
+      loadClient: loading ? loading.before("client", makeClient) : makeClient,
     });
     this.#tabs.push({ access, channel: own });
     return access;
   }
+}
+
+/** Every status that the page would show from now on. */
+function statusesOf(access: VaultAccess) {
+  const statuses: string[] = [];
+  access.subscribe(() => statuses.push(statusOf(access)));
+  return statuses;
 }
 
 const statusOf = (access: VaultAccess) => access.getState().status;
@@ -71,17 +114,55 @@ async function signedInTab(browser = new Browser()) {
   return { browser, tab };
 }
 
-describe("the storage of the browser", () => {
-  it("has the tokens, the email and the device after a sign-in, and no key", async () => {
-    const { browser } = await signedInTab();
+/**
+ * Notes every use of the places where a page can leave something, besides the storage that the store
+ * is given here. Node.js lacks most of them.
+ */
+function watchOtherStorage() {
+  const used: string[] = [];
+  const note = (name: string) => {
+    used.push(name);
+    return undefined;
+  };
+  for (const name of ["localStorage", "sessionStorage", "indexedDB", "caches", "cookieStore"]) {
+    const place = new Proxy({}, { get: () => note(name), set: () => !note(name) });
+    vi.stubGlobal(name, place);
+  }
+  vi.stubGlobal("document", {
+    get cookie() {
+      return note("document.cookie") ?? "";
+    },
+    set cookie(_: string) {
+      note("document.cookie");
+    },
+  });
+  return used;
+}
 
-    expect([...browser.content.keys()].sort()).toEqual(["credhold.device", "credhold.session"]);
-    expect(JSON.parse(browser.content.get("credhold.session") ?? "")).toEqual({
-      email,
-      sessionToken: expect.stringMatching(/^[\w-]+\.[\w-]+\.[\w-]+$/),
-      refreshToken: expect.stringMatching(/^[\w-]{43}$/),
-    });
-    expect(browser.content.get("credhold.device")).toMatch(/^[\da-f-]{36}$/);
+describe("the storage of the browser", () => {
+  it("has the tokens, the email and the device after a sign-in and an unlock, and no key", async () => {
+    const used = watchOtherStorage();
+    const expectNoKeyIn = ({ content }: Browser) => {
+      expect([...content.keys()].sort()).toEqual(["credhold.device", "credhold.session"]);
+      expect(JSON.parse(content.get("credhold.session") ?? "")).toEqual({
+        email,
+        sessionToken: expect.stringMatching(/^[\w-]+\.[\w-]+\.[\w-]+$/),
+        refreshToken: expect.stringMatching(/^[\w-]{43}$/),
+      });
+      expect(content.get("credhold.device")).toMatch(/^[\da-f-]{36}$/);
+      expect(used).toEqual([]);
+    };
+
+    const { browser } = await signedInTab();
+    expectNoKeyIn(browser);
+
+    const reloaded = browser.open();
+    await reloaded.unlock(masterPassword);
+    expect(statusOf(reloaded)).toBe("unlocked");
+    expectNoKeyIn(browser);
+
+    reloaded.lock();
+    expectNoKeyIn(browser);
   });
 
   it("lets a reloaded page ask only for the master password", async () => {
@@ -163,7 +244,140 @@ describe("a lock", () => {
   });
 });
 
+describe.each<LoadingStep>(["client", "encryption", "session"])(
+  "an unlock that still waits for the %s",
+  (step) => {
+    /** A tab where the master password has just been sent, and another with the vault open. */
+    async function unlockingTab() {
+      const { browser, tab: other } = await signedInTab();
+      const loading = hold(step);
+      const tab = browser.open({ loading });
+      const statuses = statusesOf(tab);
+      const unlocking = tab.unlock(masterPassword);
+      await loading.reached;
+      return { other, tab, statuses, unlocking, release: loading.release };
+    }
+
+    it("opens the vault once that has come", async () => {
+      const { statuses, unlocking, release } = await unlockingTab();
+
+      release();
+
+      expect(await unlocking).toBeUndefined();
+      expect(statuses).toEqual(["unlocked"]);
+    });
+
+    it("is stopped by a lock in another tab, without a failure to show", async () => {
+      const { other, tab, statuses, unlocking, release } = await unlockingTab();
+
+      other.lock();
+      release();
+
+      expect(await unlocking).toBeUndefined();
+      expect(statuses).toEqual([]);
+      expect(await tab.unlock(masterPassword)).toBeUndefined();
+      expect(statusOf(tab)).toBe("unlocked");
+    });
+
+    it("is stopped when the user leaves the page", async () => {
+      const { tab, statuses, unlocking, release } = await unlockingTab();
+
+      tab.leave();
+      release();
+
+      expect(await unlocking).toBeUndefined();
+      expect(statuses).toEqual([]);
+    });
+
+    it("is stopped by a sign-out in another tab, even if the user signs in there again", async () => {
+      const { other, tab, statuses, unlocking, release } = await unlockingTab();
+
+      await other.signOut();
+      await other.signIn({ email, masterPassword });
+      release();
+
+      expect(await unlocking).toBeUndefined();
+      await vi.waitFor(() => expect(tab.getState()).toEqual({ status: "locked", email }));
+      expect(statuses).not.toContain("unlocked");
+    });
+  },
+);
+
+describe("a tab that is still loading", () => {
+  it.each<LoadingStep>(["client", "encryption"])(
+    "shows a sign-out in another tab at once, while it waits for the %s",
+    async (step) => {
+      const { browser, tab: other } = await signedInTab();
+      const loading = hold(step);
+      const tab = browser.open({ loading });
+      const unlocking = tab.unlock(masterPassword);
+      await loading.reached;
+
+      const signingOut = other.signOut();
+
+      await vi.waitFor(() => expect(tab.getState()).toEqual({ status: "signed-out" }));
+      loading.release();
+      expect(await unlocking).toBeUndefined();
+      await signingOut;
+      expect(tab.getState()).toEqual({ status: "signed-out" });
+    },
+  );
+
+  it("does not go on with a sign-in after another tab has signed in and locked", async () => {
+    const browser = new Browser();
+    const loading = hold("encryption");
+    const tab = browser.open({ loading });
+    const statuses = statusesOf(tab);
+    const signingIn = tab.signIn({ email, masterPassword });
+    await loading.reached;
+    const { tab: other } = await signedInTab(browser);
+
+    other.lock();
+    loading.release();
+
+    expect(await signingIn).toBeUndefined();
+    expect(tab.getState()).toEqual({ status: "locked", email });
+    expect(statuses).not.toContain("unlocked");
+  });
+});
+
 describe("a sign-out", () => {
+  it("stops an unlock that is under way in another tab", async () => {
+    const { browser, tab } = await signedInTab();
+    const other = browser.open();
+    const statuses = statusesOf(other);
+    const answer = holdNext("/api/sync", "answer");
+    const unlocking = other.unlock(masterPassword);
+    await answer.reached;
+
+    await tab.signOut();
+    answer.release();
+
+    expect(await unlocking).toBeUndefined();
+    await vi.waitFor(() => expect(other.getState()).toEqual({ status: "signed-out" }));
+    expect(statuses).toEqual(["signed-out"]);
+  });
+
+  it("that the server does not hear of says nothing once the user signs in again", async () => {
+    const { tab } = await signedInTab();
+    const send = globalThis.fetch;
+    const reached = Promise.withResolvers<void>();
+    const failed = Promise.withResolvers<Response>();
+    vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
+      if (init?.method !== "DELETE") return send(url, init);
+      reached.resolve();
+      return failed.promise;
+    });
+    const signingOut = tab.signOut();
+    await reached.promise;
+
+    expect(await tab.signIn({ email, masterPassword: "not it" })).toBe("wrong-email-or-password");
+    failed.reject(new TypeError("Failed to fetch"));
+    await signingOut;
+
+    expect(tab.getState()).toEqual({ status: "signed-out" });
+  });
+
   it("takes every tab to the sign-in and ends the session on the server", async () => {
     const { browser, tab } = await signedInTab();
     const { sessionToken } = JSON.parse(browser.content.get(SESSION_KEY) ?? "");

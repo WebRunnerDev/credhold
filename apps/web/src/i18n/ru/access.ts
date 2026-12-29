@@ -41,11 +41,11 @@ export const access: Dictionary["access"] = {
   failures: {
     "wrong-email-or-password": {
       what: "Неверный email или мастер-пароль.",
-      next: "Проверьте и то и другое, а ещё раскладку и Caps Lock.",
+      next: "Проверьте и то и другое, а ещё раскладку и Caps Lock. Забытый мастер-пароль нельзя восстановить.",
     },
     "wrong-master-password": {
       what: "Неверный мастер-пароль.",
-      next: "Проверьте раскладку и Caps Lock.",
+      next: "Проверьте раскладку и Caps Lock. Забытый мастер-пароль нельзя восстановить.",
     },
     "second-factor-required": {
       what: "Для этого аккаунта нужен код из аутентификатора.",

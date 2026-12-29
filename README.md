@@ -7,9 +7,10 @@ own web vault and a CLI for developers and AI agents.
 English, and answers the server paths; a database; a log of the paths that clients asked for and the
 server does not have; and the checks below. By the Bitwarden protocol the server does registration,
 sign-in with the master password or the API key, sessions, TOTP, sync, records (create, read,
-change, import) and folders, and with the account: the profile, a change of the master password or
-the KDF, signing out on one device or on all, showing and replacing the API key, and deletion. Of all this
-the web has registration, sign-in, unlock and lock, but does not show records yet, and records cannot be deleted yet.
+change, import, archive, trash, delete for good) and folders, and with the account: the profile, a
+change of the master password or the KDF, signing out on one device or on all, showing and replacing
+the API key, and deletion. Of all this the web has registration, sign-in, unlock and lock, but does
+not show records yet.
 
 ## Layout
 

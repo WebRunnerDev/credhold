@@ -19,10 +19,18 @@ interface VaultNavigationProps {
   count: number;
   /** At the top, beside the wordmark. */
   action?: ReactNode;
+  /** The user has followed a link, which may lead to the page that is already there. */
+  onNavigate?: () => void;
   className?: string;
 }
 
-export function VaultNavigation({ email, count, action, className }: VaultNavigationProps) {
+export function VaultNavigation({
+  email,
+  count,
+  action,
+  onNavigate,
+  className,
+}: VaultNavigationProps) {
   const { vault, access: text } = useText();
   return (
     <div className={cn("flex flex-col gap-zsd-lg overflow-y-auto bg-background", className)}>
@@ -35,6 +43,7 @@ export function VaultNavigation({ email, count, action, className }: VaultNaviga
           <li>
             <Link
               to="/vault"
+              onClick={onNavigate}
               className={cn(
                 ITEM,
                 "aria-[current=page]:bg-muted aria-[current=page]:text-foreground aria-[current=page]:before:absolute aria-[current=page]:before:inset-y-0 aria-[current=page]:before:left-0 aria-[current=page]:before:w-zsd-xs aria-[current=page]:before:bg-ring",

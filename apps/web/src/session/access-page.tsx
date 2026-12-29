@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Headline } from "../shell/headline";
-import { Page, PageTitle } from "../shell/page";
+import { FORM_PAGE_LAYOUT, Page, PageTitle } from "../shell/page";
 import { useText } from "../shell/preferences";
 
 interface AccessPageProps {
@@ -19,7 +19,7 @@ export function AccessPage({ title, headline = [title], about, children }: Acces
     <Page
       title={title}
       headline={<Headline lines={headline} size="page" />}
-      className="grid gap-x-zsd-section gap-y-zsd-xl zsd-lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] zsd-lg:grid-rows-[auto_1fr]"
+      className={FORM_PAGE_LAYOUT}
     >
       <div className="grid max-w-(--zsd-x-zsd-layout-form-max) animate-appear content-start justify-items-start gap-zsd-lg [animation-delay:180ms]">
         {about}

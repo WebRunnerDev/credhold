@@ -37,7 +37,9 @@ export function UnlockForm({ email, failure: initialFailure }: UnlockFormProps) 
     if (event.nativeEvent.submitter !== submitButton.current && failure) {
       submitButton.current?.focus();
     }
-    submit({ password: !masterPassword }, (access) => access.unlock(masterPassword));
+    submit({ password: !masterPassword }, (access, onReady) =>
+      access.unlock(masterPassword, onReady),
+    );
   };
 
   const isBusy = progress !== undefined;

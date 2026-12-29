@@ -42,6 +42,7 @@ export function VaultMenu({ email, count }: { email: string; count: number }) {
               email={email}
               count={count}
               className="w-full"
+              onNavigate={() => setOpen(false)}
               action={
                 <Dialog.Close asChild>
                   <IconButton label={vault.closeMenu}>

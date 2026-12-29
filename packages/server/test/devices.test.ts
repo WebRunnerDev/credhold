@@ -51,6 +51,23 @@ describe("the known device check", () => {
   });
 });
 
+/** The database, where something else happens just before a request deletes rows. */
+const withWorkBeforeDeletion = (work: () => Promise<void>) =>
+  ({
+    prepare: (query: string) => {
+      const statement = env.DB.prepare(query);
+      if (!/^delete/i.test(query)) return statement;
+      return {
+        bind: (...values: unknown[]) => ({
+          raw: async () => {
+            await work();
+            return statement.bind(...values).raw();
+          },
+        }),
+      };
+    },
+  }) as D1Database;
+
 describe("signing a device out", () => {
   const OTHER = "6a0f5a0e-2f0b-4f0e-8a53-5d8f1f0a7a11";
   const signOut = (identifier: string, sessionToken: string) =>
@@ -76,6 +93,25 @@ describe("signing a device out", () => {
     expect(response.status).toBe(200);
     expect(await isSignedIn(own)).toBe(false);
     expect(await isSignedIn(other)).toBe(true);
+  });
+
+  it("leaves alone a session that has begun on the device while the request was under way", async () => {
+    const before = await signIn();
+    let after = before;
+    const DB = withWorkBeforeDeletion(async () => {
+      after = await signIn();
+    });
+
+    const response = await sendAndSettle(
+      `/api/devices/${DEVICE}`,
+      { method: "DELETE", headers: { Authorization: `Bearer ${before.access_token}` } },
+      { DB },
+    );
+
+    // The session that the request was about has ended, which is what it asked for.
+    expect(response.status).toBe(200);
+    expect(await isSignedIn(before)).toBe(false);
+    expect(await isSignedIn(after)).toBe(true);
   });
 
   it("works from another device of the user", async () => {

@@ -51,15 +51,10 @@ export function OpenVault({ email, vault }: OpenVaultProps) {
             </h1>
             <RecordsInstead count={count} />
           </section>
-          <section
-            aria-label={text.record}
-            className={cn(
-              "hidden min-w-0 flex-1 place-items-center p-zsd-xl zsd-md:grid",
-              opening("[animation-delay:160ms]"),
-            )}
-          >
-            <p className="text-muted-foreground">{text.noRecordOpen}</p>
-          </section>
+          {/* The place of the record view. There is nothing to choose yet, so it says nothing. */}
+          <div
+            className={cn("hidden min-w-0 flex-1 zsd-md:block", opening("[animation-delay:160ms]"))}
+          />
         </Page>
       </main>
     </div>

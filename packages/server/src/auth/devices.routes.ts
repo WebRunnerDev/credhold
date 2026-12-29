@@ -44,8 +44,13 @@ devicesApi.get("/", signedIn, async (c) => {
 // Vaultwarden does not have it. As in the official server (src/Api/Controllers/DevicesController.cs).
 // Our web ends its session by this when the user signs out.
 devicesApi.delete("/:id", signedIn, async (c) => {
-  const { user } = c.var.session;
-  const device = { userId: user.id, identifier: c.req.param("id") };
-  if (!(await revokeSession(c.env.DB, device))) throw new ProtocolError("Resource not found.", 404);
+  const { user, device: own } = c.var.session;
+  const identifier = c.req.param("id");
+  if (identifier === own.identifier) {
+    // If it is not there any more, it has ended already.
+    await revokeSession(c.env.DB, own);
+  } else if (!(await revokeSession(c.env.DB, { userId: user.id, identifier }))) {
+    throw new ProtocolError("Resource not found.", 404);
+  }
   return c.body(null, 200);
 });

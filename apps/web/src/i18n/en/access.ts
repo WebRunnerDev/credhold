@@ -39,11 +39,11 @@ export const access = {
   failures: {
     "wrong-email-or-password": {
       what: "Wrong email or master password.",
-      next: "Check both, and also the keyboard layout and Caps Lock.",
+      next: "Check both, and also the keyboard layout and Caps Lock. A forgotten master password cannot be recovered.",
     },
     "wrong-master-password": {
       what: "Wrong master password.",
-      next: "Check the keyboard layout and Caps Lock.",
+      next: "Check the keyboard layout and Caps Lock. A forgotten master password cannot be recovered.",
     },
     "second-factor-required": {
       what: "This account asks for a code from an authenticator.",

@@ -24,6 +24,7 @@ export type AccessState =
 type Tabs = Pick<BroadcastChannel, "postMessage" | "addEventListener">;
 
 const LOCK = "lock";
+const SIGN_OUT = "sign-out";
 
 const isCode = (error: unknown, code: string) =>
   error instanceof VaultClientError && error.code === code;
@@ -35,6 +36,9 @@ const isCode = (error: unknown, code: string) =>
  * The session is one for all the tabs, through the store, and each has its own keys. A lock by hand
  * locks all of them. One for want of activity locks only the tab that was left: the user may be
  * working in another.
+ *
+ * Whatever locks this tab or ends its session also stops the attempts to open the vault that began
+ * before it, even one that still waits for the encryption to load.
  */
 export class VaultAccess {
   readonly #store: BrowserStore;
@@ -44,6 +48,9 @@ export class VaultAccess {
   #state: AccessState;
   #loading: Promise<VaultClient> | undefined;
   #client: VaultClient | undefined;
+  /** Changes at every lock, sign-out and new attempt: an attempt opens the vault only within its own. */
+  #period = {};
+  /** The attempts that have reached the client, which may be saving a session. */
   #attempts = 0;
   #stopWatching = () => {};
 
@@ -64,6 +71,11 @@ export class VaultAccess {
     this.#state = this.#savedState();
     this.#tabs.addEventListener("message", ({ data }) => {
       if (data === LOCK) this.#lockHere();
+      if (data === SIGN_OUT) {
+        // The store may not show it yet. This does not wait for it.
+        this.#stopAttempts();
+        void this.followStore();
+      }
     });
   }
 
@@ -83,21 +95,24 @@ export class VaultAccess {
     this.isReady = true;
   }
 
-  /** Returns why it failed, or nothing if the state tells how it ended. */
-  signIn(credentials: Credentials): Promise<Failure | undefined> {
+  /**
+   * Returns why it failed, or nothing if it was stopped or the state tells how it ended. Call it as
+   * soon as the user submits: it loads the encryption itself, and then calls `onReady`.
+   */
+  signIn(credentials: Credentials, onReady?: () => void): Promise<Failure | undefined> {
     // The user has seen it, and a failure would stand beside it.
     if (this.#state.status === "signed-out") {
       this.#change({ status: "signed-out", email: this.#state.email });
     }
-    return this.#attempt((client) => client.signIn(credentials));
+    return this.#attempt((client) => client.signIn(credentials), onReady);
   }
 
-  /** Returns the same as `signIn`. */
-  unlock(masterPassword: string): Promise<Failure | undefined> {
-    return this.#attempt(async (client) => {
+  /** The same as `signIn`, for the saved session. */
+  unlock(masterPassword: string, onReady?: () => void): Promise<Failure | undefined> {
+    return this.#attempt(async (client, isStopped) => {
       if (client.state === "signed-out") await client.restore();
-      return client.unlock(masterPassword);
-    });
+      return isStopped() ? undefined : client.unlock(masterPassword);
+    }, onReady);
   }
 
   /** Locks the vault in every tab. */
@@ -114,14 +129,18 @@ export class VaultAccess {
   /** Signs out in every tab at once, and then tells the server, which may fail. */
   async signOut(): Promise<void> {
     const saved = this.#store.read();
+    const signedOut: AccessState = { status: "signed-out" };
+    this.#stopAttempts();
     this.#store.forget();
-    this.#change({ status: "signed-out" });
+    this.#change(signedOut);
+    this.#tabs.postMessage(SIGN_OUT);
     try {
       const client = await this.#load();
       if (client.state === "signed-out" && saved) await client.restore(saved);
       await client.signOut();
     } catch {
-      if (this.#state.status === "signed-out") {
+      // Otherwise the user is signing in again, and the notice would stand beside a failure of that.
+      if (this.#state === signedOut) {
         this.#change({ status: "signed-out", notice: "server-not-told" });
       }
     }
@@ -131,12 +150,16 @@ export class VaultAccess {
   async followStore(): Promise<void> {
     // An attempt may be saving its own session. Its end calls this again.
     if (this.#attempts > 0 || (await this.#isCurrent()) || this.#attempts > 0) return;
+    this.#stopAttempts();
     this.#change(this.#savedState());
     await this.#client?.restore();
   }
 
   async #isCurrent(): Promise<boolean> {
-    if (this.#client && this.#client.state !== "signed-out") return this.#client.isCurrent();
+    if (this.#client && this.#client.state !== "signed-out") {
+      // A sign-in that was stopped may have begun its session before.
+      return this.#state.status !== "signed-out" && this.#client.isCurrent();
+    }
     // The client has not taken up the session yet, or there is none.
     const saved = this.#store.read();
     return this.#state.status === "signed-out" ? !saved : saved?.email === this.#state.email;
@@ -158,7 +181,11 @@ export class VaultAccess {
     if (this.#state.status === "unlocked") {
       this.#change({ status: "locked", email: this.#state.email, notice });
     }
-    // Also stops an attempt that is under way.
+    this.#stopAttempts();
+  }
+
+  #stopAttempts() {
+    this.#period = {};
     void this.#client?.lock();
   }
 
@@ -176,18 +203,34 @@ export class VaultAccess {
     return this.#loading;
   }
 
-  async #attempt(open: (client: VaultClient) => Promise<Vault>): Promise<Failure | undefined> {
+  async #attempt(
+    open: (client: VaultClient, isStopped: () => boolean) => Promise<Vault | undefined>,
+    onReady?: () => void,
+  ): Promise<Failure | undefined> {
+    // Before anything is awaited, so that whatever happens from now on counts as later.
+    const period = {};
+    this.#period = period;
+    const isStopped = () => this.#period !== period;
+    try {
+      await this.prepare();
+    } catch (error) {
+      return isStopped() ? undefined : failureOf(error);
+    }
+    // Only now: until here the tab goes on following the others.
     this.#attempts += 1;
     try {
       const client = await this.#load();
-      const vault = await open(client);
-      // A lock may have come between the last step of the client and this one.
-      if (client.state !== "unlocked") return undefined;
+      if (isStopped()) return undefined;
+      onReady?.();
+      const vault = await open(client, isStopped);
+      // Another tab may have signed out, and its message may still be on the way.
+      if (!isStopped() && !(await client.isCurrent())) this.#stopAttempts();
+      if (!vault || isStopped()) return undefined;
       this.isOpening = true;
       this.#change({ status: "unlocked", email: vault.email, vault });
       return undefined;
     } catch (error) {
-      return this.#explain(error);
+      return isStopped() ? undefined : this.#explain(error);
     } finally {
       this.#attempts -= 1;
       void this.followStore();
@@ -197,13 +240,12 @@ export class VaultAccess {
   #explain(error: unknown): Failure | undefined {
     const { status, email } = this.#state;
     if (isCode(error, "signed-out")) {
-      // Otherwise the user has signed out in the meantime.
       if (status === "locked") {
         this.#change({ status: "signed-out", email, notice: "session-ended" });
       }
       return undefined;
     }
-    const failure = isCode(error, "locked") ? undefined : failureOf(error);
+    const failure = failureOf(error);
     const saved = this.#store.read();
     if (status === "signed-out" && this.#client?.state === "locked" && saved) {
       this.#change({ status: "locked", email: saved.email, failure });

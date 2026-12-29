@@ -12,6 +12,4 @@ export const vault = {
     title: (count: number) => `Records in the vault: ${count}`,
     next: "This site does not show them yet. Use a compatible app to work with them.",
   },
-  record: "Record",
-  noRecordOpen: "The record you choose will open here.",
 };

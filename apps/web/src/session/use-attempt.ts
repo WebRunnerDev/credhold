@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { getAccess } from "./access";
-import { type Failure, failureOf } from "./failure";
+import type { Failure } from "./failure";
 import type { VaultAccess } from "./vault-access";
 
 interface Outcome<Field extends string> {
@@ -24,21 +24,9 @@ export function useAttempt<Field extends string>(initialFailure?: Failure) {
       .catch(() => {});
   }, []);
 
-  const attempt = async (open: (access: VaultAccess) => Promise<Failure | undefined>) => {
-    const access = getAccess();
-    setProgress(access.isReady ? "opening" : "loading");
-    try {
-      await access.prepare();
-      setProgress("opening");
-      return await open(access);
-    } catch (error) {
-      return failureOf(error);
-    }
-  };
-
   const submit = async (
     faults: Outcome<Field>["faults"],
-    open: (access: VaultAccess) => Promise<Failure | undefined>,
+    open: (access: VaultAccess, onReady: () => void) => Promise<Failure | undefined>,
   ) => {
     if (isRunning.current) return;
     if (Object.values(faults).some(Boolean)) {
@@ -48,7 +36,10 @@ export function useAttempt<Field extends string>(initialFailure?: Failure) {
     }
     isRunning.current = true;
     setOutcome({ faults: {} });
-    const failure = await attempt(open);
+    const access = getAccess();
+    setProgress(access.isReady ? "opening" : "loading");
+    // Without a wait before it: a lock from now on has to stop it.
+    const failure = await open(access, () => setProgress("opening"));
     isRunning.current = false;
     setProgress(undefined);
     if (failure) {

@@ -193,15 +193,23 @@ export async function findSession(env: Env, sessionToken: string): Promise<Sessi
 
 /**
  * Signs one device out: its session and refresh tokens stop working at once, and it is not remembered
- * any more. Returns whether the user had the device.
+ * any more. Given the session, it ends only that one, and not one that has begun on the device since.
+ * Returns whether there was anything to end.
  */
 export async function revokeSession(
   db: D1Database,
-  { userId, identifier }: Pick<Device, "userId" | "identifier">,
+  device: Pick<Device, "userId" | "identifier"> & { sessionId?: string },
 ): Promise<boolean> {
+  const { userId, identifier, sessionId } = device;
   const revoked = await drizzle(db)
     .delete(devices)
-    .where(and(eq(devices.userId, userId), eq(devices.identifier, identifier)))
+    .where(
+      and(
+        eq(devices.userId, userId),
+        eq(devices.identifier, identifier),
+        sessionId === undefined ? undefined : eq(devices.sessionId, sessionId),
+      ),
+    )
     .returning({ identifier: devices.identifier });
   return revoked.length > 0;
 }

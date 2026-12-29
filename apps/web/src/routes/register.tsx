@@ -4,13 +4,10 @@ import { AccountCreated } from "../registration/account-created";
 import { RegistrationForm } from "../registration/registration-form";
 import { useRegistration } from "../registration/use-registration";
 import { Headline } from "../shell/headline";
-import { Page } from "../shell/page";
+import { FORM_PAGE_LAYOUT, Page } from "../shell/page";
 import { useText } from "../shell/preferences";
 
 export const Route = createFileRoute("/register")({ component: RegistrationPage });
-
-const LAYOUT =
-  "grid gap-x-zsd-section gap-y-zsd-xl zsd-lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] zsd-lg:grid-rows-[auto_1fr]";
 
 function RegistrationPage() {
   const { registration, access } = useText();
@@ -23,7 +20,7 @@ function RegistrationPage() {
         key="created"
         title={title}
         headline={<Headline lines={[title]} size="page" isResult />}
-        className={LAYOUT}
+        className={FORM_PAGE_LAYOUT}
       >
         <Background of="sign-up" />
         <AccountCreated email={createdEmail} />
@@ -35,7 +32,7 @@ function RegistrationPage() {
       key="form"
       title={registration.title}
       headline={<Headline lines={[registration.title]} size="page" />}
-      className={LAYOUT}
+      className={FORM_PAGE_LAYOUT}
     >
       <Background of="sign-up" />
       <div
