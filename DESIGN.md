@@ -422,9 +422,9 @@ The dark mode is primary. The light mode has the same states.
 - `surface`: Page, inputs, and list rows.
 - `on-surface`: Primary text and underlined links.
 - `surface-muted`: Hovered and selected rows, secondary actions, and secret fields.
-- `on-surface-muted`: Secondary text, placeholders, and column headings.
+- `on-surface-muted`: Secondary text, helper text, placeholders, and column headings.
 - `surface-raised`: Dialogs, menus, and panels.
-- `outline`: Boundary of controls, dialogs, menus, and panels.
+- `outline`: Boundary of controls, secret fields, dialogs, menus, and panels.
 - `outline-variant`: Dividers and tag boundaries.
 - `primary`: The accent. Use it only as a fill: main action, on-state controls, created record or account.
 - `on-primary`: Text, icons, and the boundary on `primary` fills.
@@ -442,7 +442,7 @@ Follow the system mode until the user selects a mode.
 - `headline-2xl`: Home headline from `x-zsd.breakpoints.lg`.
 - `headline-xl`: Sign-up title and, below `x-zsd.breakpoints.lg`, the home headline.
 - `headline-xl-narrow`: Both below `x-zsd.breakpoints.md`.
-- `headline-lg`: Title of all other pages.
+- `headline-lg`: Other page titles.
 - `headline-md`: Section titles, dialog titles, and the record name in the record view.
 - `body-lg`: Documentation text, and input text below `x-zsd.breakpoints.md`.
 - `body-md`: Interface text, input text, and feedback.
@@ -476,6 +476,7 @@ The footer has the source code, licenses, and compatibility text.
 
 From `x-zsd.breakpoints.lg`, show navigation, the list, and the record view side by side.
 Navigation uses `nav-width` and the full height, with no header above the content. The list uses `list-width`.
+Without a record list, show navigation and one content region.
 Below `x-zsd.breakpoints.lg`, open navigation from a menu button.
 
 Below `x-zsd.breakpoints.md`, show one pane: the list, then the record view with a back action.
@@ -510,12 +511,12 @@ Use `button-secondary` for other actions and `button-danger` for a destructive a
 
 ### Input
 
-Use `input` with a visible label above it and helper or error text below it.
+Put a visible label above `input` and helper or error text below it.
 Search, select, and multi-line fields use the same rules.
 
-- An invalid value has an `error` boundary and a message that tells how to correct it.
-- Keep the entered value during loading and after an error.
-- Use `input-disabled` for disabled and read-only fields. A read-only field stays focusable.
+- An invalid value has an `error` boundary and a message with the correction.
+- Keep the value during loading and after an error.
+- Disabled and read-only fields use `input-disabled`. A read-only field stays focusable.
 - A secret in a form uses `input` with `data-md` and a reveal action.
 - A checkbox or switch in the on state uses `primary` with an `on-primary` mark.
 
@@ -525,18 +526,20 @@ Use `row` for records, members, tokens, and log entries.
 
 - On hover, use `surface-muted`.
 - Use `row-selected` with a `focus` marker, `xs` wide, on its leading edge.
-- During loading, show placeholder rows of the same height. They do not move.
-- For an empty list, a search with no match, or a load error, state the cause. Give the next action.
+- During loading, show still placeholder rows of the same height.
+- For an empty list or a search with no match, state the cause and give the next action.
+- For a load error, state what failed and give a retry action.
 
 The record view uses the same rules.
 
 ### Nav
 
-Use navigation only after sign-in, with the wordmark at the top.
-`nav-item`, `nav-item-hover`, and `nav-item-active` run edge to edge.
+Put the wordmark at the top.
+Navigation items run edge to edge.
 Give the current item the marker of a selected row, also for assistive technology.
 Put counts on the right in `data-md` and use `label-mono` for the folder heading.
-Put the email, settings, and lock at the bottom, and language and mode in settings.
+Put the email, settings, and lock at the bottom.
+In settings, the selected language or mode uses `surface-raised`, not `primary`.
 
 ### Secret
 
@@ -548,7 +551,7 @@ Use `secret-once` with a copy action for a value that the server shows one time.
 State that it does not appear again, and show it in full.
 Close the panel only after the user confirms the save.
 
-Show the fingerprint phrase in `data-lg` as five separate words above the confirm action.
+Show the fingerprint phrase as five separate words above the confirm action.
 
 ### Tag
 
@@ -571,7 +574,7 @@ Use `skip-link` as the first focusable item of each page, visible only with focu
 
 ### Alert
 
-Use `alert-error` for a failed task. Keep the user's work and give a recovery action.
+Use `alert-error` for a failed task. State what failed, keep the user's work, and give a recovery action.
 
 Use `alert-warning` for warnings and, on sign-up, above the master password field.
 On the demo server, show it above each header. The user cannot close it.
@@ -581,10 +584,10 @@ In an alert, links and the focus outline use the alert text color.
 
 ## Do's and Don'ts
 
-- Do slow the user down before an action that the user cannot undo.
+- Do slow the user down before a permanent action.
 - Do not use an item of `must-avoid`.
 - Do not use the marks of Bitwarden. Use its name only in the text "compatible with Bitwarden clients".
-- Do not show a status with color only.
+- Do not show status with color only.
 - Do not load assets from other domains.
 
 ## Motion

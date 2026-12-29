@@ -18,7 +18,8 @@ export function PageAnnouncer() {
       router.subscribe("onRendered", ({ pathChanged }) => {
         if (!pathChanged) return;
         setOpened({ title: document.title, language });
-        if (document.activeElement === document.body) focusMainContent();
+        // Where the page is scrolled to is up to the router.
+        if (document.activeElement === document.body) focusMainContent({ preventScroll: true });
       }),
     [router, language],
   );

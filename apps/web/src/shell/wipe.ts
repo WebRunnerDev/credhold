@@ -23,11 +23,23 @@ export function wipeBetween({ fromLocation, toLocation, pathChanged }: Navigatio
   return isWiped ? ["wipe"] : false;
 }
 
+/** The animations of base.css that open a page. */
+const OPENING = new Set(["plate", "uncover", "appear"]);
+
+function finishOpening() {
+  for (const animation of document.getAnimations()) {
+    if (animation instanceof CSSAnimation && OPENING.has(animation.animationName)) {
+      animation.finish();
+    }
+  }
+}
+
 /**
- * What the user does next stops the plate, as it does any other motion. During a transition the
+ * What the user does next stops the plate between two pages and finishes the opening of a page. The
+ * opening waits for the click: a button that moved on the press could miss the release. During a transition the
  * browser gives a press to the document and not to what is under the pointer, so it is passed on.
  */
-export function useStoppableWipe() {
+export function useStoppableMotion() {
   useEffect(() => {
     let isPressLost = false;
     const stop = () => {
@@ -39,6 +51,7 @@ export function useStoppableWipe() {
       isPressLost = stop();
     };
     const onClick = ({ target, clientX, clientY }: MouseEvent) => {
+      finishOpening();
       if (!isPressLost) return;
       isPressLost = false;
       if (target !== document.documentElement) return;
@@ -48,13 +61,17 @@ export function useStoppableWipe() {
       pressed?.focus();
       pressed?.click();
     };
+    const onKey = () => {
+      stop();
+      finishOpening();
+    };
     addEventListener("pointerdown", onPress, true);
     addEventListener("click", onClick, true);
-    addEventListener("keydown", stop, true);
+    addEventListener("keydown", onKey, true);
     return () => {
       removeEventListener("pointerdown", onPress, true);
       removeEventListener("click", onClick, true);
-      removeEventListener("keydown", stop, true);
+      removeEventListener("keydown", onKey, true);
     };
   }, []);
 }

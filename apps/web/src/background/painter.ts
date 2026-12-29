@@ -6,7 +6,7 @@ const REACH = 2.5;
 /** The part of the running characters that change in one frame. */
 const CHANGING = 0.3;
 
-const styleOf = (canvas: HTMLElement) => {
+const styleOf = () => {
   const colorOf = (name: string) => token(`colors-${name}`);
   const type = (name: string) => token(`typography-data-lg-${name}`);
   return {
@@ -15,7 +15,6 @@ const styleOf = (canvas: HTMLElement) => {
     plate: colorOf("surface-muted"),
     character: colorOf("outline-variant"),
     touched: colorOf("outline"),
-    ratio: canvas.ownerDocument.defaultView?.devicePixelRatio ?? 1,
   };
 };
 
@@ -26,6 +25,8 @@ export class FieldPainter {
   #seed = Math.floor(Math.random() * 2 ** 32);
   #style: ReturnType<typeof styleOf>;
   #size = { width: 0, height: 0 };
+  /** The pixels of the screen in one of CSS, as the canvas was last sized for. */
+  #ratio = 1;
   /** What the last layout was made from, to leave out the ones that would change nothing. */
   #laidOut = "";
   #cells: Cell[] = [];
@@ -36,26 +37,24 @@ export class FieldPainter {
   constructor(canvas: HTMLCanvasElement, look: FieldLook) {
     this.#canvas = canvas;
     this.#look = look;
-    this.#style = styleOf(canvas);
+    this.#style = styleOf();
   }
 
   /** Fits the field to the page as it is now. The boxes are the texts and forms, in its coordinates. */
   fit(width: number, height: number, quiet: Box[]) {
-    const { cell, ratio } = this.#style;
-    const source = JSON.stringify([width, height, ratio, quiet]);
+    const { cell } = this.#style;
+    const source = JSON.stringify([width, height, devicePixelRatio, quiet]);
     if (source === this.#laidOut) return;
     this.#laidOut = source;
     this.#size = { width, height };
-    this.#cells = layOut({ width, height, cell }, this.#look, quiet, this.#seed);
+    this.#cells = layOut({ width, height, cell }, this.#look, quiet, this.#seed, this.#cells);
     this.#touched.clear();
-    this.#canvas.width = Math.round(width * ratio);
-    this.#canvas.height = Math.round(height * ratio);
     this.#drawAll();
   }
 
   /** Takes the colors and the font anew: after a change of the mode, or when the font has loaded. */
   restyle() {
-    this.#style = styleOf(this.#canvas);
+    this.#style = styleOf();
     this.#drawAll();
   }
 
@@ -68,6 +67,11 @@ export class FieldPainter {
     if (isStill()) return;
     this.#run = { from: performance.now(), for: durationOf("max") };
     this.#move();
+  }
+
+  /** The running characters stay as they are now. */
+  settle() {
+    this.#run = undefined;
   }
 
   /** The characters around this place change and light up for a moment. */
@@ -119,18 +123,20 @@ export class FieldPainter {
   #context() {
     const context = this.#canvas.getContext("2d");
     if (!context) return null;
-    const { ratio, font } = this.#style;
-    context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    context.font = font;
+    context.setTransform(this.#ratio, 0, 0, this.#ratio, 0, 0);
+    context.font = this.#style.font;
     context.textAlign = "center";
     context.textBaseline = "middle";
     return context;
   }
 
+  /** Sizes the canvas as well, which clears it: the zoom may have changed since the last time. */
   #drawAll() {
+    this.#ratio = devicePixelRatio;
+    this.#canvas.width = Math.round(this.#size.width * this.#ratio);
+    this.#canvas.height = Math.round(this.#size.height * this.#ratio);
     const context = this.#context();
     if (!context) return;
-    context.clearRect(0, 0, this.#size.width, this.#size.height);
     for (const one of this.#cells) this.#draw(context, one);
   }
 

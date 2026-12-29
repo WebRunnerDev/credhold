@@ -65,13 +65,18 @@ const isWithin = (one: Box, other: Box, distance: number) =>
   one.top < other.bottom + distance &&
   one.bottom > other.top - distance;
 
-/** The cells of the field, column by column. Characters thin out near a box, and a plate that would touch one is left out. */
+/**
+ * The cells of the field, column by column. Characters thin out near a box, and a plate that would
+ * touch one is left out. A cell that was there before keeps its character.
+ */
 export function layOut(
   { width, height, cell }: FieldSize,
   { density, plates }: FieldLook,
   quiet: Box[],
   seed: number,
+  before: Cell[] = [],
 ): Cell[] {
+  const known = new Map(before.map(({ x, y, character }) => [`${x} ${y}`, character]));
   const cells: Cell[] = [];
   const columns = Math.ceil(width / cell + CUT);
   const rows = Math.ceil(height / cell + CUT);
@@ -96,7 +101,8 @@ export function layOut(
       );
       const isFilled = chanceOf(seed, column, row) < density * share;
       if (isFilled || isPlate) {
-        cells.push({ x, y, character: isFilled ? randomCharacter() : "", isPlate });
+        const character = isFilled ? known.get(`${x} ${y}`) || randomCharacter() : "";
+        cells.push({ x, y, character, isPlate });
       }
     }
   }

@@ -50,13 +50,13 @@ describe("the background field", () => {
     expect(Math.min(...covered.map(({ x }) => x))).toBeGreaterThan(text.right);
   });
 
-  it("fills the same cells again when a text far away grows", () => {
+  it("stays the same far away from a text that grows", () => {
     const look = { density: 0.5, plates: [] };
-    const places = (box: Box) =>
-      characters(layOut(SIZE, look, [box], 7))
-        .filter(({ x }) => x > 900)
-        .map(({ x, y }) => `${x} ${y}`);
+    const farAway = (cells: Cell[]) => characters(cells).filter(({ x }) => x > 900);
+    const before = layOut(SIZE, look, [text], 7);
+    const after = layOut(SIZE, look, [{ ...text, bottom: 520 }], 7, before);
 
-    expect(places({ ...text, bottom: 520 })).toEqual(places(text));
+    expect(farAway(before).length).toBeGreaterThan(0);
+    expect(farAway(after)).toEqual(farAway(before));
   });
 });

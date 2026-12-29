@@ -61,8 +61,11 @@ export function Background({ of: page }: { of: keyof typeof LOOKS }) {
     const onPointer = ({ pageX, pageY }: PointerEvent) =>
       field.touch(pageX - place.left, pageY - place.top);
     const restyle = () => field.restyle();
+    const settle = () => field.settle();
     const systemMode = matchMedia("(prefers-color-scheme: dark)");
     addEventListener("pointermove", onPointer, { passive: true });
+    addEventListener("click", settle, true);
+    addEventListener("keydown", settle, true);
     systemMode.addEventListener("change", restyle);
     document.fonts.load(field.font).then(restyle, () => {});
 
@@ -72,6 +75,8 @@ export function Background({ of: page }: { of: keyof typeof LOOKS }) {
       field.stop();
       sizes.disconnect();
       removeEventListener("pointermove", onPointer);
+      removeEventListener("click", settle, true);
+      removeEventListener("keydown", settle, true);
       systemMode.removeEventListener("change", restyle);
     };
   }, [page]);

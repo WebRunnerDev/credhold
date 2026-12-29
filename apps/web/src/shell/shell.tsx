@@ -4,12 +4,12 @@ import { Header } from "./header";
 import { MAIN_ID } from "./main-content";
 import { PageAnnouncer } from "./page-announcer";
 import { useText } from "./preferences";
-import { useStoppableWipe } from "./wipe";
+import { useStoppableMotion } from "./wipe";
 
 /** What stays around every page before sign-in: the header and the footer. */
 export function Shell({ children }: { children: ReactNode }) {
   const { shell } = useText();
-  useStoppableWipe();
+  useStoppableMotion();
   return (
     // The background of a page fills this box and stays under everything in it.
     <div className="relative isolate flex min-h-dvh flex-col">
