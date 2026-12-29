@@ -11,6 +11,7 @@ import {
   v2Registration,
 } from "./accounts";
 import { codeFor, PROVIDER, signInWith, turnOn } from "./authenticator";
+import { sendAndSettle } from "./send";
 import { askForTokens, callApi, passwordForm, refresh, signIn, type Tokens } from "./sign-in";
 
 // The requests have the shape that the Bitwarden SDK sends: crates/bitwarden-user-crypto-management/
@@ -141,7 +142,7 @@ const passwordRequest = (vault: Vault) => ({
 
 const upgradeToken = { wrappedUserKey1: "7.v1-by-v2", wrappedUserKey2: "2.v2-by-v1" };
 
-/** What the SDK sends for a v1 account that becomes v2: a v1 key has no id. */
+/** A v1 account that becomes v2, from a client that does not tell the id of the v1 key. */
 const upgradeRequest = (vault: Vault, v2UpgradeToken: object | undefined = upgradeToken) => ({
   ...keysRequest(vault),
   oldUserKeyId: undefined,
@@ -673,4 +674,137 @@ it("refuses a rotation with an id that is no id", async () => {
   await done(
     callApi(KEYS_PATH, token, { ...body, accountData: { ciphers: [], folders: missing } }),
   );
+});
+
+describe("a write that began before a rotation and ends after it", () => {
+  /**
+   * Sends a request but holds back its body, does something else once the server waits for the body,
+   * and only then lets it through.
+   */
+  const sendAround = async (
+    { path, method = "POST", body }: { path: string; method?: string; body: object },
+    meanwhile: () => Promise<unknown>,
+  ) => {
+    const waiting = Promise.withResolvers<void>();
+    const released = Promise.withResolvers<void>();
+    const stream = new ReadableStream<Uint8Array>(
+      {
+        async pull(controller) {
+          waiting.resolve();
+          await released.promise;
+          controller.enqueue(new TextEncoder().encode(JSON.stringify(body)));
+          controller.close();
+        },
+      },
+      // Otherwise the stream is asked for its first part before the server reads it.
+      { highWaterMark: 0 },
+    );
+    const response = sendAndSettle(path, {
+      method,
+      headers: { Authorization: `Bearer ${token}` },
+      body: stream,
+    });
+    await waiting.promise;
+    try {
+      await meanwhile();
+    } finally {
+      released.resolve();
+    }
+    return response;
+  };
+
+  let phone: string;
+  let record: Item;
+  let folder: Item;
+
+  beforeEach(async () => {
+    folder = await createFolder("home");
+    record = await create("bank");
+    phone = (await signIn({ deviceIdentifier: PHONE })).access_token;
+  });
+
+  const imported = (count: number) => ({
+    ciphers: Array.from({ length: count }, (_, index) => ({ ...login, name: `late ${index}` })),
+    folders: Array.from({ length: count }, (_, index) => ({ name: `late ${index}` })),
+    folderRelationships: [{ key: 0, value: 0 }],
+  });
+
+  const writes: [string, () => { path: string; method?: string; body: object }][] = [
+    [
+      "a new record",
+      () => ({
+        path: "/api/ciphers",
+        body: { ...login, name: "late", folderId: folder.id, favorite: true },
+      }),
+    ],
+    [
+      "an edit of a record, from a client that does not tell how old its copy is",
+      () => ({
+        path: `/api/ciphers/${record.id}`,
+        method: "PUT",
+        body: { ...login, name: "late", folderId: folder.id, favorite: true },
+      }),
+    ],
+    [
+      "an edit of a record as fresh as the rotation",
+      () => ({
+        path: `/api/ciphers/${record.id}`,
+        method: "PUT",
+        body: { ...login, name: "late", lastKnownRevisionDate: record.revisionDate },
+      }),
+    ],
+    ["a new folder", () => ({ path: "/api/folders", body: { name: "late" } })],
+    [
+      "an edit of a folder",
+      () => ({ path: `/api/folders/${folder.id}`, method: "PUT", body: { name: "late" } }),
+    ],
+    [
+      "an import",
+      // More than fit in one statement.
+      () => ({ path: "/api/ciphers/import", body: imported(101) }),
+    ],
+    [
+      "an import into a folder that is there",
+      () => ({
+        path: "/api/ciphers/import",
+        body: { ...imported(1), folders: [{ id: folder.id, name: "home" }] },
+      }),
+    ],
+  ];
+
+  it.each(writes)("is refused, and stores nothing: %s", async (_, write) => {
+    const stored = async () => [
+      await synced(phone),
+      await succeed(callApi("/api/accounts/revision-date", phone)),
+    ];
+    let rotated: unknown;
+
+    const response = await sendAround(write(), async () => {
+      at(1);
+      await done(callApi(KEYS_PATH, phone, keysRequest(await synced(phone))));
+      rotated = await stored();
+      at(2);
+    });
+
+    expect(response.status).toBe(400);
+    expect((await response.json<{ message: string }>()).message).toMatch(/sync.* try again/i);
+    expect(await stored()).toEqual(rotated);
+  });
+
+  it.each(writes)("goes through if only the password was changed: %s", async (_, write) => {
+    const response = await sendAround(write(), async () => {
+      const authenticationData = { kdf, masterPasswordAuthenticationHash: NEW_HASH, salt: EMAIL };
+      const unlockData = { kdf, salt: EMAIL, masterKeyWrappedUserKey: "rewrapped-user-key" };
+      await done(
+        callApi("/api/accounts/password", phone, {
+          masterPasswordHash: CLIENT_HASH,
+          authenticationData,
+          unlockData,
+        }),
+      );
+    });
+
+    expect(response.status).toBe(200);
+    expect(JSON.stringify(await synced(phone))).toContain("late");
+  });
 });

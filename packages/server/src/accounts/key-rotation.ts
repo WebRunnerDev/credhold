@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { drizzle } from "drizzle-orm/d1";
-import { hashPassword } from "../auth/password-hash";
+import { hashPassword, type PasswordHash } from "../auth/password-hash";
 import { confirmPassword } from "../auth/passwords";
 import { endOtherSessions, type Session } from "../auth/sessions";
 import { revised } from "../db/revision";
@@ -97,7 +97,7 @@ async function storeRotation(
   env: Env,
   session: Session,
   { accountKeys, unlockData, upgradeToken, vault }: KeyRotation,
-  password: Partial<User> = {},
+  password?: PasswordHash & Pick<User, "masterPasswordHint">,
 ): Promise<void> {
   const { user } = session;
   await checkRotatedVault(env.DB, user, vault);

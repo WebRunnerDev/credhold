@@ -5,6 +5,7 @@ import { revised } from "../db/revision";
 import { folders, type StoredFolder, type User, users } from "../db/schema";
 import { checkSize, type FolderContent } from "./content";
 import { checkIds, isOneOf, notFound } from "./ids";
+import { hasSameKey, insertWithSameKey, keyChanged, withSameKey } from "./user-key";
 
 // The folders of a user in D1. Whoever calls this knows neither the tables nor the limits of D1, and need
 // not think of the revision date of the user. What a request learns about an id is told in ids.ts.
@@ -31,10 +32,11 @@ export async function createFolder(
   const database = drizzle(db);
   const revision = revised();
   const folder = { id: crypto.randomUUID(), userId: user.id, content, ...revision };
-  await database.batch([
-    database.insert(folders).values(folder),
-    database.update(users).set(revision).where(eq(users.id, user.id)),
+  const [, updated] = await database.batch([
+    insertWithSameKey(database, user, folders, [folder]),
+    database.update(users).set(revision).where(withSameKey(user)).returning({ id: users.id }),
   ]);
+  if (updated.length === 0) throw keyChanged();
   return folder;
 }
 
@@ -48,14 +50,15 @@ export async function editFolder(
   await readFolder(db, user, id);
   const database = drizzle(db);
   const revision = revised();
-  const [[edited]] = await database.batch([
+  const [[edited], updated] = await database.batch([
     database
       .update(folders)
       .set({ content, ...revision })
-      .where(and(ownFolders(user), eq(folders.id, id)))
+      .where(and(ownFolders(user), eq(folders.id, id), hasSameKey(database, user)))
       .returning(),
-    database.update(users).set(revision).where(eq(users.id, user.id)),
+    database.update(users).set(revision).where(withSameKey(user)).returning({ id: users.id }),
   ]);
+  if (updated.length === 0) throw keyChanged();
   // Deleted since it was read above.
   if (!edited) throw notFound();
   return edited;

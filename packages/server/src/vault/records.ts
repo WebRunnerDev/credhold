@@ -13,6 +13,7 @@ import {
 import { ProtocolError } from "../http/protocol-error";
 import { checkSize } from "./content";
 import { checkIds, isOneOf, notFound } from "./ids";
+import { hasSameKey, insertWithSameKey, keyChanged, withSameKey } from "./user-key";
 
 // The records of a user in D1. Whoever calls this knows neither the tables nor the limits of D1, and need
 // not think of the revision date of the user. What a request learns about an id is told in ids.ts.
@@ -122,19 +123,22 @@ export async function createRecord(
   const id = crypto.randomUUID();
   const which = eq(records.id, id);
   const [, , , [created]] = await database.batch([
-    database.insert(records).values({
-      id,
-      userId: user.id,
-      type,
-      content,
-      createdAt: revision.revisedAt,
-      ...revision,
-    }),
+    insertWithSameKey(database, user, records, [
+      {
+        id,
+        userId: user.id,
+        type,
+        content,
+        createdAt: revision.revisedAt,
+        deletedAt: null,
+        ...revision,
+      },
+    ]),
     setPreferences(database, user, which, preferences),
-    database.update(users).set(revision).where(eq(users.id, user.id)),
+    database.update(users).set(revision).where(withSameKey(user)),
     selectRecords(database, user, which),
   ]);
-  if (!created) throw new Error("The record is missing right after it was written");
+  if (!created) throw keyChanged();
   return created;
 }
 
@@ -147,9 +151,9 @@ export const outOfDate = () =>
   );
 
 /**
- * Replaces the content of a record and the preferences of the user on it, unless the content has
- * been changed since the revision that the client knows. Of two edits within that tolerance the later
- * one stays, as in Vaultwarden 1.38.0 (src/api/core/ciphers.rs).
+ * Replaces the content of a record and the preferences of the user on it, unless the content or the
+ * user key has been changed since the revision that the client knows. Of two edits within that
+ * tolerance the later one stays, as in Vaultwarden 1.38.0 (src/api/core/ciphers.rs).
  */
 export async function editRecord(
   db: D1Database,
@@ -166,6 +170,7 @@ export async function editRecord(
   const editable = and(
     ownRecords(user),
     which,
+    hasSameKey(database, user),
     lastKnownRevisionDate &&
       lt(records.revisedAt, new Date(lastKnownRevisionDate.getTime() + STALE_AFTER_MS)),
   );
@@ -190,6 +195,7 @@ export async function editRecord(
   ]);
   if (!current) throw notFound();
   if (edited) return current;
+  // A rotation too leaves the client with an old copy.
   throw outOfDate();
 }
 

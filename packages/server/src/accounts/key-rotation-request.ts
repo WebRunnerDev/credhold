@@ -28,7 +28,7 @@ const accountData = inEitherCase(
   }),
 );
 
-/** The SDK leaves them out for a v1 key, which has no id. */
+/** A v1 key has an id as well, made from the key itself, but not every client sends it. */
 const keyIds = { oldUserKeyId: keyId.nullish(), newUserKeyId: keyId.nullish() };
 
 const readVault = (

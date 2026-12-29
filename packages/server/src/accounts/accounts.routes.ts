@@ -1,8 +1,8 @@
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { z } from "zod";
 import { readApiKey, rotateApiKey } from "../auth/api-key";
 import { readConfirmation } from "../auth/confirmation";
-import { confirmPassword } from "../auth/passwords";
+import { type Confirmation, confirmPassword } from "../auth/passwords";
 import { revokeAllSessions } from "../auth/sessions";
 import { signedIn } from "../auth/signed-in";
 import type { User } from "../db/schema";
@@ -112,13 +112,19 @@ accounts.post("/password", signedIn, smallBody, async (c) => {
 
 const emailTokenRequest = z.object({ masterPasswordHash: z.string(), newEmail: email });
 
+/** `readConfirmation` for a body that has been read already. */
+const confirmationOf = (c: Context, masterPasswordHash: string): Confirmation => ({
+  clientHash: masterPasswordHash,
+  address: clientAddress(c),
+});
+
 /**
  * The first step of a change of the email. The official server mails a code to the new address. No mail
  * is sent here, and this answer cannot tell the client so: it asks for the code all the same.
  */
 accounts.post("/email-token", signedIn, smallBody, async (c) => {
   const { masterPasswordHash, newEmail } = await readBody(c, emailTokenRequest);
-  const confirmation = { clientHash: masterPasswordHash, address: clientAddress(c) };
+  const confirmation = confirmationOf(c, masterPasswordHash);
   await checkEmailChange(c.env, c.var.session.user, newEmail, confirmation);
   return c.body(null, 200);
 });
@@ -128,7 +134,7 @@ const emailRequest = emailTokenRequest.extend({ newMasterPasswordHash: opaque, k
 
 accounts.post("/email", signedIn, smallBody, async (c) => {
   const { masterPasswordHash, ...change } = await readBody(c, emailRequest);
-  const confirmation = { clientHash: masterPasswordHash, address: clientAddress(c) };
+  const confirmation = confirmationOf(c, masterPasswordHash);
   await changeEmail(c.env, c.var.session, confirmation, change);
   return c.body(null, 200);
 });
