@@ -18,6 +18,8 @@ export const email = z
 
 export const name = z.string().max(50);
 
+export const passwordHint = z.string().trim().max(50);
+
 /** The id of a user key, as the SDK writes it. Clients cannot open an account with any other. */
 export const keyId = z.string().regex(/^[0-9a-f]{32}$/);
 
@@ -36,7 +38,7 @@ const kdf = inEitherCase(
 
 export type Kdf = z.infer<typeof kdf>;
 
-const sameKdf = (a: Kdf, b: Kdf) =>
+export const sameKdf = (a: Kdf, b: Kdf) =>
   a.kdfType === b.kdfType &&
   a.iterations === b.iterations &&
   (a.memory ?? null) === (b.memory ?? null) &&

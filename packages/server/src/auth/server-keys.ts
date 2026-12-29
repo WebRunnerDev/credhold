@@ -20,6 +20,7 @@ const ALGORITHMS = {
   "attempt limit": SIGNING,
   "TOTP secret": SEALING,
   "recovery code": SEALING,
+  "API key": SEALING,
 };
 
 type Purpose = keyof typeof ALGORITHMS;

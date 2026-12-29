@@ -1,7 +1,11 @@
 import { Hono } from "hono";
 import { z } from "zod";
+import { readApiKey, rotateApiKey } from "../auth/api-key";
+import { readConfirmation } from "../auth/confirmation";
 import { confirmPassword } from "../auth/passwords";
+import { revokeAllSessions } from "../auth/sessions";
 import { signedIn } from "../auth/signed-in";
+import type { User } from "../db/schema";
 import { limitBody, readBody } from "../http/body";
 import { clientAddress } from "../http/client-address";
 import {
@@ -10,8 +14,11 @@ import {
   masterPasswordAuthentication,
   masterPasswordUnlock,
   name,
+  passwordHint,
 } from "./account-data";
+import { deleteAccount } from "./deletion";
 import { changeKdf, setUserKeyId } from "./kdf";
+import { changePassword } from "./master-password";
 import { profileAnswer, setName } from "./profile";
 
 // The answers follow Vaultwarden 1.38.0 (src/api/core/accounts.rs),
@@ -47,12 +54,33 @@ accounts.get("/keys", signedIn, (c) => {
 accounts.get("/revision-date", signedIn, (c) => c.json(c.var.session.user.revisedAt.getTime()));
 
 accounts.post("/verify-password", signedIn, smallBody, async (c) => {
-  const { masterPasswordHash } = await readBody(c, z.object({ masterPasswordHash: z.string() }));
-  await confirmPassword(c.env, c.var.session.user, {
-    clientHash: masterPasswordHash,
-    address: clientAddress(c),
-  });
+  await confirmPassword(c.env, c.var.session.user, await readConfirmation(c));
   return c.json({ Object: "masterPasswordPolicy" });
+});
+
+/** Signs out everywhere, here too. */
+accounts.post("/security-stamp", signedIn, smallBody, async (c) => {
+  const { user } = c.var.session;
+  await confirmPassword(c.env, user, await readConfirmation(c));
+  await revokeAllSessions(c.env.DB, user.id);
+  return c.body(null, 200);
+});
+
+/** The client adds the other half of the sign-in itself: the client id is `user.` and the user's id. */
+const apiKeyAnswer = (user: User, apiKey: string) => ({
+  apiKey,
+  revisionDate: user.revisedAt.toISOString(),
+  object: "apiKey",
+});
+
+accounts.post("/api-key", signedIn, smallBody, async (c) => {
+  const { user } = c.var.session;
+  return c.json(apiKeyAnswer(user, await readApiKey(c.env, user, await readConfirmation(c))));
+});
+
+accounts.post("/rotate-api-key", signedIn, smallBody, async (c) => {
+  const { user } = c.var.session;
+  return c.json(apiKeyAnswer(user, await rotateApiKey(c.env, user, await readConfirmation(c))));
 });
 
 const kdfRequest = z.object({
@@ -64,6 +92,23 @@ const kdfRequest = z.object({
 accounts.post("/kdf", signedIn, smallBody, async (c) => {
   const change = await readBody(c, kdfRequest);
   await changeKdf(c.env, c.var.session.user, clientAddress(c), change);
+  return c.body(null, 200);
+});
+
+const passwordChangeRequest = kdfRequest.extend({ masterPasswordHint: passwordHint.nullish() });
+
+accounts.post("/password", signedIn, smallBody, async (c) => {
+  const { masterPasswordHint, ...change } = await readBody(c, passwordChangeRequest);
+  await changePassword(c.env, c.var.session, clientAddress(c), {
+    ...change,
+    // The old hint is about the old password, so it does not stay when there is no new one.
+    hint: masterPasswordHint || null,
+  });
+  return c.body(null, 200);
+});
+
+accounts.delete("/", signedIn, smallBody, async (c) => {
+  await deleteAccount(c.env, c.var.session.user, await readConfirmation(c));
   return c.body(null, 200);
 });
 

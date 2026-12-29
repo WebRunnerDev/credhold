@@ -80,6 +80,9 @@ export const users = sqliteTable("users", {
    */
   recoveryCode: text("recovery_code"),
   recoveryCodeHash: text("recovery_code_hash"),
+  /** The same two for the API key. Null until the user first asks for it. See auth/api-key.ts. */
+  apiKey: text("api_key"),
+  apiKeyHash: text("api_key_hash"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   /**
    * When anything that sync returns last changed. See revision.ts. Zero for accounts from before this
@@ -102,11 +105,19 @@ export const devices = sqliteTable(
     name: text("name").notNull(),
     /** A number from the DeviceType enum of the official clients. */
     type: integer("type").notNull(),
-    /** New at every sign-in, so that the session tokens of the session before it stop working. */
+    /**
+     * New at every sign-in, so that the session tokens of the session before it stop working. Only a
+     * sign-in with the same API key again goes on with the same session.
+     */
     sessionId: text("session_id").notNull(),
     /** That of the user when the session began. The session is over once they differ. */
     securityStamp: text("security_stamp").notNull(),
-    /** SHA-256. The token itself is never stored. */
+    /**
+     * That of the API key which the session began with, or null if it began with the master password.
+     * The session is over once the user has another key.
+     */
+    apiKeyHash: text("api_key_hash"),
+    /** SHA-256. The token itself is never stored. A session of an API key has none that is good. */
     refreshTokenHash: text("refresh_token_hash").notNull().unique(),
     refreshTokenExpiresAt: integer("refresh_token_expires_at", { mode: "timestamp_ms" }).notNull(),
     /** Set if the device is remembered: it signs in without a code. See auth/second-factor.ts. */
