@@ -3,8 +3,11 @@ import { z } from "zod";
 import { signedIn } from "../auth/signed-in";
 import type { User } from "../db/schema";
 import { limitBody, readBody } from "../http/body";
-import { MAX_CONTENT_BODY_BYTES } from "./content";
+import { MAX_CONTENT_BODY_BYTES, MAX_IMPORT_BODY_BYTES } from "./content";
 import { ID_PATH, MAX_IDS_BODY_BYTES } from "./ids";
+import { importVault } from "./import";
+import { nameFaultyItem } from "./import-faults";
+import { importRequest, readImportRequest } from "./import-request";
 import { recordAnswer } from "./record-answer";
 import { folderId, readRecordRequest, recordRequest } from "./record-request";
 import {
@@ -33,6 +36,18 @@ recordsApi.post("/", signedIn, recordBody, async (c) => {
   const request = await readRequest(c, user);
   return c.json(recordAnswer(await createRecord(c.env.DB, user, request)));
 });
+
+recordsApi.post(
+  "/import",
+  signedIn,
+  nameFaultyItem,
+  limitBody(MAX_IMPORT_BODY_BYTES, 400),
+  async (c) => {
+    const { user } = c.var.session;
+    await importVault(c.env.DB, user, readImportRequest(await readBody(c, importRequest), user));
+    return c.body(null, 200);
+  },
+);
 
 /** Clients ask by the second path after a push notification or a change of attachments. */
 recordsApi.on("GET", [ID_PATH, `${ID_PATH}/details`], signedIn, async (c) =>

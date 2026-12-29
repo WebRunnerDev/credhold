@@ -18,6 +18,13 @@ const MAX_CONTENT_BYTES = 2_000_000 - 1000;
  */
 export const MAX_CONTENT_BODY_BYTES = 2 * MAX_CONTENT_BYTES;
 
+/**
+ * The limit for an import. 2000 logins take about 3 MB, and 7000, the most that an import may have, about
+ * 10 MB. While it is read, checked and sent to D1, an import takes several times its size in memory, and
+ * a Worker has 128 MB: https://developers.cloudflare.com/workers/platform/limits/#memory.
+ */
+export const MAX_IMPORT_BODY_BYTES = 16_000_000;
+
 export function checkSize(what: "record" | "folder", content: RecordContent | FolderContent): void {
   if (new TextEncoder().encode(JSON.stringify(content)).length > MAX_CONTENT_BYTES) {
     // Not 413: the Android app shows the message of a 400 only.
