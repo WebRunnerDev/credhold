@@ -1,6 +1,6 @@
 import { Alert } from "../components/ui/alert";
 import { useText } from "../shell/preferences";
-import type { Failure } from "./use-registration";
+import type { Failure } from "./failure";
 
 interface FailureAlertProps {
   id: string;

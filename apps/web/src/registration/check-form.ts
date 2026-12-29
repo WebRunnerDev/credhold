@@ -20,8 +20,8 @@ export interface Faults {
 // The same as on the server, accounts/account-data.ts in packages/server/src: it names a field that it
 // refuses only in English.
 const EMAIL = /^[^\s@]+@[^\s@]+$/;
-export const MAX_EMAIL_LENGTH = 256;
-export const MAX_NAME_LENGTH = 50;
+const MAX_EMAIL_LENGTH = 256;
+const MAX_NAME_LENGTH = 50;
 
 /** Everything that can be told without the encryption, which how easy a password is to guess cannot. */
 export function checkForm(values: FormValues): Faults {

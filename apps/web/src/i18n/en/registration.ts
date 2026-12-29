@@ -54,7 +54,7 @@ export const registration = {
     },
     "too-many-attempts": {
       what: "Too many attempts from your network.",
-      next: "Wait a minute and try again. What you entered is still in the form.",
+      next: "Wait two minutes and try again. What you entered is still in the form.",
     },
     server: {
       what: "The server could not create the account.",

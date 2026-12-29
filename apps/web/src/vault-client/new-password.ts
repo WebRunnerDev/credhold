@@ -1,7 +1,7 @@
 /** What stops a new master password, or "good". */
 export type PasswordVerdict = "too-short" | "easy-to-guess" | "good";
 
-export const MIN_LENGTH = 12;
+const MIN_LENGTH = 12;
 
 /**
  * Of 4. The official clients warn below it too. By zxcvbn it holds out against someone who has stolen

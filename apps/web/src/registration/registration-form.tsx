@@ -1,6 +1,6 @@
 import Eye from "lucide-react/icons/eye";
 import EyeOff from "lucide-react/icons/eye-off";
-import { type SubmitEvent, useEffect, useRef, useState } from "react";
+import { type SubmitEvent, useEffect, useEffectEvent, useRef, useState } from "react";
 import { Alert } from "../components/ui/alert";
 import { Button } from "../components/ui/button";
 import { ChangingLabel } from "../components/ui/changing-label";
@@ -12,8 +12,9 @@ import { animate } from "../lib/motion";
 import { useText } from "../shell/preferences";
 import { lengthOf } from "../vault-client/new-password";
 import type { FormValues } from "./check-form";
+import { isAboutEmail } from "./failure";
 import { FailureAlert } from "./failure-alert";
-import { isAboutEmail, type useRegistration } from "./use-registration";
+import type { useRegistration } from "./use-registration";
 
 const ALERT_ID = "registration-failure";
 
@@ -31,7 +32,7 @@ function readForm(form: HTMLFormElement): FormValues {
 
 export function RegistrationForm({ work }: { work: ReturnType<typeof useRegistration> }) {
   const { registration: text } = useText();
-  const { submit, judge, forget, progress, outcome, attempts, verdict } = work;
+  const { submit, judge, canJudge, forget, progress, outcome, attempts, verdict } = work;
   const { faults, failure } = outcome;
   const form = useRef<HTMLFormElement>(null);
   const submitButton = useRef<HTMLButtonElement>(null);
@@ -40,6 +41,14 @@ export function RegistrationForm({ work }: { work: ReturnType<typeof useRegistra
   const [shortLength, setShortLength] = useState(0);
   useEffect(() => setLoaded(true), []);
   useShownOutcome(form, attempts);
+
+  const judgeForm = useEffectEvent(() => {
+    if (form.current) judge(readForm(form.current));
+  });
+  // For a password typed before the encryption was there.
+  useEffect(() => {
+    if (canJudge) judgeForm();
+  }, [canJudge]);
 
   const onSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
