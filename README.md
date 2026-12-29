@@ -176,9 +176,8 @@ bun run wrangler d1 execute DB --remote --config dist/server/wrangler.staging.js
 The [`SDK live tests`](.github/workflows/sdk-live-tests.yml) workflow runs the tests that the Bitwarden
 SDK has for real servers (`*.live.test.ts` in `e2e/wasm` of
 [sdk-internal](https://github.com/bitwarden/sdk-internal)). Start it by hand with the address of a
-server, or with no address to test a Vaultwarden that it starts itself. Another workflow can call it.
-**An empty address means Vaultwarden there too**, so a caller must itself stop when it has no address:
-otherwise the run is green without touching the caller's server.
+server, or with `vaultwarden` to test one that it starts itself. Another workflow can call it, and an
+empty address fails the run.
 
 - The tests come from the commit that the SDK pinned in `packages/crypto` was built from. The run fails
   if the two differ.

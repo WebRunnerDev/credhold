@@ -4,17 +4,24 @@ name: SDK live tests
 # workflow. They register accounts on that server and leave them there.
 on:
   workflow_dispatch:
-    inputs: &inputs
+    inputs:
       server_url:
-        description: "Address of the server (empty: a Vaultwarden started for this run)"
+        description: "Address of the server, or vaultwarden to start one for this run"
         type: string
-        default: ""
-      account_tag:
+        default: vaultwarden
+      account_tag: &account_tag
         description: "Part of the test emails, for a server with an email allowlist (empty: random)"
         type: string
         default: ""
   workflow_call:
-    inputs: *inputs
+    inputs:
+      # No default: a caller that has lost its address must fail, not test a Vaultwarden instead. An
+      # empty address counts as given here, and the runner refuses it.
+      server_url:
+        description: "Address of the server, or vaultwarden to start one for this run"
+        type: string
+        required: true
+      account_tag: *account_tag
 
 permissions:
   contents: read
@@ -50,7 +57,7 @@ jobs:
           node-version-file: sdk-internal/.nvmrc
       - name: Start Vaultwarden
         id: vaultwarden
-        if: inputs.server_url == ''
+        if: inputs.server_url == 'vaultwarden'
         run: |
           # By the address of the machine, not localhost: the tests reach it as any other server.
           url="http://$(hostname -I | cut -d ' ' -f 1):8080"
@@ -65,7 +72,7 @@ jobs:
       - name: Run the live tests
         run: bun run --cwd packages/sdk-live-tests start
         env:
-          SERVER_URL: ${{ inputs.server_url || steps.vaultwarden.outputs.url }}
+          SERVER_URL: ${{ steps.vaultwarden.outputs.url || inputs.server_url }}
           ACCOUNT_TAG: ${{ inputs.account_tag }}
           SDK_CHECKOUT: ${{ github.workspace }}/sdk-internal
       - name: Show the log of Vaultwarden
