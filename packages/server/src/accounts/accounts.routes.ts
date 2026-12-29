@@ -10,8 +10,10 @@ import {
   masterPasswordAuthentication,
   masterPasswordUnlock,
   name,
+  passwordHint,
 } from "./account-data";
 import { changeKdf, setUserKeyId } from "./kdf";
+import { changePassword } from "./master-password";
 import { profileAnswer, setName } from "./profile";
 
 // The answers follow Vaultwarden 1.38.0 (src/api/core/accounts.rs),
@@ -64,6 +66,18 @@ const kdfRequest = z.object({
 accounts.post("/kdf", signedIn, smallBody, async (c) => {
   const change = await readBody(c, kdfRequest);
   await changeKdf(c.env, c.var.session.user, clientAddress(c), change);
+  return c.body(null, 200);
+});
+
+const passwordChangeRequest = kdfRequest.extend({ masterPasswordHint: passwordHint.nullish() });
+
+accounts.post("/password", signedIn, smallBody, async (c) => {
+  const { masterPasswordHint, ...change } = await readBody(c, passwordChangeRequest);
+  await changePassword(c.env, c.var.session, clientAddress(c), {
+    ...change,
+    // The old hint is about the old password, so it does not stay when there is no new one.
+    hint: masterPasswordHint || null,
+  });
   return c.body(null, 200);
 });
 

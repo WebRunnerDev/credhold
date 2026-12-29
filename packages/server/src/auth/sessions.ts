@@ -1,5 +1,5 @@
-import { and, eq, gt } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
+import { and, eq, gt, ne, sql } from "drizzle-orm";
+import { type DrizzleD1Database, drizzle } from "drizzle-orm/d1";
 import { sign, verify } from "hono/jwt";
 import { revised } from "../db/revision";
 import { type Device, devices, type User, users } from "../db/schema";
@@ -192,4 +192,33 @@ export async function revokeAllSessions(db: D1Database, userId: string): Promise
       .where(eq(users.id, userId)),
     database.delete(devices).where(eq(devices.userId, userId)),
   ]);
+}
+
+/**
+ * The statements that end every session of the user but this one, for the batch that gives the user a
+ * new security stamp. If that did not happen after all, they only delete sessions that were over.
+ */
+export function endOtherSessions(
+  database: DrizzleD1Database,
+  { user, device }: Session,
+  newStamp: string,
+) {
+  const currentStamp = sql`(select security_stamp from users where id = ${user.id})`;
+  return [
+    database
+      .update(devices)
+      .set({ securityStamp: newStamp })
+      .where(
+        and(
+          eq(devices.userId, user.id),
+          eq(devices.identifier, device.identifier),
+          // Not one that began on this device meanwhile, nor one that has been revoked.
+          eq(devices.sessionId, device.sessionId),
+          sql`${currentStamp} = ${newStamp}`,
+        ),
+      ),
+    database
+      .delete(devices)
+      .where(and(eq(devices.userId, user.id), ne(devices.securityStamp, currentStamp))),
+  ] as const;
 }

@@ -11,6 +11,7 @@ import {
   masterPasswordAuthentication,
   masterPasswordUnlock,
   name,
+  passwordHint,
   userAsymmetricKeys,
 } from "./account-data";
 
@@ -37,7 +38,7 @@ export const clickedRequest = z.object({ email, emailVerificationToken: z.string
 export const finishRequest = z
   .object({
     ...clickedRequest.shape,
-    masterPasswordHint: z.string().trim().max(50).nullish(),
+    masterPasswordHint: passwordHint.nullish(),
     masterPasswordAuthentication,
     masterPasswordUnlock,
     accountKeys: accountKeys.nullish(),

@@ -1,17 +1,11 @@
 import { and, eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
-import type { z } from "zod";
 import { hashPassword } from "../auth/password-hash";
-import { confirmPassword } from "../auth/passwords";
 import { revised } from "../db/revision";
 import { type User, users } from "../db/schema";
 import { ProtocolError } from "../http/protocol-error";
-import {
-  findMismatch,
-  type Kdf,
-  type MasterPasswordUnlock,
-  type masterPasswordAuthentication,
-} from "./account-data";
+import type { Kdf } from "./account-data";
+import { checkRewrapping, expectStored, type Rewrapping, storeRewrapping } from "./master-password";
 
 /**
  * What our web gives new accounts: NEW_ACCOUNT_KDF in packages/crypto, which the server must not
@@ -30,53 +24,17 @@ export async function findKdf(db: D1Database, email: string): Promise<Kdf> {
   return user?.unlock.kdf ?? UNKNOWN_EMAIL_KDF;
 }
 
-interface KdfChange {
-  masterPasswordHash: string;
-  authenticationData: z.infer<typeof masterPasswordAuthentication>;
-  unlockData: MasterPasswordUnlock;
-}
-
-/**
- * The same master password under another KDF: another client hash, and the same user key wrapped
- * anew. The security stamp stays, so no session ends.
- */
+/** The same master password under another KDF. The security stamp stays, so no session ends. */
 export async function changeKdf(
   env: Env,
   user: User,
   address: string,
-  { masterPasswordHash, authenticationData, unlockData }: KdfChange,
+  change: Rewrapping,
 ): Promise<void> {
-  await confirmPassword(env, user, { clientHash: masterPasswordHash, address });
-  const mismatch = findMismatch(authenticationData, unlockData, user.email);
-  if (mismatch) throw new ProtocolError(mismatch);
-  const knownKeyId = user.masterPasswordUnlock.containedKeyId;
-  // Another key would make the whole vault unreadable. Older clients do not send the id.
-  if (knownKeyId && unlockData.containedKeyId && unlockData.containedKeyId !== knownKeyId) {
-    throw new ProtocolError("Invalid user key sent in master-password unlock data.");
-  }
-
-  const updated = await drizzle(env.DB)
-    .update(users)
-    .set({
-      ...(await hashPassword(authenticationData.masterPasswordAuthenticationHash)),
-      masterPasswordUnlock: {
-        ...unlockData,
-        containedKeyId: unlockData.containedKeyId || knownKeyId,
-      },
-      ...revised(),
-    })
-    .where(
-      and(
-        eq(users.id, user.id),
-        // Unless the password, or the id of the key, has been changed since they were read.
-        eq(users.passwordHash, user.passwordHash),
-        sql`json_extract(${users.masterPasswordUnlock}, '$.containedKeyId') IS ${knownKeyId ?? null}`,
-      ),
-    )
-    .returning({ id: users.id });
-  if (updated.length === 0) {
-    throw new ProtocolError("The account has been changed at the same time. Try again");
-  }
+  await checkRewrapping(env, user, address, change);
+  const { authenticationData, unlockData } = change;
+  const passwordHash = await hashPassword(authenticationData.masterPasswordAuthenticationHash);
+  expectStored(await storeRewrapping(drizzle(env.DB), user, passwordHash, unlockData));
 }
 
 /**
