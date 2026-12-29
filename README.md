@@ -65,9 +65,9 @@ and commit the new migration. Migrations only ever add; never edit one that is a
 ## The server secret
 
 `AUTH_SECRET` is a random string of at least 32 characters. The keys that sign session tokens and
-encrypt TOTP secrets, recovery codes and API keys come from it, and the one that hides who is in the table of
-counted attempts. There is no default: without it, or with a shorter one, the server refuses every
-sign-in and registration with an internal error and names `AUTH_SECRET` in the console. It is a
+encrypt TOTP secrets, recovery codes and API keys come from it, and the one that hides who is in the
+table of counted attempts. There is no default: without it, or with a shorter one, the server refuses
+every sign-in and registration with an internal error and names `AUTH_SECRET` in the console. It is a
 Worker secret and not a row in the database, so that a stolen backup is not enough to forge a token
 or to make TOTP codes. Keep a copy of it outside Cloudflare, apart from the backups: without it
 nobody can sign in with a TOTP code. Locally it is in `apps/web/.dev.vars`. On staging, set it once,

@@ -86,6 +86,27 @@ describe("the API key", () => {
     expect(await view(access_token)).toBe(apiKey);
   });
 
+  it.each(["api-key", "rotate-api-key"])(
+    "is refused by %s when the account is deleted while the request is under way",
+    async (path) => {
+      await register();
+      const web = await openWeb();
+      // Stands in for a deletion on another device: it comes after the session has been checked, when
+      // the attempt at the password is counted.
+      await env.DB.prepare(
+        "CREATE TRIGGER deletion AFTER UPDATE ON attempts BEGIN DELETE FROM users; END",
+      ).run();
+      try {
+        const response = await callApi(`/api/accounts/${path}`, web, confirmed);
+
+        expect(response.status).toBe(401);
+        expect(await messageOf(response)).toBe("Unauthorized");
+      } finally {
+        await env.DB.prepare("DROP TRIGGER deletion").run();
+      }
+    },
+  );
+
   it("is one when it is viewed for the first time twice at once", async () => {
     await register();
     const web = await openWeb();

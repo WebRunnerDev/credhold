@@ -1,7 +1,8 @@
-import { type Context, Hono } from "hono";
+import { Hono } from "hono";
 import { z } from "zod";
 import { readApiKey, rotateApiKey } from "../auth/api-key";
-import { type Confirmation, confirmPassword } from "../auth/passwords";
+import { readConfirmation } from "../auth/confirmation";
+import { confirmPassword } from "../auth/passwords";
 import { revokeAllSessions } from "../auth/sessions";
 import { signedIn } from "../auth/signed-in";
 import type { User } from "../db/schema";
@@ -51,17 +52,6 @@ accounts.get("/keys", signedIn, (c) => {
 
 /** In milliseconds. Clients ask for it before a sync, to skip one that would bring nothing new. */
 accounts.get("/revision-date", signedIn, (c) => c.json(c.var.session.user.revisedAt.getTime()));
-
-const confirmationRequest = z.object({ masterPasswordHash: z.string() });
-
-/**
- * The master password that the user confirms an action with. Clients can send a one-time code in its
- * place, but only for an account without a master password, and there are none here.
- */
-async function readConfirmation(c: Context): Promise<Confirmation> {
-  const { masterPasswordHash } = await readBody(c, confirmationRequest);
-  return { clientHash: masterPasswordHash, address: clientAddress(c) };
-}
 
 accounts.post("/verify-password", signedIn, smallBody, async (c) => {
   await confirmPassword(c.env, c.var.session.user, await readConfirmation(c));
@@ -118,9 +108,7 @@ accounts.post("/password", signedIn, smallBody, async (c) => {
 });
 
 accounts.delete("/", signedIn, smallBody, async (c) => {
-  const { user } = c.var.session;
-  await confirmPassword(c.env, user, await readConfirmation(c));
-  await deleteAccount(c.env.DB, user);
+  await deleteAccount(c.env, c.var.session.user, await readConfirmation(c));
   return c.body(null, 200);
 });
 

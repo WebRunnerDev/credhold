@@ -17,6 +17,9 @@ const columnsFor = async (env: Env, userId: string, apiKey: string) => ({
   apiKeyHash: await hashToken(apiKey),
 });
 
+/** The account can be deleted between the check of the session and the write. */
+const accountIsGone = () => new ProtocolError("Unauthorized", 401);
+
 /** Made when it is first asked for. */
 export async function readApiKey(
   env: Env,
@@ -36,6 +39,7 @@ export async function readApiKey(
     .where(eq(users.id, user.id))
     .returning({ apiKey: sql<string>`${users.apiKey}` })
     .get();
+  if (!stored) throw accountIsGone();
   return unseal(env, "API key", user.id, stored.apiKey);
 }
 
@@ -47,10 +51,13 @@ export async function rotateApiKey(
 ): Promise<string> {
   await confirmPassword(env, user, confirmation);
   const apiKey = randomSecret();
-  await drizzle(env.DB)
+  const stored = await drizzle(env.DB)
     .update(users)
     .set(await columnsFor(env, user.id, apiKey))
-    .where(eq(users.id, user.id));
+    .where(eq(users.id, user.id))
+    .returning({ id: users.id })
+    .get();
+  if (!stored) throw accountIsGone();
   return apiKey;
 }
 

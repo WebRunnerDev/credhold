@@ -12,8 +12,9 @@ import { hashToken } from "./token-hash";
 // master password, lives as long as its refresh token is used, and ends when it is revoked, when the
 // user signs in on that device again, or when the security stamp of the account changes. One that
 // begins with the API key has no refresh token: the client signs in with the key again, and that goes
-// on with the same session. It also ends when the user gets another key. The claims and lifetimes follow Vaultwarden 1.38.0 (src/auth.rs), https://github.com/dani-garcia/vaultwarden,
-// licensed under AGPL-3.0.
+// on with the same session. It also ends when the user gets another key. The claims and lifetimes
+// follow Vaultwarden 1.38.0 (src/auth.rs), https://github.com/dani-garcia/vaultwarden, licensed under
+// AGPL-3.0.
 
 /** The session token is `access_token` in the protocol; an "access token" is of a machine account. */
 const SESSION_TOKEN_LIFETIME_S = 2 * 60 * 60;
