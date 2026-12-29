@@ -1,0 +1,19 @@
+# Temporary: runs the workflow from this branch, before it can be started by hand. Not for main.
+name: SDK live tests (trial)
+
+on:
+  push:
+    branches: [feat/TASK-15-sdk-tests-by-address]
+    paths: [.github/workflows/sdk-live-tests-trial.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  vaultwarden:
+    uses: ./.github/workflows/sdk-live-tests.yml
+  # Nothing listens there, so this one has to fail: it shows that the address of the input is used.
+  closed-port:
+    uses: ./.github/workflows/sdk-live-tests.yml
+    with:
+      server_url: http://127.0.0.1:9
