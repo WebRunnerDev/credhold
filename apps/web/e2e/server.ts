@@ -30,6 +30,11 @@ export function startServer(vars: Record<string, string> = {}) {
       const { DB } = await harness.getWorker<Env>().getEnv();
       await DB.prepare("INSERT INTO email_allowlist VALUES (?)").bind(email).run();
     },
+    /** Makes the server ask for a code at sign-in. Which one does not matter: nobody enters it. */
+    async turnTotpOn(email: string) {
+      const { DB } = await harness.getWorker<Env>().getEnv();
+      await DB.prepare("UPDATE users SET totp_secret = 'sealed' WHERE email = ?").bind(email).run();
+    },
   };
 }
 
@@ -52,7 +57,10 @@ const UNKNOWN_BROWSER = 14;
 /** A client on a device of its own, unless told which. */
 export const newClient = (
   serverUrl: string,
-  { store = new MemoryStore(), deviceId = crypto.randomUUID() } = {},
+  {
+    store = new MemoryStore(),
+    deviceId = crypto.randomUUID(),
+  }: { store?: SessionStore; deviceId?: string } = {},
 ) =>
   new VaultClient({
     serverUrl,

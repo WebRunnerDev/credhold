@@ -1,5 +1,6 @@
 import { type EncryptedFolder, loadCrypto, RecordType, type VaultRecord } from "@credhold/crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { SavedSession } from "../src/vault-client/session";
 import { MemoryStore, newClient, startServer } from "./server";
 import { holdNext, startSecond } from "./slow-network";
 
@@ -23,6 +24,14 @@ async function signedInClient() {
   await client.register({ email, masterPassword });
   await client.signIn({ email, masterPassword });
   return { client, store, deviceId };
+}
+
+/** Replaces the saved session token with one that is to the server the same as an expired one. */
+function expireSessionToken(store: MemoryStore): SavedSession {
+  if (!store.saved) throw new Error("Nobody is signed in");
+  const { sessionToken } = store.saved;
+  store.saved = { ...store.saved, sessionToken: `${sessionToken.slice(0, -8)}AAAAAAAA` };
+  return store.saved;
 }
 
 const askServer = async (path: string, body?: object, sessionToken?: string) => {
@@ -123,6 +132,7 @@ describe("the keys", () => {
   it("are not saved: the next visit takes up the session, and the vault is locked", async () => {
     const { store } = await signedInClient();
     expect(store.saved).toEqual({
+      email,
       sessionToken: expect.any(String),
       refreshToken: expect.any(String),
     });
@@ -162,18 +172,15 @@ describe("the session", () => {
 
   it("goes on with a new session token when the server refuses the old one", async () => {
     const { store } = await signedInClient();
-    const { sessionToken, refreshToken } = store.saved ?? { sessionToken: "", refreshToken: "" };
-    // To the server it is the same as one that has expired.
-    const refused = `${sessionToken.slice(0, -8)}AAAAAAAA`;
-    store.saved = { sessionToken: refused, refreshToken };
+    const { sessionToken: refused, refreshToken } = expireSessionToken(store);
     const nextVisit = newClient(server.url(), { store });
     await nextVisit.restore();
 
     expect(await nextVisit.unlock(masterPassword)).toMatchObject({ email });
 
-    expect(store.saved.refreshToken).toBe(refreshToken);
-    expect(store.saved.sessionToken).not.toBe(refused);
-    await askServer("/api/sync", undefined, store.saved.sessionToken);
+    expect(store.saved?.refreshToken).toBe(refreshToken);
+    expect(store.saved?.sessionToken).not.toBe(refused);
+    await askServer("/api/sync", undefined, store.saved?.sessionToken);
   });
 
   it("ends, with the keys, when the same device signs in anew", async () => {
@@ -209,6 +216,120 @@ describe("the session", () => {
     expect(offline.state).toBe("locked");
     expect(store.saved).toEqual(saved);
   });
+});
+
+describe("signing out", () => {
+  const isRefused = async (saved: SavedSession | null) => {
+    const headers = { Authorization: `Bearer ${saved?.sessionToken}` };
+    return (await fetch(`${server.url()}/api/sync`, { headers })).status === 401;
+  };
+
+  it("wipes the keys and the saved session, and ends it on the server", async () => {
+    const { client, store } = await signedInClient();
+    const { saved } = store;
+
+    const signingOut = client.signOut();
+    expect(client.state).toBe("signed-out");
+    await signingOut;
+
+    expect(store.saved).toBeNull();
+    expect(await isRefused(saved)).toBe(true);
+    await expect(client.sync()).rejects.toMatchObject({ code: "signed-out" });
+    expect(await client.signIn({ email, masterPassword })).toMatchObject({ email });
+  });
+
+  it("ends a session whose session token has expired", async () => {
+    const { store, deviceId } = await signedInClient();
+    const { refreshToken } = expireSessionToken(store);
+    const nextVisit = newClient(server.url(), { store, deviceId });
+    await nextVisit.restore();
+
+    await nextVisit.signOut();
+
+    const response = await fetch(`${server.url()}/identity/connect/token`, {
+      method: "POST",
+      body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: refreshToken }),
+    });
+    expect(response.status).toBe(400);
+    expect(store.saved).toBeNull();
+  });
+
+  it("without a network still forgets the session here, and says that the server was not told", async () => {
+    const { store } = await signedInClient();
+    const offline = newClient("http://127.0.0.1:9", { store });
+    await offline.restore();
+
+    await expect(offline.signOut()).rejects.toMatchObject({ code: "network" });
+
+    expect(offline.state).toBe("signed-out");
+    expect(store.saved).toBeNull();
+  });
+
+  it("keeps an unlock that is under way from opening the vault", async () => {
+    const { client } = await signedInClient();
+    const answer = holdNext("/api/sync", "answer");
+    const unlocking = expect(client.unlock(masterPassword)).rejects.toMatchObject({
+      code: "signed-out",
+    });
+    await answer.reached;
+
+    await client.signOut();
+    answer.release();
+    await unlocking;
+
+    expect(client.state).toBe("signed-out");
+  });
+
+  it("leaves the session that another tab has begun meanwhile", async () => {
+    const { client, store, deviceId } = await signedInClient();
+    const otherTab = newClient(server.url(), { store, deviceId });
+    await otherTab.signIn({ email, masterPassword });
+    const { saved } = store;
+
+    await client.signOut();
+
+    expect(store.saved).toEqual(saved);
+    expect(await otherTab.sync()).toMatchObject({ email });
+  });
+});
+
+describe("the store that several tabs share", () => {
+  it("tells whether it still has the session of this client", async () => {
+    const { client, store, deviceId } = await signedInClient();
+    expect(await client.isCurrent()).toBe(true);
+
+    await newClient(server.url(), { store, deviceId }).signIn({ email, masterPassword });
+    expect(await client.isCurrent()).toBe(false);
+
+    expect(await client.restore()).toBe(true);
+    expect(await client.isCurrent()).toBe(true);
+    expect(client.state).toBe("locked");
+  });
+
+  it("takes the session and the keys away once another tab has signed out", async () => {
+    const { client, store } = await signedInClient();
+    store.saved = null;
+    expect(await client.isCurrent()).toBe(false);
+
+    expect(await client.restore()).toBe(false);
+
+    expect(client.state).toBe("signed-out");
+    expect(await client.isCurrent()).toBe(true);
+  });
+});
+
+it("says that an account wants a second factor, which is not a wrong password", async () => {
+  await signedInClient();
+  await server.turnTotpOn(email);
+  const client = newClient(server.url());
+
+  await expect(client.signIn({ email, masterPassword })).rejects.toMatchObject({
+    code: "second-factor-required",
+  });
+  await expect(client.signIn({ email, masterPassword: "not it" })).rejects.toMatchObject({
+    code: "wrong-email-or-password",
+  });
+  expect(client.state).toBe("signed-out");
 });
 
 describe("calls that overlap", () => {
