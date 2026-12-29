@@ -8,7 +8,8 @@ import { ProtocolError } from "../http/protocol-error";
 // not exist. A list of ids, and the folder of a record that is saved, tell the two apart: what does not
 // exist is passed over, since a client may not have synced since it was deleted, and what is another
 // user's refuses the request. That gives away only that an id is in use, and ids are random UUIDs, so
-// nobody can find one by guessing.
+// nobody can find one by guessing. Only an import does not refuse another user's folder: it makes a new
+// one for any folder id that is not the user's own (see import.ts).
 
 /** Only the length of an id, so that "/organization-details" and the like stay unknown paths. */
 export const ID_PATH = "/:id{[0-9a-f-]{36}}";

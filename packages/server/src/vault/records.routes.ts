@@ -1,12 +1,12 @@
-import { type Context, Hono } from "hono";
+import { type Context, Hono, type MiddlewareHandler } from "hono";
 import { z } from "zod";
 import { signedIn } from "../auth/signed-in";
 import type { User } from "../db/schema";
 import { limitBody, readBody } from "../http/body";
+import { ProtocolError } from "../http/protocol-error";
 import { MAX_CONTENT_BODY_BYTES, MAX_IMPORT_BODY_BYTES } from "./content";
 import { ID_PATH, MAX_IDS_BODY_BYTES } from "./ids";
 import { importVault } from "./import";
-import { nameFaultyItem } from "./import-faults";
 import { importRequest, readImportRequest } from "./import-request";
 import { recordAnswer } from "./record-answer";
 import { folderId, readRecordRequest, recordRequest } from "./record-request";
@@ -23,6 +23,31 @@ const readRequest = async (c: Context, user: User) =>
   readRecordRequest(await readBody(c, recordRequest), user);
 
 const recordBody = limitBody(MAX_CONTENT_BODY_BYTES, 400);
+
+const LIST_NAMES: Record<string, string> = { ciphers: "Ciphers", folders: "Folders" };
+
+/** The name of the item as the clients read it, such as "Ciphers[3]". */
+function itemName([list, index]: readonly PropertyKey[]): string | undefined {
+  const name = LIST_NAMES[String(list)];
+  return name && typeof index === "number" ? `${name}[${index}]` : undefined;
+}
+
+/**
+ * Has the errors of an import name the record or the folder they are about. The web and the CLI look
+ * it up in what they import and show its name with the message (`handleServerError` in
+ * libs/importer/src/services/import.service.ts of bitwarden/clients). They crash on the "" that our
+ * other errors have for a key, so an error about no item in particular has no keys at all.
+ */
+const nameFaultyItem: MiddlewareHandler = async (c, next) => {
+  await next();
+  if (!c.error) return;
+  const body = await c.res.json<{ message: string }>();
+  const item = c.error instanceof ProtocolError ? itemName(c.error.path) : undefined;
+  c.res = Response.json(
+    { ...body, validationErrors: item ? { [item]: [body.message] } : null },
+    { status: c.res.status },
+  );
+};
 
 export const recordsApi = new Hono<{ Bindings: Env }>();
 
