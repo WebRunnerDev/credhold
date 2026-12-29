@@ -24,7 +24,7 @@ export function wipeBetween({ fromLocation, toLocation, pathChanged }: Navigatio
 }
 
 /** The animations of base.css that open a page. */
-const OPENING = new Set(["plate", "uncover", "appear"]);
+const OPENING = new Set(["plate", "uncover", "appear", "unlock"]);
 
 function finishOpening() {
   for (const animation of document.getAnimations()) {

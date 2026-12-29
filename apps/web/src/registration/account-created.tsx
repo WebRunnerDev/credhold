@@ -1,10 +1,13 @@
+import { Link } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { Alert } from "../components/ui/alert";
+import { Button } from "../components/ui/button";
 import { useText } from "../shell/preferences";
 
-/** Says how to use the account. The site itself cannot open a vault yet. */
+/** Says how to use the account. The site itself does not show records yet. */
 export function AccountCreated({ email }: { email: string }) {
-  const { created } = useText().registration;
+  const { registration, access } = useText();
+  const { created } = registration;
   const result = useRef<HTMLDivElement>(null);
   // The form is gone, and the keyboard and a screen reader go on from here.
   useEffect(() => {
@@ -19,6 +22,9 @@ export function AccountCreated({ email }: { email: string }) {
       <Alert variant="success" ref={result} tabIndex={-1}>
         <p>{created.details(email)}</p>
       </Alert>
+      <Button asChild className="min-h-zsd-control-height-touch justify-self-start px-zsd-xl">
+        <Link to="/sign-in">{access.signIn}</Link>
+      </Button>
       <section className="grid gap-zsd-lg">
         <h2 className="font-zsd-headline-md text-zsd-headline-md">{created.howTo}</h2>
         <p>{created.notHere}</p>

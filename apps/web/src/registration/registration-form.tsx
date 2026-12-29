@@ -2,18 +2,17 @@ import Eye from "lucide-react/icons/eye";
 import EyeOff from "lucide-react/icons/eye-off";
 import { type SubmitEvent, useEffect, useEffectEvent, useRef, useState } from "react";
 import { Alert } from "../components/ui/alert";
-import { Button } from "../components/ui/button";
-import { ChangingLabel } from "../components/ui/changing-label";
 import { CheckboxField } from "../components/ui/checkbox-field";
+import { FailureAlert } from "../components/ui/failure-alert";
 import { Icon } from "../components/ui/icon";
 import { IconButton } from "../components/ui/icon-button";
-import { SECRET_INPUT, TextField } from "../components/ui/text-field";
-import { animate } from "../lib/motion";
+import { SubmitButton } from "../components/ui/submit-button";
+import { SECRET_FIELD, TextField } from "../components/ui/text-field";
+import { useShownOutcome } from "../lib/shown-outcome";
 import { useText } from "../shell/preferences";
 import { lengthOf } from "../vault-client/new-password";
 import type { FormValues } from "./check-form";
 import { isAboutEmail } from "./failure";
-import { FailureAlert } from "./failure-alert";
 import type { useRegistration } from "./use-registration";
 
 const ALERT_ID = "registration-failure";
@@ -36,11 +35,9 @@ export function RegistrationForm({ work }: { work: ReturnType<typeof useRegistra
   const { faults, failure } = outcome;
   const form = useRef<HTMLFormElement>(null);
   const submitButton = useRef<HTMLButtonElement>(null);
-  const [isLoaded, setLoaded] = useState(false);
   const [isRevealed, setRevealed] = useState(false);
   const [shortLength, setShortLength] = useState(0);
-  useEffect(() => setLoaded(true), []);
-  useShownOutcome(form, attempts);
+  useShownOutcome(form, attempts, ALERT_ID);
 
   const judgeForm = useEffectEvent(() => {
     if (form.current) judge(readForm(form.current));
@@ -67,16 +64,11 @@ export function RegistrationForm({ work }: { work: ReturnType<typeof useRegistra
   };
 
   const isBusy = progress !== undefined;
-  const label = progress ? text[progress] : text.create;
   const isEmailRefused = isAboutEmail(failure);
   const secret = {
     type: isRevealed ? "text" : "password",
     autoComplete: "new-password",
-    // A revealed password is a text to the browser, and some send texts away to check the spelling.
-    spellCheck: false,
-    autoCapitalize: "none",
-    autoCorrect: "off",
-    className: SECRET_INPUT,
+    ...SECRET_FIELD,
     readOnly: isBusy,
     required: true,
   };
@@ -99,7 +91,13 @@ export function RegistrationForm({ work }: { work: ReturnType<typeof useRegistra
       data-quiet
       className="grid w-full max-w-(--zsd-x-zsd-layout-form-max) gap-zsd-xl"
     >
-      {failure && <FailureAlert id={ALERT_ID} failure={failure} canRetry={!isEmailRefused} />}
+      {failure && (
+        <FailureAlert
+          id={ALERT_ID}
+          text={text.failures[failure]}
+          retry={!isEmailRefused && text.retry}
+        />
+      )}
       <div className="grid gap-zsd-lg">
         <TextField
           id="email"
@@ -160,33 +158,11 @@ export function RegistrationForm({ work }: { work: ReturnType<typeof useRegistra
           error={faults.isWarningConfirmed && text.faults.isWarningConfirmed}
         />
       </div>
-      <Button
+      <SubmitButton
         ref={submitButton}
-        // Until then the browser would send the form itself, which reloads the page.
-        type={isLoaded ? "submit" : "button"}
-        aria-disabled={isBusy}
-        className="min-h-zsd-control-height-touch"
-      >
-        <ChangingLabel labels={[text.create, text.loading, text.creating]} shown={label} />
-      </Button>
-      <p role="status" className="sr-only">
-        {isBusy && label}
-      </p>
+        labels={[text.create, text.loading, text.creating]}
+        progress={progress && text[progress]}
+      />
     </form>
   );
-}
-
-/** After an attempt that failed, takes the user to the reason, and moves what has to be corrected. */
-function useShownOutcome(form: { current: HTMLFormElement | null }, attempts: number) {
-  useEffect(() => {
-    if (attempts === 0 || !form.current) return;
-    const alert = document.getElementById(ALERT_ID);
-    const invalid = form.current.querySelector<HTMLElement>("[aria-invalid=true]");
-    alert?.scrollIntoView({ block: "nearest" });
-    const target = invalid ?? alert?.querySelector("button");
-    target?.focus({ preventScroll: Boolean(alert) });
-    for (const element of form.current.querySelectorAll("[aria-invalid=true], [data-error]")) {
-      animate(element, [{ transform: "translateX(-6px)" }, { transform: "none" }], "base");
-    }
-  }, [form, attempts]);
 }
