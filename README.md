@@ -8,8 +8,8 @@ English, and answers the server paths; a database; a log of the paths that clien
 server does not have; and the checks below. By the Bitwarden protocol the server does registration,
 sign-in with the master password or the API key, sessions, TOTP, sync, records (create, read, change)
 and folders, and with the account: the profile, a change of the master password or the KDF, signing
-out on every device, showing and replacing the API key, and deletion. The web has no pages for any of
-this yet, and records cannot be deleted yet.
+out on every device, showing and replacing the API key, and deletion. Of all this the web has a page
+for registration only, and records cannot be deleted yet.
 
 ## Layout
 
@@ -20,7 +20,7 @@ this yet, and records cannot be deleted yet.
 | `packages/server` | The server (Hono), its database schema and migrations; [where new code goes](AGENTS.md#server-code) |
 | `packages/design` | The values of `DESIGN.md` as a Tailwind theme, the fonts, and the check that code keeps to them |
 | `packages/api` | Schemas and types of the Credhold API |
-| `packages/crypto` | The only place allowed to use the vault encryption SDK; it creates and opens accounts, and encrypts records and folders |
+| `packages/crypto` | The only place allowed to use the vault encryption SDK; it creates and opens accounts, encrypts records and folders, and scores passwords |
 | `packages/sdk-live-tests` | Runs the live tests of the Bitwarden SDK against a server by its address, see [below](#tests-of-the-bitwarden-sdk) |
 
 Domain terms are in [`CONTEXT.md`](CONTEXT.md), design decisions in [`docs/adr`](docs/adr) (both in
@@ -137,6 +137,9 @@ bun run deploy:config staging   # after a build
 bun run wrangler d1 execute DB --remote --config dist/server/wrangler.staging.json \
   --command "INSERT INTO email_allowlist (email) VALUES ('alice@example.com')"
 ```
+
+The page is `/register`. It takes a master password of at least 12 characters with a zxcvbn score of 3
+or 4, which the browser works out by itself: the server never sees the password and cannot check it.
 
 No email is sent: the first step of registration returns the token at once.
 

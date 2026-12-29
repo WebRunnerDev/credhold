@@ -2,6 +2,7 @@ import { Link, type LinkProps, useLocation } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
 import House from "lucide-react/icons/house";
 import Scale from "lucide-react/icons/scale";
+import UserPlus from "lucide-react/icons/user-plus";
 import { type MouseEvent, useLayoutEffect, useRef } from "react";
 import { Icon } from "../components/ui/icon";
 import type { Dictionary } from "../i18n/dictionaries";
@@ -16,6 +17,7 @@ interface Item {
 
 const ITEMS: Item[] = [
   { to: "/", icon: House, label: ({ pages }) => pages.home.title },
+  { to: "/register", icon: UserPlus, label: ({ registration }) => registration.title },
   { to: "/licenses", icon: Scale, label: ({ pages }) => pages.licenses.title },
 ];
 
