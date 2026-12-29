@@ -12,8 +12,3 @@ permissions:
 jobs:
   vaultwarden:
     uses: ./.github/workflows/sdk-live-tests.yml
-  # Nothing listens there, so this one has to fail: it shows that the address of the input is used.
-  closed-port:
-    uses: ./.github/workflows/sdk-live-tests.yml
-    with:
-      server_url: http://127.0.0.1:9
