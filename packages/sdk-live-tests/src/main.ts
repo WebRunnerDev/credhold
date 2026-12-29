@@ -37,7 +37,10 @@ async function testAccount(
     clientVersion: CLIENT_VERSION,
   });
   const missing = leftOut(vault);
-  const notes = [missing && `not imported: ${missing}`, !tests.length && "no test ran, see the log"];
+  const notes = [
+    missing && `not imported: ${missing}`,
+    !tests.length && "no test ran, see the log",
+  ];
   return {
     status: didPass(tests) ? "passed" : "failed",
     note: notes.filter(Boolean).join("; "),

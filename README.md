@@ -20,6 +20,7 @@ have, and the checks below.
 | `packages/design` | The values of `DESIGN.md` as a Tailwind theme, the fonts, and the check that code keeps to them |
 | `packages/api` | Schemas and types of the Credhold API |
 | `packages/crypto` | The only place allowed to use the vault encryption SDK; it creates and opens accounts, and encrypts records and folders |
+| `packages/sdk-live-tests` | Runs the live tests of the Bitwarden SDK against a server by its address, see [below](#tests-of-the-bitwarden-sdk) |
 
 Domain terms are in [`CONTEXT.md`](CONTEXT.md), design decisions in [`docs/adr`](docs/adr) (both in
 Russian).
@@ -169,6 +170,27 @@ bun run deploy:config staging   # after a build
 bun run wrangler d1 execute DB --remote --config dist/server/wrangler.staging.json \
   --command "SELECT * FROM unknown_paths ORDER BY last_seen_at DESC"
 ```
+
+## Tests of the Bitwarden SDK
+
+The [`SDK live tests`](.github/workflows/sdk-live-tests.yml) workflow runs the tests that the Bitwarden
+SDK has for real servers (`*.live.test.ts` in `e2e/wasm` of
+[sdk-internal](https://github.com/bitwarden/sdk-internal)). Start it by hand with the address of a
+server, or with no address to test a Vaultwarden that it starts itself. Another workflow can call it.
+
+- The tests come from the commit that the SDK pinned in `packages/crypto` was built from. The run fails
+  if the two differ.
+- The accounts are the test vectors of the same commit, with a master password. Each one is registered
+  under a new email, and its vault is imported. Attachments and Sends are not: an import has none.
+- **The accounts stay on the server, and their passwords are public.** Never give it the address of a
+  server with real data.
+- The emails are `sdk-tests-<tag>-<vector>@example.com`. The tag is random unless `account_tag` sets
+  it, which lets you add the emails to an allowlist first.
+- The server must take registrations without a confirmation by mail, and at least 12 requests to
+  register and 15 sign-ins in half a minute.
+
+To run it without the workflow, start it with `SERVER_URL` and with `SDK_CHECKOUT`, the full path of a
+checkout of `sdk-internal` at that commit: `bun run --cwd packages/sdk-live-tests start`.
 
 ## Deployment
 
