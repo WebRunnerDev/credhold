@@ -38,8 +38,13 @@ export function readImportRequest(request: z.infer<typeof importRequest>, user: 
       content: readFolderRequest(folder),
     })),
     records: eachItem("ciphers", request.ciphers, (record, index) => {
-      const { type, content, favorite = false } = readRecordRequest(record, user);
-      return { type, content, favorite, folder: folderOf.get(index) };
+      const {
+        type,
+        content,
+        favorite = false,
+        archivedAt = null,
+      } = readRecordRequest(record, user);
+      return { type, content, favorite, archivedAt, folder: folderOf.get(index) };
     }),
   };
 }

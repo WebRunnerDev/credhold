@@ -322,14 +322,6 @@ describe("fields", () => {
     expect(created).toEqual({ ...plain, id: created.id });
     expect(created.id).not.toBe(claimed.id);
   });
-
-  it("of the archive are answered as not set", async () => {
-    const archivedDate = "2027-01-10T12:00:00.000Z";
-
-    const created = await succeed(send("POST", "/api/ciphers", { ...login, archivedDate }));
-
-    expect(created).toMatchObject({ archivedDate: null });
-  });
 });
 
 describe("a record is refused", () => {

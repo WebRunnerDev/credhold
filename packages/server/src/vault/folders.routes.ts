@@ -1,5 +1,4 @@
 import { type Context, Hono } from "hono";
-import { z } from "zod";
 import { signedIn } from "../auth/signed-in";
 import { limitBody, readBody } from "../http/body";
 import { MAX_CONTENT_BODY_BYTES } from "./content";
@@ -13,7 +12,7 @@ import {
   listFolders,
   readFolder,
 } from "./folders";
-import { ID_PATH, MAX_IDS_BODY_BYTES } from "./ids";
+import { ID_PATH, idsRequest, MAX_IDS_BODY_BYTES } from "./ids";
 
 // The answers follow Vaultwarden 1.38.0 (src/api/core/folders.rs, src/db/models/folder.rs),
 // https://github.com/dani-garcia/vaultwarden, licensed under AGPL-3.0.
@@ -49,11 +48,9 @@ foldersApi.delete(ID_PATH, signedIn, async (c) => {
   return c.body(null, 200);
 });
 
-const deletionRequest = z.object({ ids: z.array(z.string()) });
-
 /** Not in Vaultwarden: the web and the desktop app delete several folders at once by it. */
 foldersApi.delete("/", signedIn, limitBody(MAX_IDS_BODY_BYTES, 400), async (c) => {
-  const { ids } = await readBody(c, deletionRequest);
+  const { ids } = await readBody(c, idsRequest);
   await deleteFolders(c.env.DB, c.var.session.user, ids);
   return c.body(null, 200);
 });

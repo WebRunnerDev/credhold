@@ -21,6 +21,8 @@ export interface VaultImport {
     type: number;
     content: RecordContent;
     favorite: boolean;
+    /** Null for a record that is not in the archive. */
+    archivedAt: Date | null;
     /** The position of its folder among `folders`, if it goes in one. */
     folder?: number;
   }[];
@@ -74,10 +76,11 @@ export async function importVault(
     createdAt: revision.revisedAt,
     ...revision,
   }));
-  const preferences = wantedRecords.map(({ favorite, folder }, index) => [
+  const preferences = wantedRecords.map(({ favorite, archivedAt, folder }, index) => [
     newRecords[index]?.id,
     folder === undefined ? null : folderIds[folder],
     favorite ? 1 : 0,
+    archivedAt?.getTime() ?? null,
   ]);
 
   const statements: BatchItem<"sqlite">[] = [
@@ -88,7 +91,7 @@ export async function importVault(
       select ${user.id}, value ->> 0,
         (select ${folders.id} from ${folders}
           where ${and(ownFolders(user), eq(folders.id, sql`value ->> 1`))}),
-        value ->> 2
+        value ->> 2, value ->> 3
       from json_each(${JSON.stringify(preferences)})`),
   ];
   await database.batch([

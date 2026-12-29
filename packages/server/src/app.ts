@@ -12,10 +12,12 @@ import { health } from "./system/health.routes";
 import { service } from "./system/service.routes";
 import { recordUnknownPath } from "./system/unknown-paths";
 import { foldersApi } from "./vault/folders.routes";
+import { recordStatesApi } from "./vault/record-states.routes";
 import { recordsApi } from "./vault/records.routes";
 import { sync } from "./vault/sync.routes";
 
-export const app = new Hono<{ Bindings: Env }>();
+// Not strict: the iPhone app puts a slash at the end of some paths, and the official server ignores it.
+export const app = new Hono<{ Bindings: Env }>({ strict: false });
 
 for (const prefix of PROTOCOL_PREFIXES) {
   app.use(`${prefix}/*`, officialClientCors);
@@ -30,6 +32,7 @@ app.route("/api/devices", devicesApi);
 app.route("/api/accounts", accounts);
 app.route("/api/two-factor", twoFactor);
 app.route("/api/ciphers", recordsApi);
+app.route("/api/ciphers", recordStatesApi);
 app.route("/api/folders", foldersApi);
 app.route("/", disabledFeatures);
 

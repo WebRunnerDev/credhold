@@ -23,6 +23,8 @@ export interface Preferences {
   folderId: string | null;
   /** Undefined to leave it as it is. */
   favorite?: boolean;
+  /** Null for a record that is not in the archive. Undefined to leave it as it is. */
+  archivedAt?: Date | null;
 }
 
 export type NewRecord = Pick<StoredRecord, "type" | "content"> & Preferences;
@@ -30,12 +32,14 @@ export type NewRecord = Pick<StoredRecord, "type" | "content"> & Preferences;
 /** A record as one user has it. */
 export type VaultRecord = StoredRecord & Required<Preferences>;
 
-const selectRecords = (database: DrizzleD1Database, user: User, which?: SQL) =>
+/** For a write that answers with the records as it left them: this goes last in its batch. */
+export const selectRecords = (database: DrizzleD1Database, user: User, which?: SQL) =>
   database
     .select({
       ...getTableColumns(records),
       folderId: recordPreferences.folderId,
       favorite: sql`coalesce(${recordPreferences.favorite}, 0)`.mapWith(Boolean),
+      archivedAt: recordPreferences.archivedAt,
     })
     .from(records)
     .leftJoin(
@@ -82,7 +86,7 @@ const setPreferences = (
   database: DrizzleD1Database,
   user: User,
   which: SQL | undefined,
-  { folderId, favorite }: Preferences,
+  { folderId, favorite, archivedAt }: Preferences,
 ) =>
   database
     .insert(recordPreferences)
@@ -96,13 +100,14 @@ const setPreferences = (
             .from(folders)
             .where(and(ownFolders(user), eq(folders.id, folderId ?? "")))})`.as("folder_id"),
           favorite: sql`${favorite ? 1 : 0}`.as("favorite"),
+          archivedAt: sql`${archivedAt?.getTime() ?? null}`.as("archived_at"),
         })
         .from(records)
         .where(and(ownRecords(user), which)),
     )
     .onConflictDoUpdate({
       target: [recordPreferences.userId, recordPreferences.recordId],
-      set: { folderId: sql`excluded.folder_id`, favorite },
+      set: { folderId: sql`excluded.folder_id`, favorite, archivedAt },
     });
 
 export async function createRecord(
