@@ -1,6 +1,7 @@
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { z } from "zod";
-import { confirmPassword } from "../auth/passwords";
+import { type Confirmation, confirmPassword } from "../auth/passwords";
+import { revokeAllSessions } from "../auth/sessions";
 import { signedIn } from "../auth/signed-in";
 import { limitBody, readBody } from "../http/body";
 import { clientAddress } from "../http/client-address";
@@ -48,13 +49,28 @@ accounts.get("/keys", signedIn, (c) => {
 /** In milliseconds. Clients ask for it before a sync, to skip one that would bring nothing new. */
 accounts.get("/revision-date", signedIn, (c) => c.json(c.var.session.user.revisedAt.getTime()));
 
+const confirmationRequest = z.object({ masterPasswordHash: z.string() });
+
+/**
+ * The master password that the user confirms an action with. Clients can send a one-time code in its
+ * place, but only for an account without a master password, and there are none here.
+ */
+async function readConfirmation(c: Context): Promise<Confirmation> {
+  const { masterPasswordHash } = await readBody(c, confirmationRequest);
+  return { clientHash: masterPasswordHash, address: clientAddress(c) };
+}
+
 accounts.post("/verify-password", signedIn, smallBody, async (c) => {
-  const { masterPasswordHash } = await readBody(c, z.object({ masterPasswordHash: z.string() }));
-  await confirmPassword(c.env, c.var.session.user, {
-    clientHash: masterPasswordHash,
-    address: clientAddress(c),
-  });
+  await confirmPassword(c.env, c.var.session.user, await readConfirmation(c));
   return c.json({ Object: "masterPasswordPolicy" });
+});
+
+/** Signs out everywhere, here too. */
+accounts.post("/security-stamp", signedIn, smallBody, async (c) => {
+  const { user } = c.var.session;
+  await confirmPassword(c.env, user, await readConfirmation(c));
+  await revokeAllSessions(c.env.DB, user.id);
+  return c.body(null, 200);
 });
 
 const kdfRequest = z.object({
