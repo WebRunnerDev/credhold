@@ -1,8 +1,8 @@
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EMAIL, messageOf, register } from "./accounts";
+import { EMAIL, messageOf, register, v2Registration } from "./accounts";
 import { sendAndSettle } from "./send";
-import { callApi, DEVICE, refresh, signIn } from "./sign-in";
+import { callApi, DEVICE, refresh, signIn, type Tokens } from "./sign-in";
 
 beforeEach(async () => {
   await env.DB.exec("DELETE FROM users");
@@ -48,6 +48,61 @@ describe("the known device check", () => {
 
     expect(response.status).toBe(400);
     expect(await messageOf(response)).toBeTruthy();
+  });
+});
+
+describe("signing a device out", () => {
+  const OTHER = "6a0f5a0e-2f0b-4f0e-8a53-5d8f1f0a7a11";
+  const signOut = (identifier: string, sessionToken: string) =>
+    callApi(`/api/devices/${identifier}`, sessionToken, undefined, "DELETE");
+  const isSignedIn = async ({ access_token, refresh_token }: Tokens) => {
+    const statuses = [
+      (await callApi("/api/devices", access_token)).status,
+      (await refresh(refresh_token)).status,
+    ];
+    expect([
+      [200, 200],
+      [401, 400],
+    ]).toContainEqual(statuses);
+    return statuses[0] === 200;
+  };
+
+  it("ends its session at once, and no other", async () => {
+    const own = await signIn();
+    const other = await signIn({ deviceIdentifier: OTHER });
+
+    const response = await signOut(DEVICE, own.access_token);
+
+    expect(response.status).toBe(200);
+    expect(await isSignedIn(own)).toBe(false);
+    expect(await isSignedIn(other)).toBe(true);
+  });
+
+  it("works from another device of the user", async () => {
+    const own = await signIn();
+    const other = await signIn({ deviceIdentifier: OTHER });
+
+    expect((await signOut(OTHER, own.access_token)).status).toBe(200);
+
+    expect(await isSignedIn(other)).toBe(false);
+    expect(await isSignedIn(own)).toBe(true);
+  });
+
+  it("takes a device of another user for one that does not exist", async () => {
+    const BOB = "bob@example.com";
+    await register((token) => v2Registration(token, BOB));
+    const alice = await signIn({ deviceIdentifier: OTHER });
+    const bob = await signIn({ username: BOB });
+
+    const answers = await Promise.all(
+      [OTHER, "missing"].map(async (identifier) => {
+        const response = await signOut(identifier, bob.access_token);
+        return { status: response.status, message: await messageOf(response) };
+      }),
+    );
+
+    expect(answers).toEqual(Array(2).fill({ status: 404, message: "Resource not found." }));
+    expect(await isSignedIn(alice)).toBe(true);
   });
 });
 

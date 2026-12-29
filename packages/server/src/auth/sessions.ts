@@ -191,14 +191,19 @@ export async function findSession(env: Env, sessionToken: string): Promise<Sessi
   return session ?? null;
 }
 
-/** Signs one device out: its session and refresh tokens stop working at once. */
+/**
+ * Signs one device out: its session and refresh tokens stop working at once, and it is not remembered
+ * any more. Returns whether the user had the device.
+ */
 export async function revokeSession(
   db: D1Database,
   { userId, identifier }: Pick<Device, "userId" | "identifier">,
-): Promise<void> {
-  await drizzle(db)
+): Promise<boolean> {
+  const revoked = await drizzle(db)
     .delete(devices)
-    .where(and(eq(devices.userId, userId), eq(devices.identifier, identifier)));
+    .where(and(eq(devices.userId, userId), eq(devices.identifier, identifier)))
+    .returning({ identifier: devices.identifier });
+  return revoked.length > 0;
 }
 
 /** Signs every device of the user out, even one that is signing in at this moment. */

@@ -23,7 +23,12 @@ type AccessRule =
    * that takes one, whatever its rule: see `checkFolder` in vault/records.ts. Only an import takes the
    * id of another user's folder for no id at all: see vault/import.ts.
    */
-  | "own folder";
+  | "own folder"
+  /**
+   * Needs a session, and has the id of a device in the path. Another user's device gets the same
+   * answer as one that does not exist: test/devices.test.ts.
+   */
+  | "own device";
 
 /**
  * The rule of every route, by its method and path as Hono has them. test/access-rules.test.ts fails
@@ -48,6 +53,7 @@ export const ACCESS_RULES: Record<string, AccessRule> = {
   "GET /api/sync": "signed in",
   "GET /api/settings/domains": "signed in",
   "GET /api/devices": "signed in",
+  "DELETE /api/devices/:id": "own device",
   "GET /api/accounts/profile": "signed in",
   "PUT /api/accounts/profile": "signed in",
   "POST /api/accounts/profile": "signed in",

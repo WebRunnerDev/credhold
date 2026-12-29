@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { Device } from "../db/schema";
 import { ProtocolError } from "../http/protocol-error";
 import { isKnownDevice, listDevices } from "./devices";
+import { revokeSession } from "./sessions";
 import { signedIn } from "./signed-in";
 
 // The answers follow Vaultwarden 1.38.0 (src/api/core/accounts.rs, src/db/models/device.rs),
@@ -38,4 +39,13 @@ const deviceAnswer = (device: Device) => ({
 devicesApi.get("/", signedIn, async (c) => {
   const own = await listDevices(c.env.DB, c.var.session.user);
   return c.json({ data: own.map(deviceAnswer), continuationToken: null, object: "list" });
+});
+
+// Vaultwarden does not have it. As in the official server (src/Api/Controllers/DevicesController.cs).
+// Our web ends its session by this when the user signs out.
+devicesApi.delete("/:id", signedIn, async (c) => {
+  const { user } = c.var.session;
+  const device = { userId: user.id, identifier: c.req.param("id") };
+  if (!(await revokeSession(c.env.DB, device))) throw new ProtocolError("Resource not found.", 404);
+  return c.body(null, 200);
 });
