@@ -10,7 +10,7 @@ x-zsd:
     paths:
       - docs/design/brief.md
       - docs/design/mockup.html
-    captured: 2026-12-28
+    captured: 2026-12-29
   review:
     status: draft
   intent:
@@ -81,11 +81,17 @@ x-zsd:
     viewport-min: 375px
     content-max: 1280px
     prose-max: 720px
+    guest-max: 1440px
     nav-width: 240px
     list-width: 360px
     form-max: 400px
     record-form-max: 480px
     dialog-max: 480px
+  background-field:
+    pages: { home: dominant, sign-up: sparse, others: none }
+    characters: { content: random and never user input, typography: data-lg, color: outline-variant, cell: xl }
+    plates: { size: large, color: surface-muted }
+    density: less near text
   breakpoints:
     md: 768px
     lg: 1100px
@@ -107,7 +113,7 @@ x-zsd:
     effects:
       hover: { target: control and row, effect: fill color changes, duration: fast }
       press: { target: control, effect: move-down, distance: 1px, duration: fast }
-      select: { target: row marker and navigation fill, effect: move to the new item, duration: "fast for the marker, base for the fill" }
+      select: { target: row marker and navigation marker, effect: move to the new item, duration: fast }
       create: { target: row, effect: plate crosses and uncovers, color: primary, duration: fast plus slow }
       delete: { target: row, effect: "plate covers, then the rows below close the gap", color: error, duration: fast then base }
       restore: { target: row, effect: "plate covers, then the rows below close the gap", color: primary, duration: fast then base }
@@ -117,6 +123,12 @@ x-zsd:
       generate: { target: characters, effect: "run, then stop from left to right", duration: slow }
       open-layer: { target: "dialog, menu, generator panel", effect: opens from the center line or an edge, duration: base }
       invalid: { target: field and message, effect: one sideways movement, distance: 6px, duration: base }
+      sweep: { target: main action, effect: "plate crosses on hover and on keyboard focus, and stays as the hover fill", color: primary-hover, duration: base }
+      open-page: { target: guest page, effect: "plates cross and uncover the title line by line, then the text, the action and the terminal block appear in sequence", color: on-surface, distance: 12px, duration: max }
+      wipe: { target: "window, between home and sign-up", effect: "plate covers the old page and uncovers the new one", color: outline-variant, duration: fast plus slow }
+      account-created: { target: page title, effect: plate crosses and uncovers, color: primary, duration: fast plus slow }
+      run-field: { target: background characters, effect: "run, then stop from left to right, when the page opens", duration: max }
+      touch-field: { target: background characters near the pointer, effect: change and return to their color, color: outline, duration: slow }
       unlock: { target: "navigation, list, record view", effect: "open in sequence, 80ms apart", duration: max }
   accessibility:
     target-min: "{spacing.control-height-touch}"
@@ -162,9 +174,21 @@ colors:
   on-warning: "#0D0E0C"
   success: "#35D28A"
 typography:
+  headline-2xl:
+    fontFamily: "IBM Plex Sans, system-ui, sans-serif"
+    fontSize: 100px
+    fontWeight: 600
+    lineHeight: 1
+    letterSpacing: -4px
   headline-xl:
     fontFamily: "IBM Plex Sans, system-ui, sans-serif"
-    fontSize: 48px
+    fontSize: 72px
+    fontWeight: 600
+    lineHeight: 1
+    letterSpacing: -2.5px
+  headline-xl-narrow:
+    fontFamily: "IBM Plex Sans, system-ui, sans-serif"
+    fontSize: 40px
     fontWeight: 600
     lineHeight: 1.05
     letterSpacing: -1px
@@ -312,21 +336,21 @@ components:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.on-surface-muted}"
     typography: "{typography.label-md}"
-    rounded: "{rounded.sm}"
+    rounded: "{rounded.none}"
     padding: "{spacing.md}"
     height: "{spacing.control-height}"
   nav-item-hover:
     backgroundColor: "{colors.surface-muted}"
     textColor: "{colors.on-surface}"
     typography: "{typography.label-md}"
-    rounded: "{rounded.sm}"
+    rounded: "{rounded.none}"
     padding: "{spacing.md}"
     height: "{spacing.control-height}"
   nav-item-active:
-    backgroundColor: "{colors.primary}"
-    textColor: "{colors.on-primary}"
+    backgroundColor: "{colors.surface-muted}"
+    textColor: "{colors.on-surface}"
     typography: "{typography.label-md}"
-    rounded: "{rounded.sm}"
+    rounded: "{rounded.none}"
     padding: "{spacing.md}"
     height: "{spacing.control-height}"
   secret:
@@ -393,43 +417,39 @@ components:
 
 The dark mode is primary. The light mode has the same states.
 
-### Implementation
-
-Map shadcn/ui variables with `x-zsd.implementation.shadcn-map`.
-
 ## Colors
 
-- `surface`: Use for the page, inputs, and list rows.
-- `on-surface`: Use for primary text and for underlined text links.
-- `surface-muted`: Use for hovered rows, selected rows, secondary actions, and secret fields.
-- `on-surface-muted`: Use for secondary text, helper text, placeholders, and column headings.
-- `surface-raised`: Use for dialogs, menus, and panels.
-- `outline`: Use for the boundary of controls, secret fields, dialogs, menus, and panels.
-- `outline-variant`: Use for dividers and tag boundaries.
-- `primary`: The accent. Use it only as a fill: main action, current navigation item, on-state controls, created record.
-- `primary-hover`: Use for the hover state of a `primary` fill.
-- `on-primary`: Use for text, icons, and the boundary on `primary` fills.
-- `focus`: Use for the focus outline, the selected-row marker, and the skip link.
-- `error`: Use for error text, invalid boundaries, and destructive actions.
-- `error-hover`: Use for the hover state of an `error` fill.
-- `on-error`: Use for text on `error` fills.
-- `warning`: Use for warnings and the demo server banner.
-- `on-warning`: Use for text on `warning` fills.
-- `success`: Use for the text, icon, and boundary of a completed-action result.
+- `surface`: Page, inputs, and list rows.
+- `on-surface`: Primary text and underlined links.
+- `surface-muted`: Hovered and selected rows, secondary actions, and secret fields.
+- `on-surface-muted`: Secondary text, placeholders, and column headings.
+- `surface-raised`: Dialogs, menus, and panels.
+- `outline`: Boundary of controls, dialogs, menus, and panels.
+- `outline-variant`: Dividers and tag boundaries.
+- `primary`: The accent. Use it only as a fill: main action, on-state controls, created record or account.
+- `on-primary`: Text, icons, and the boundary on `primary` fills.
+- `focus`: Focus outline, skip link, and marker of selected rows and navigation items.
+- `error`: Error text, invalid boundaries, and destructive actions.
+- `primary-hover`, `error-hover`: Hover state of these fills.
+- `warning`: Warnings and the demo server banner.
+- `on-error`, `on-warning`: Text on these fills.
+- `success`: Text, icon, and boundary of a completed-action result.
 
 Follow the system mode until the user selects a mode.
 
 ## Typography
 
-- `headline-xl`: Use for the landing page headline. Below `x-zsd.breakpoints.md`, use `headline-lg`.
-- `headline-lg`: Use for the one title of a page.
-- `headline-md`: Use for section titles, dialog titles, and the record name in the record view.
-- `body-lg`: Use for documentation text and for input text below `x-zsd.breakpoints.md`.
-- `body-md`: Use for interface text, input text, and feedback.
-- `label-md`: Use in sentence case for action labels and field labels.
-- `label-mono`: Use in uppercase for short service labels: record type, role, column heading.
-- `data-md`: Use for passwords, tokens, secret references, identifiers, timestamps, and code.
-- `data-lg`: Use for the fingerprint phrase, one-time values, and secret inputs below `x-zsd.breakpoints.md`.
+- `headline-2xl`: Home headline from `x-zsd.breakpoints.lg`.
+- `headline-xl`: Sign-up title and, below `x-zsd.breakpoints.lg`, the home headline.
+- `headline-xl-narrow`: Both below `x-zsd.breakpoints.md`.
+- `headline-lg`: Title of all other pages.
+- `headline-md`: Section titles, dialog titles, and the record name in the record view.
+- `body-lg`: Documentation text, and input text below `x-zsd.breakpoints.md`.
+- `body-md`: Interface text, input text, and feedback.
+- `label-md`: Action labels and field labels, in sentence case.
+- `label-mono`: Short service labels in uppercase: record type, role, column heading.
+- `data-md`: Passwords, tokens, secret references, identifiers, timestamps, and code.
+- `data-lg`: Fingerprint phrase, one-time values, and secret inputs below `x-zsd.breakpoints.md`.
 
 ## Layout
 
@@ -440,24 +460,30 @@ Use `xs` between a label and its helper text and `sm` between related items.
 Use `md` inside controls, `lg` for page padding, `xl` between groups, and `section` between page regions.
 Controls use `control-height` and list rows use `row-height`.
 
-The header holds the wordmark, the menu action, and the language and mode switches.
-The footer holds a source code link.
-Forms for sign-up, sign-in, unlock, and settings use one column within `x-zsd.layout.form-max`.
-The record form uses `record-form-max`.
-Pages without a record list use navigation and one content region.
+Forms use one column within `form-max`, or `record-form-max` for a record.
+
+### Guest frame
+
+Pages before sign-in have no navigation or dividers and stay within `guest-max`.
+The header has the wordmark and one quiet button each for language and mode.
+The footer has the source code, licenses, and compatibility text.
+
+- Home: The headline, text, and main action are low on the left, the terminal block at the bottom right.
+- Sign-up: The title and allowlist note are on the left, the form on the right.
+- Below `x-zsd.breakpoints.lg`, use one column.
 
 ### Responsive behavior
 
-At `x-zsd.breakpoints.lg` and above, show navigation, the list, and the record view side by side.
-Navigation uses `x-zsd.layout.nav-width`. The list uses `x-zsd.layout.list-width`.
-Below `x-zsd.breakpoints.lg`, put navigation in a menu.
+From `x-zsd.breakpoints.lg`, show navigation, the list, and the record view side by side.
+Navigation uses `nav-width` and the full height, with no header above the content. The list uses `list-width`.
+Below `x-zsd.breakpoints.lg`, open navigation from a menu button.
 
 Below `x-zsd.breakpoints.md`, show one pane: the list, then the record view with a back action.
-Below `x-zsd.breakpoints.md` and for coarse pointers, controls and rows use `control-height-touch`.
+There and for coarse pointers, controls and rows use `control-height-touch`.
 
-Support `x-zsd.layout.viewport-min` with no horizontal page scroll.
-Put a wide table in its own labeled scroll region.
-Keep page content within `x-zsd.layout.content-max` and documentation text within `x-zsd.layout.prose-max`.
+Support `viewport-min` with no horizontal page scroll.
+Put a wide table in a labeled scroll region.
+Keep page content within `content-max` and documentation text within `prose-max`.
 
 ## Elevation & Depth
 
@@ -466,8 +492,8 @@ A dialog is above `x-zsd.elevation.scrim`. Boundaries use `x-zsd.border.width-de
 
 ## Shapes
 
-- `none`: Use for regions, rows, tags, and alerts.
-- `sm`: Use for controls, dialogs, and panels.
+- `none`: Regions, rows, tags, and alerts.
+- `sm`: Controls, dialogs, and panels.
 
 ## Components
 
@@ -480,35 +506,37 @@ Use `button-secondary` for other actions and `button-danger` for a destructive a
 - During loading, keep the width, show a progress label, and prevent a second submission.
 - Use `button-disabled` only when an action cannot run. State the reason beside it.
 - An icon-only action is a `control-height` square with no fill.
+- On home and sign-up, the main action uses `control-height-touch`.
 
 ### Input
 
-Use `input` with a visible label above it. Put helper text and error text below it.
+Use `input` with a visible label above it and helper or error text below it.
 Search, select, and multi-line fields use the same rules.
 
-- For an invalid value, use an `error` boundary and a message that tells how to correct it.
+- An invalid value has an `error` boundary and a message that tells how to correct it.
 - Keep the entered value during loading and after an error.
 - Use `input-disabled` for disabled and read-only fields. A read-only field stays focusable.
 - A secret in a form uses `input` with `data-md` and a reveal action.
 - A checkbox or switch in the on state uses `primary` with an `on-primary` mark.
-- The selected language or mode uses `surface-raised`, not `primary`.
 
 ### Row
 
 Use `row` for records, members, tokens, and log entries.
 
 - On hover, use `surface-muted`.
-- For the selected row, use `row-selected` and a `focus` marker, `xs` wide, on its leading edge.
+- Use `row-selected` with a `focus` marker, `xs` wide, on its leading edge.
 - During loading, show placeholder rows of the same height. They do not move.
-- For an empty list or a search with no match, state the cause and give the next action.
-- For a load error, state what failed and give a retry action.
+- For an empty list, a search with no match, or a load error, state the cause. Give the next action.
 
-The record view uses the same loading, empty, and error rules.
+The record view uses the same rules.
 
 ### Nav
 
-Use `nav-item` for navigation items and `nav-item-active` for the current item.
-On hover, use `nav-item-hover`. Mark the current item for assistive technology.
+Use navigation only after sign-in, with the wordmark at the top.
+`nav-item`, `nav-item-hover`, and `nav-item-active` run edge to edge.
+Give the current item the marker of a selected row, also for assistive technology.
+Put counts on the right in `data-md` and use `label-mono` for the folder heading.
+Put the email, settings, and lock at the bottom, and language and mode in settings.
 
 ### Secret
 
@@ -517,18 +545,18 @@ A revealed value wraps at any character.
 After a copy, show the result as text beside the action.
 
 Use `secret-once` with a copy action for a value that the server shows one time.
-State that the value does not appear again. Do not shorten it.
+State that it does not appear again, and show it in full.
 Close the panel only after the user confirms the save.
 
 Show the fingerprint phrase in `data-lg` as five separate words above the confirm action.
 
 ### Tag
 
-Use `tag` for a record type, a role, or a status. It has text and no states.
+Use `tag` for a record type, a role, or a status.
 
 ### Code
 
-Use `code` for code blocks and terminal text. Give each block its own scroll region.
+Use `code` for code blocks and terminal text, each in its own scroll region.
 
 ### Dialog
 
@@ -539,14 +567,14 @@ Below `x-zsd.breakpoints.md`, the dialog fills the viewport.
 
 ### Skip link
 
-Use `skip-link` as the first focusable item of each page. Show it only while it has focus.
+Use `skip-link` as the first focusable item of each page, visible only with focus.
 
 ### Alert
 
-Use `alert-error` for a failed task. State what failed, keep the user's work, and give a recovery action.
+Use `alert-error` for a failed task. Keep the user's work and give a recovery action.
 
 Use `alert-warning` for warnings and, on sign-up, above the master password field.
-On the demo server, show it above the header of each page. The user cannot close it.
+On the demo server, show it above each header. The user cannot close it.
 
 Use `alert-success` with a `success` boundary when no place beside the action can show the result.
 In an alert, links and the focus outline use the alert text color.
@@ -563,9 +591,14 @@ In an alert, links and the focus outline use the alert text color.
 
 Use only `x-zsd.motion.effects`. A plate is a flat fill that crosses an object.
 
-Send requests and accept input immediately. A new action stops motion.
+Requests and input never wait for motion. A new action stops it.
 Animate only objects in view, without loops.
 With reduced motion, change states immediately.
+
+### Background field
+
+Use `x-zsd.background-field` on guest pages. Crop it at the window edges.
+Keep it away from text and forms. Hide it from assistive technology and pointers.
 
 ## Iconography
 
@@ -578,8 +611,7 @@ The wordmark is the text `CREDHOLD` in uppercase.
 ## Accessibility
 
 All functions operate from the keyboard.
-Use `x-zsd.accessibility.focus-width`, `x-zsd.accessibility.focus-offset`, and `x-zsd.accessibility.focus-color` for the focus outline.
-Draw the outline inside rows and navigation items.
+Use the focus values of `x-zsd.accessibility`. Draw the outline inside rows and navigation items.
 Connect each error message to its field.
 
-Announce copy, save, and error results to assistive technology.
+Announce copy, save, and error results.

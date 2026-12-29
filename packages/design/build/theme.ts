@@ -26,8 +26,8 @@ function motionTheme(motion: Design["x-zsd"]["motion"]) {
 }
 
 /**
- * The export of the plugin's tool refuses a file whose motion is described with lists and objects.
- * They are rules for people, not values, so it gets a copy without them.
+ * The export of the plugin's tool refuses a file whose motion or background is described with lists
+ * and objects. They are rules for people, not values, so it gets a copy without them.
  */
 function withoutRules(content: string, design: Design): string {
   const motion = Object.fromEntries(
@@ -35,7 +35,8 @@ function withoutRules(content: string, design: Design): string {
       ([name]) => name === "stagger" || name.startsWith("duration-") || name.startsWith("easing-"),
     ),
   ) as Design["x-zsd"]["motion"];
-  return withDesign(content, { ...design, "x-zsd": { ...design["x-zsd"], motion } });
+  const { "background-field": _, ...rest } = design["x-zsd"];
+  return withDesign(content, { ...design, "x-zsd": { ...rest, motion } });
 }
 
 const linesOf = (css: string, block: string) => {

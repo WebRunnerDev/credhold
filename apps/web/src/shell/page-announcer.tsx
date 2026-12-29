@@ -1,8 +1,13 @@
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { focusMainContent } from "./main-content";
 import { usePreferences } from "./preferences";
 
-/** Tells a screen reader which page has opened: after a click on a link the focus stays on it. */
+/**
+ * Tells a screen reader which page has opened: after a click on a link of the header or the footer
+ * the focus stays on it. If what had the focus is gone with the old page, the keyboard goes on from
+ * the content of the new one.
+ */
 export function PageAnnouncer() {
   const router = useRouter();
   const { language } = usePreferences();
@@ -11,7 +16,9 @@ export function PageAnnouncer() {
   useEffect(
     () =>
       router.subscribe("onRendered", ({ pathChanged }) => {
-        if (pathChanged) setOpened({ title: document.title, language });
+        if (!pathChanged) return;
+        setOpened({ title: document.title, language });
+        if (document.activeElement === document.body) focusMainContent();
       }),
     [router, language],
   );

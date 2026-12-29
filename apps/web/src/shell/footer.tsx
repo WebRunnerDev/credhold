@@ -8,14 +8,16 @@ const link =
 export function Footer() {
   const { shell } = useText();
   return (
-    <footer className="flex gap-x-zsd-lg border-border border-t px-zsd-lg text-muted-foreground">
-      <a href={SOURCE_CODE} rel="noreferrer" className={link}>
+    <footer className="mx-auto flex w-full max-w-(--zsd-x-zsd-layout-guest-max) flex-wrap items-center gap-x-zsd-xl px-zsd-lg py-zsd-md text-muted-foreground zsd-md:px-zsd-section">
+      <a href={SOURCE_CODE} rel="noreferrer" data-quiet className={link}>
         {shell.sourceCode}
       </a>
-      <Link to="/licenses" className={link}>
+      <Link to="/licenses" data-quiet className={link}>
         {shell.licenses}
       </Link>
-      <p className="ml-auto hidden items-center zsd-md:flex">{shell.compatible}</p>
+      <p data-quiet className="zsd-md:ml-auto">
+        {shell.compatible}
+      </p>
     </footer>
   );
 }

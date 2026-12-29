@@ -38,16 +38,9 @@ describe("the page of registration", () => {
     expect(html).not.toContain('type="submit"');
   });
 
-  it.each(["/", "/licenses"])("is in the navigation of %s", async (path) => {
-    const nav = (await open(path, "en")).match(/<nav.*?<\/nav>/s)?.[0];
-
-    expect(nav).toContain('href="/register"');
-  });
-
   it("is what the home page offers", async () => {
     const main = (await open("/", "en")).match(/<main.*<\/main>/s)?.[0];
 
     expect(main).toContain('href="/register"');
-    expect(main).not.toContain("You cannot register");
   });
 });

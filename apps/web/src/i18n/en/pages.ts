@@ -1,11 +1,10 @@
 export const pages = {
   home: {
     title: "Home",
-    about: "Credhold is a password manager compatible with Bitwarden clients.",
-    notReady: "The web vault is not ready yet",
-    notReadyDetails:
-      "You can create an account here. To sign in and see your records you need a compatible client for now.",
-    followWork: "Follow the work in the source code",
+    headline: ["Passwords", "and secrets", "on your own server"],
+    about:
+      "Credhold is a password manager compatible with Bitwarden clients. The web vault is not ready yet: for now you can sign in only with a compatible client.",
+    terminal: "Sign in from the terminal",
   },
   licenses: {
     title: "Licenses",

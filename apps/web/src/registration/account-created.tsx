@@ -12,7 +12,10 @@ export function AccountCreated({ email }: { email: string }) {
     result.current?.focus({ preventScroll: true });
   }, []);
   return (
-    <>
+    <div
+      data-quiet
+      className="grid w-full max-w-(--zsd-x-zsd-layout-record-form-max) animate-appear gap-zsd-xl [animation-delay:240ms]"
+    >
       <Alert variant="success" ref={result} tabIndex={-1}>
         <p>{created.details(email)}</p>
       </Alert>
@@ -30,6 +33,6 @@ export function AccountCreated({ email }: { email: string }) {
           <li>{created.steps.signIn}</li>
         </ol>
       </section>
-    </>
+    </div>
   );
 }
