@@ -3,7 +3,7 @@ import { serverKey } from "./server-keys";
 // What the server must be able to read, but nobody who has only a copy of the database: the key comes
 // from AUTH_SECRET, which is not in D1 (ADR 0005 tells why a copy may leak).
 
-type Sealed = "TOTP secret" | "recovery code";
+type Sealed = "TOTP secret" | "recovery code" | "API key";
 
 const IV_BYTES = 12;
 
@@ -39,7 +39,7 @@ export async function unseal(
     return new TextDecoder().decode(text);
   } catch {
     throw new Error(
-      `A ${what} cannot be decrypted. If AUTH_SECRET has been changed, ` +
+      `Cannot decrypt the ${what} of a user. If AUTH_SECRET has been changed, ` +
         'see "The server secret" in README.md.',
     );
   }

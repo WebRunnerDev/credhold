@@ -7,12 +7,13 @@ import {
   userDecryptionAnswer,
 } from "../accounts/account-data";
 import { findKdf } from "../accounts/kdf";
+import type { User } from "../db/schema";
 import { limitBody, readBody } from "../http/body";
 import { clientAddress } from "../http/client-address";
 import { ProtocolError } from "../http/protocol-error";
 import { CODE_REQUIRED } from "./second-factor";
 import { refreshSession } from "./sessions";
-import { signIn } from "./sign-in";
+import { signIn, signInWithApiKey } from "./sign-in";
 
 // The answers follow Vaultwarden 1.38.0 (src/api/identity.rs, src/api/core/accounts.rs),
 // https://github.com/dani-garcia/vaultwarden, licensed under AGPL-3.0.
@@ -59,8 +60,34 @@ const UNKNOWN_BROWSER = 14;
 const readDeviceType = (type: string) =>
   /^\d{1,3}$/.test(type) ? Number(type) : type.toLowerCase() === "ios" ? 1 : UNKNOWN_BROWSER;
 
+const readDevice = ({ required }: Awaited<ReturnType<typeof readForm>>) => ({
+  identifier: required("device_identifier"),
+  name: required("device_name"),
+  type: readDeviceType(required("device_type")),
+});
+
+/** The tokens, and what the client needs to unlock the vault. */
+function signInAnswer(user: User, tokens: object) {
+  const unlock = user.masterPasswordUnlock;
+  const kdf = kdfAnswer(unlock.kdf);
+  return {
+    ...tokens,
+    Key: unlock.masterKeyWrappedUserKey,
+    PrivateKey: user.accountKeys.publicKeyEncryptionKeyPair.wrappedPrivateKey,
+    Kdf: kdf.kdfType,
+    KdfIterations: kdf.iterations,
+    KdfMemory: kdf.memory,
+    KdfParallelism: kdf.parallelism,
+    ForcePasswordReset: false,
+    MasterPasswordPolicy: { Object: "masterPasswordPolicy" },
+    AccountKeys: accountKeysAnswer(user.accountKeys),
+    UserDecryptionOptions: userDecryptionAnswer(unlock),
+  };
+}
+
 identity.post("/connect/token", smallBody, async (c) => {
-  const { optional, required } = await readForm(c);
+  const form = await readForm(c);
+  const { optional, required } = form;
   const { origin } = new URL(c.req.url);
 
   switch (required("grant_type")) {
@@ -72,11 +99,6 @@ identity.post("/connect/token", smallBody, async (c) => {
 
     case "password": {
       const client = { clientId: required("client_id"), origin };
-      const device = {
-        identifier: required("device_identifier"),
-        name: required("device_name"),
-        type: readDeviceType(required("device_type")),
-      };
       const session = await signIn(c.env, {
         email: required("username").toLowerCase(),
         clientHash: required("password"),
@@ -85,29 +107,28 @@ identity.post("/connect/token", smallBody, async (c) => {
           token: optional("two_factor_token"),
           remember: optional("two_factor_remember") === "1",
         },
-        device,
+        device: readDevice(form),
         client,
         clientVersion: c.req.header("Bitwarden-Client-Version"),
         address: clientAddress(c),
       });
       if (!session) return c.json(CODE_REQUIRED, 400);
       const { user, tokens, rememberToken } = session;
-      const unlock = user.masterPasswordUnlock;
-      const kdf = kdfAnswer(unlock.kdf);
       return c.json({
-        ...tokens,
+        ...signInAnswer(user, tokens),
         ...(rememberToken ? { TwoFactorToken: rememberToken } : {}),
-        Key: unlock.masterKeyWrappedUserKey,
-        PrivateKey: user.accountKeys.publicKeyEncryptionKeyPair.wrappedPrivateKey,
-        Kdf: kdf.kdfType,
-        KdfIterations: kdf.iterations,
-        KdfMemory: kdf.memory,
-        KdfParallelism: kdf.parallelism,
-        ForcePasswordReset: false,
-        MasterPasswordPolicy: { Object: "masterPasswordPolicy" },
-        AccountKeys: accountKeysAnswer(user.accountKeys),
-        UserDecryptionOptions: userDecryptionAnswer(unlock),
       });
+    }
+
+    case "client_credentials": {
+      const client = { clientId: required("client_id"), origin };
+      const { user, tokens } = await signInWithApiKey(c.env, {
+        apiKey: required("client_secret"),
+        device: readDevice(form),
+        client,
+        clientVersion: c.req.header("Bitwarden-Client-Version"),
+      });
+      return c.json(signInAnswer(user, tokens));
     }
 
     case "send_access":

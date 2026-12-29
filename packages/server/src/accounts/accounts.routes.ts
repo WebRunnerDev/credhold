@@ -1,8 +1,10 @@
 import { type Context, Hono } from "hono";
 import { z } from "zod";
+import { readApiKey, rotateApiKey } from "../auth/api-key";
 import { type Confirmation, confirmPassword } from "../auth/passwords";
 import { revokeAllSessions } from "../auth/sessions";
 import { signedIn } from "../auth/signed-in";
+import type { User } from "../db/schema";
 import { limitBody, readBody } from "../http/body";
 import { clientAddress } from "../http/client-address";
 import {
@@ -71,6 +73,23 @@ accounts.post("/security-stamp", signedIn, smallBody, async (c) => {
   await confirmPassword(c.env, user, await readConfirmation(c));
   await revokeAllSessions(c.env.DB, user.id);
   return c.body(null, 200);
+});
+
+/** The client adds the other half of the sign-in itself: the client id is `user.` and the user's id. */
+const apiKeyAnswer = (user: User, apiKey: string) => ({
+  apiKey,
+  revisionDate: user.revisedAt.toISOString(),
+  object: "apiKey",
+});
+
+accounts.post("/api-key", signedIn, smallBody, async (c) => {
+  const { user } = c.var.session;
+  return c.json(apiKeyAnswer(user, await readApiKey(c.env, user, await readConfirmation(c))));
+});
+
+accounts.post("/rotate-api-key", signedIn, smallBody, async (c) => {
+  const { user } = c.var.session;
+  return c.json(apiKeyAnswer(user, await rotateApiKey(c.env, user, await readConfirmation(c))));
 });
 
 const kdfRequest = z.object({

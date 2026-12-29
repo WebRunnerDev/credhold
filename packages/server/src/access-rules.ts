@@ -56,6 +56,8 @@ export const ACCESS_RULES: Record<string, AccessRule> = {
   "POST /api/accounts/kdf": "signed in",
   "POST /api/accounts/password": "signed in",
   "POST /api/accounts/security-stamp": "signed in",
+  "POST /api/accounts/api-key": "signed in",
+  "POST /api/accounts/rotate-api-key": "signed in",
   "POST /api/accounts/key-management/user-key-id": "signed in",
 
   "GET /api/two-factor": "signed in",
