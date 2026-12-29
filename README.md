@@ -177,6 +177,8 @@ The [`SDK live tests`](.github/workflows/sdk-live-tests.yml) workflow runs the t
 SDK has for real servers (`*.live.test.ts` in `e2e/wasm` of
 [sdk-internal](https://github.com/bitwarden/sdk-internal)). Start it by hand with the address of a
 server, or with no address to test a Vaultwarden that it starts itself. Another workflow can call it.
+**An empty address means Vaultwarden there too**, so a caller must itself stop when it has no address:
+otherwise the run is green without touching the caller's server.
 
 - The tests come from the commit that the SDK pinned in `packages/crypto` was built from. The run fails
   if the two differ.
@@ -186,6 +188,9 @@ server, or with no address to test a Vaultwarden that it starts itself. Another 
   server with real data.
 - The emails are `sdk-tests-<tag>-<vector>@example.com`. The tag is random unless `account_tag` sets
   it, which lets you add the emails to an allowlist first.
+- **A tag works once per server**: the accounts stay, so their emails are taken, and a second run or a
+  re-run of a failed job with the same tag fails. A calling workflow can pass
+  `${{ github.run_id }}-${{ github.run_attempt }}`, which is new each time.
 - The server must take registrations without a confirmation by mail, and at least 12 requests to
   register and 15 sign-ins in half a minute.
 

@@ -7,5 +7,6 @@ export function parseServerAddress(text: string | undefined): string {
   if (url.username || url.password || url.search || url.hash) {
     throw new Error("SERVER_URL must have no credentials, query or fragment");
   }
-  return url.href.replace(/\/+$/, "");
+  // Not href, which keeps a bare "?" or "#" at the end.
+  return (url.origin + url.pathname).replace(/\/+$/, "");
 }

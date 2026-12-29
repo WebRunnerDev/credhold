@@ -1,4 +1,4 @@
-import type { Registration } from "@credhold/crypto";
+import { type Kdf, KdfType, type Registration } from "@credhold/crypto";
 import type { importRequest } from "./account";
 
 /** The first version of the official clients that servers let into a v2 account. */
@@ -15,7 +15,31 @@ const headers = {
 };
 
 /** The server answered a request with an error. */
-export class RefusedError extends Error {}
+export class RefusedError extends Error {
+  constructor(
+    message: string,
+    readonly status?: number,
+  ) {
+    super(message);
+  }
+}
+
+/** The fewest PBKDF2 iterations that servers let a new account have. */
+const MIN_PBKDF2_ITERATIONS = 600_000;
+
+/**
+ * Only the text tells this refusal from the others with status 400, such as a rate limit or an email
+ * that is taken or not on the allowlist. Credhold and Vaultwarden both name the iterations.
+ */
+export function isWeakKdfRefusal(error: unknown, kdf: Kdf): error is RefusedError {
+  const weak = kdf.kdfType === KdfType.Pbkdf2 && kdf.iterations < MIN_PBKDF2_ITERATIONS;
+  return (
+    weak &&
+    error instanceof RefusedError &&
+    error.status === 400 &&
+    /iterations/i.test(error.message)
+  );
+}
 
 /** One short line of what a server answered, safe to print in a log and a table. */
 export function oneLine(text: string): string {
@@ -39,7 +63,10 @@ async function send(url: string, init: RequestInit): Promise<string> {
   const body = await response.text();
   if (!response.ok) {
     const { pathname } = new URL(url);
-    throw new RefusedError(`${pathname} answered ${response.status}: ${errorText(body)}`);
+    throw new RefusedError(
+      `${pathname} answered ${response.status}: ${errorText(body)}`,
+      response.status,
+    );
   }
   return body;
 }
@@ -83,7 +110,10 @@ export async function register(server: string, registration: Registration): Prom
   });
 }
 
-/** Signs in to the new account, imports the vault, and checks that all of it has arrived. */
+/**
+ * Signs in to the new account, imports the vault, and checks how many records, folders and records in
+ * a folder have arrived. It does not compare their fields.
+ */
 export async function importVault(
   server: string,
   { email, masterPasswordAuthentication }: Registration,
@@ -111,10 +141,13 @@ export async function importVault(
       headers: { ...headers, Authorization: `Bearer ${token}` },
     }),
   );
-  // The live tests add a record of their own to an empty vault, so they would not notice.
-  const arrived = [synced.ciphers.length, synced.folders.length];
-  const sent = [vault.ciphers.length, vault.folders.length];
+  // The live tests look at the vault only after the import, so they would not notice a loss in it.
+  const inFolder = synced.ciphers.filter(({ folderId }: { folderId?: string | null }) => folderId);
+  const arrived = [synced.ciphers.length, synced.folders.length, inFolder.length];
+  const sent = [vault.ciphers.length, vault.folders.length, vault.folderRelationships.length];
   if (arrived.join() !== sent.join()) {
-    throw new Error(`Imported ${sent.join(" + ")} records and folders, got ${arrived.join(" + ")}`);
+    throw new Error(
+      `Imported ${sent[0]} records, ${sent[1]} folders and ${sent[2]} records in a folder, got ${arrived[0]}, ${arrived[1]} and ${arrived[2]}`,
+    );
   }
 }

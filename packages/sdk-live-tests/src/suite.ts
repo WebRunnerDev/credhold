@@ -83,6 +83,12 @@ export interface TestResult {
   seconds: number;
 }
 
+export interface LiveRun {
+  tests: TestResult[];
+  /** Null if Vitest was killed. Other than 0 also when every test passed but something else broke. */
+  exitCode: number | null;
+}
+
 /** What Vitest's JSON reporter writes, as far as we read it. */
 interface VitestReport {
   testResults: {
@@ -104,11 +110,11 @@ export function readReport(report: VitestReport): TestResult[] {
 export function runLiveTests(
   suite: string,
   settings: { server: string; email: string; password: string; clientVersion: string },
-): TestResult[] {
+): LiveRun {
   const folder = mkdtempSync(join(tmpdir(), "sdk-live-tests-"));
   const reportFile = join(folder, "report.json");
   try {
-    spawnSync(
+    const { status } = spawnSync(
       join(suite, "node_modules/.bin/vitest"),
       [
         ...["run", "--mode", "live", "--reporter=verbose", "--reporter=json"],
@@ -127,7 +133,7 @@ export function runLiveTests(
       },
     );
     // Read whatever the exit code was: the report tells which test failed.
-    return readReport(readJson(reportFile));
+    return { tests: readReport(readJson(reportFile)), exitCode: status };
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }

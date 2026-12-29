@@ -2,16 +2,13 @@
 // the Bitwarden SDK" in the README.
 import { appendFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { type Crypto, KdfType, loadCrypto } from "@credhold/crypto";
+import { type Crypto, loadCrypto } from "@credhold/crypto";
 import { importRequest, leftOut, registrationFor } from "./account";
 import { parseServerAddress } from "./address";
-import { CLIENT_VERSION, importVault, oneLine, RefusedError, register } from "./server";
+import { CLIENT_VERSION, importVault, isWeakKdfRefusal, oneLine, register } from "./server";
 import { pinnedSdk, prepareSuite, runLiveTests } from "./suite";
-import { didPass, type Outcome, summary } from "./summary";
+import { type Outcome, summary, testedOutcome } from "./summary";
 import { readVectors, type Vector } from "./vectors";
-
-/** The fewest PBKDF2 iterations that servers let a new account have. */
-const MIN_PBKDF2_ITERATIONS = 600_000;
 
 async function testAccount(
   crypto: Crypto,
@@ -24,28 +21,18 @@ async function testAccount(
   try {
     await register(server, registration);
   } catch (error) {
-    const weak = kdf.kdfType === KdfType.Pbkdf2 && kdf.iterations < MIN_PBKDF2_ITERATIONS;
-    if (!weak || !(error instanceof RefusedError)) throw error;
+    if (!isWeakKdfRefusal(error, kdf)) throw error;
     return { status: "skipped", note: `registration refused, as expected: ${error.message}` };
   }
   await importVault(server, registration, importRequest(vault));
 
-  const tests = runLiveTests(suite, {
+  const run = runLiveTests(suite, {
     server,
     email,
     password: account.masterPassword,
     clientVersion: CLIENT_VERSION,
   });
-  const missing = leftOut(vault);
-  const notes = [
-    missing && `not imported: ${missing}`,
-    !tests.length && "no test ran, see the log",
-  ];
-  return {
-    status: didPass(tests) ? "passed" : "failed",
-    note: notes.filter(Boolean).join("; "),
-    tests,
-  };
+  return testedOutcome(run, leftOut(vault));
 }
 
 async function main() {

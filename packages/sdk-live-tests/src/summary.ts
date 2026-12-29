@@ -1,4 +1,4 @@
-import type { SdkBuild, TestResult } from "./suite";
+import type { LiveRun, SdkBuild, TestResult } from "./suite";
 
 export interface Outcome {
   account: string;
@@ -13,6 +13,18 @@ export interface Outcome {
 /** The live tests skip themselves and exit with success when they are not set up. */
 export const didPass = (tests: TestResult[]) =>
   tests.length > 0 && tests.every(({ status }) => status === "passed");
+
+/** What a run of the live tests says about an account. */
+export function testedOutcome({ tests, exitCode }: LiveRun, notImported: string) {
+  const failedOutside = exitCode !== 0 && !tests.some(({ status }) => status === "failed");
+  const notes = [
+    notImported && `not imported: ${notImported}`,
+    !tests.length && "no test ran, see the log",
+    failedOutside && "Vitest failed outside a test, see the log",
+  ];
+  const status: Outcome["status"] = exitCode === 0 && didPass(tests) ? "passed" : "failed";
+  return { status, note: notes.filter(Boolean).join("; "), tests };
+}
 
 export function summary({
   server,

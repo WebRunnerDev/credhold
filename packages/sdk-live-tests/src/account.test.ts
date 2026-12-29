@@ -63,6 +63,8 @@ it("puts imported records into their folders by position", () => {
 it("takes only a plain http(s) address", () => {
   expect(parseServerAddress(" https://vault.example.com/ ")).toBe("https://vault.example.com");
   expect(parseServerAddress("http://10.0.0.1:8080/base")).toBe("http://10.0.0.1:8080/base");
+  expect(parseServerAddress("https://example.com/?")).toBe("https://example.com");
+  expect(parseServerAddress("https://example.com/base/#")).toBe("https://example.com/base");
   for (const text of [
     undefined,
     "",
