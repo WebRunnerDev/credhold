@@ -3,12 +3,13 @@
 A password and secrets server for Cloudflare Workers, compatible with Bitwarden clients, with its
 own web vault and a CLI for developers and AI agents.
 
-**Status: early.** The server can register an account, sign it in with the master password and sync,
-but the vault is always empty: there is nothing to store records and folders in yet. What works
-today: one Worker that serves the shell of the web, in Russian and English, and answers the server
-paths, registration, sign-in, sessions, TOTP, the profile, a change of the KDF and sync by the
-Bitwarden protocol, a database, a log of the paths that clients asked for and the server does not
-have, and the checks below.
+**Status: early.** What works today: one Worker that serves the shell of the web, in Russian and
+English, and answers the server paths; a database; a log of the paths that clients asked for and the
+server does not have; and the checks below. By the Bitwarden protocol the server does registration,
+sign-in with the master password or the API key, sessions, TOTP, sync, records (create, read, change)
+and folders, and with the account: the profile, a change of the master password or the KDF, signing
+out on every device, showing and replacing the API key, and deletion. The web has no pages for any of
+this yet, and records cannot be deleted yet.
 
 ## Layout
 
@@ -64,7 +65,7 @@ and commit the new migration. Migrations only ever add; never edit one that is a
 ## The server secret
 
 `AUTH_SECRET` is a random string of at least 32 characters. The keys that sign session tokens and
-encrypt TOTP secrets and recovery codes come from it, and the one that hides who is in the table of
+encrypt TOTP secrets, recovery codes and API keys come from it, and the one that hides who is in the table of
 counted attempts. There is no default: without it, or with a shorter one, the server refuses every
 sign-in and registration with an internal error and names `AUTH_SECRET` in the console. It is a
 Worker secret and not a row in the database, so that a stolen backup is not enough to forge a token
@@ -80,7 +81,9 @@ openssl rand -base64 32 | bun run wrangler secret put AUTH_SECRET --name credhol
 A new value makes every session token invalid, but it does not end the sessions: a refresh token does
 not depend on the secret, so whoever has one, a thief included, still gets a new session token for it.
 To end every session of every account, replace the security stamps and remove the devices. Session
-tokens and refresh tokens then stop working at once, and everyone has to sign in again. On staging:
+tokens and refresh tokens then stop working at once, and everyone has to sign in again. API keys stay
+good, as they do when a user signs out everywhere or changes the master password; to make them stop
+working too, add `api_key = NULL, api_key_hash = NULL` to the update. On staging:
 
 ```sh
 cd apps/web
@@ -106,6 +109,9 @@ bun run deploy:config staging   # after a build
 bun run wrangler d1 execute DB --remote --config dist/server/wrangler.staging.json \
   --command "UPDATE users SET recovery_code = NULL, recovery_code_hash = NULL WHERE totp_secret IS NULL"
 ```
+
+API keys still sign in after the change, but the server answers with an internal error when a user asks
+to see theirs, until the user replaces it with a new one.
 
 For a user with TOTP who has no recovery code at hand, turn TOTP off by hand:
 
@@ -149,6 +155,9 @@ wherever a signed-in user confirms the master password. Two variables set the li
   per period, so its owner still signs in from an address that has not been.
 - Registration has the same limit by address, counted apart, and there every request to its first and
   last step counts.
+
+Signing in with an API key is not limited: the key is 160 random bits, which cannot be guessed, and a
+script with an old key would use up the attempts of its owner's address.
 
 An IPv6 address counts as its /64 network. The address comes from the header `CF-Connecting-IP`, so do
 not turn on the "Remove visitor IP headers" transform: all users would share one limit. The D1 table

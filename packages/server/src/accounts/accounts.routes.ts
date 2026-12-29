@@ -15,6 +15,7 @@ import {
   name,
   passwordHint,
 } from "./account-data";
+import { deleteAccount } from "./deletion";
 import { changeKdf, setUserKeyId } from "./kdf";
 import { changePassword } from "./master-password";
 import { profileAnswer, setName } from "./profile";
@@ -113,6 +114,13 @@ accounts.post("/password", signedIn, smallBody, async (c) => {
     // The old hint is about the old password, so it does not stay when there is no new one.
     hint: masterPasswordHint || null,
   });
+  return c.body(null, 200);
+});
+
+accounts.delete("/", signedIn, smallBody, async (c) => {
+  const { user } = c.var.session;
+  await confirmPassword(c.env, user, await readConfirmation(c));
+  await deleteAccount(c.env.DB, user);
   return c.body(null, 200);
 });
 
