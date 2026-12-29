@@ -1,6 +1,8 @@
 import { type ErrorComponentProps, Link, useRouter } from "@tanstack/react-router";
 import { type MouseEvent, useState } from "react";
+import { Alert } from "../components/ui/alert";
 import { Button } from "../components/ui/button";
+import { ChangingLabel } from "../components/ui/changing-label";
 import { focusMainContent } from "./main-content";
 import { Page, PageTitle } from "./page";
 import { useText } from "./preferences";
@@ -33,16 +35,15 @@ export function FailedPage({ reset }: ErrorComponentProps) {
   };
   return (
     <Page title={pages.failed.title}>
-      <p role="alert" className="w-full bg-destructive p-zsd-md text-zsd-on-error">
+      <Alert variant="error" role="alert">
         {pages.failed.details}
-      </p>
+      </Alert>
       <div className="flex flex-wrap gap-zsd-sm">
         <Button onClick={retry} aria-disabled={isRetrying}>
-          {/* Both labels take up room, so the width stays. */}
-          <span className="grid justify-items-center *:col-start-1 *:row-start-1">
-            <span className={isRetrying ? "invisible" : undefined}>{pages.failed.retry}</span>
-            <span className={isRetrying ? undefined : "invisible"}>{pages.failed.retrying}</span>
-          </span>
+          <ChangingLabel
+            labels={[pages.failed.retry, pages.failed.retrying]}
+            shown={isRetrying ? pages.failed.retrying : pages.failed.retry}
+          />
         </Button>
         <Button asChild variant="secondary">
           <Link to="/">{pages.toHome}</Link>

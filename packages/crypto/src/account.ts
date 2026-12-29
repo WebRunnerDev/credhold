@@ -97,7 +97,8 @@ export interface KdfChangeOptions {
   kdf: Kdf;
 }
 
-function newClient(sdk: Sdk) {
+/** A client of the SDK that is signed in to nothing and reaches no server. */
+export function newClient(sdk: Sdk) {
   const server = madeUpServer();
   const client = new sdk.PasswordManagerClient(
     { get_access_token: async () => undefined },

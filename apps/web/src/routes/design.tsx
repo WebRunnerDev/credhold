@@ -1,7 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import Star from "lucide-react/icons/star";
 import type { ReactNode } from "react";
+import { Alert } from "../components/ui/alert";
 import { Button } from "../components/ui/button";
+import { CheckboxField } from "../components/ui/checkbox-field";
 import {
   Dialog,
   DialogClose,
@@ -13,7 +15,7 @@ import {
 } from "../components/ui/dialog";
 import { Icon } from "../components/ui/icon";
 import { IconButton } from "../components/ui/icon-button";
-import { Input } from "../components/ui/input";
+import { SECRET_INPUT, TextField } from "../components/ui/text-field";
 import { Page } from "../shell/page";
 
 // The controls of DESIGN.md on one page, to compare them with it. No page links here.
@@ -40,32 +42,40 @@ function DesignPage() {
         </Section>
 
         <Section title="Input">
-          <Field id="name" label="Name" help="Записи ищут по названию">
-            <Input id="name" placeholder="GitHub" aria-describedby="name-note" />
-          </Field>
-          <Field id="address" label="Address" error="Enter the full address: https://example.com">
-            <Input
+          <div className="grid max-w-(--zsd-x-zsd-layout-form-max) gap-zsd-lg">
+            <TextField id="name" label="Name" help="Записи ищут по названию" placeholder="GitHub" />
+            <TextField
               id="address"
+              label="Address"
+              error="Enter the full address: https://example.com"
               defaultValue="example"
-              aria-invalid
-              aria-describedby="address-note"
             />
-          </Field>
-          <Field id="secret" label="Password">
-            <Input
+            <TextField
               id="secret"
-              className="font-zsd-data-lg text-zsd-data-lg zsd-md:font-zsd-data-md zsd-md:text-zsd-data-md"
+              label="Password"
+              className={SECRET_INPUT}
               defaultValue="correct horse battery staple"
             />
-          </Field>
-          <Field id="owner" label="Owner" help="Only the owner can change it">
-            <Input
+            <TextField
               id="owner"
+              label="Owner"
+              help="Only the owner can change it"
               defaultValue="alice@example.com"
               disabled
-              aria-describedby="owner-note"
             />
-          </Field>
+            <CheckboxField id="chosen" label="Remember this device" defaultChecked />
+            <CheckboxField
+              id="missing"
+              label="I have read it"
+              error="Confirm that you have read it"
+            />
+          </div>
+        </Section>
+
+        <Section title="Alert">
+          <Alert variant="error">The record was not saved.</Alert>
+          <Alert variant="warning">The data is erased every night.</Alert>
+          <Alert variant="success">The record is saved.</Alert>
         </Section>
 
         <Section title="Dialog">
@@ -100,29 +110,5 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       <h2 className="font-zsd-headline-md text-zsd-headline-md">{title}</h2>
       {children}
     </section>
-  );
-}
-
-interface FieldProps {
-  id: string;
-  label: string;
-  help?: string;
-  error?: string;
-  children: ReactNode;
-}
-
-function Field({ id, label, help, error, children }: FieldProps) {
-  return (
-    <div className="grid max-w-(--zsd-x-zsd-layout-form-max) gap-zsd-xs">
-      <label htmlFor={id} className="font-zsd-label-md text-zsd-label-md">
-        {label}
-      </label>
-      {children}
-      {(error || help) && (
-        <p id={`${id}-note`} className={error ? "text-destructive" : "text-muted-foreground"}>
-          {error ?? help}
-        </p>
-      )}
-    </div>
   );
 }
