@@ -3,7 +3,7 @@ import type { Dictionary } from "../dictionaries";
 export const pages: Dictionary["pages"] = {
   home: {
     title: "Главная",
-    headline: ["Пароли", "и секреты", "на своём сервере"],
+    headline: ["Пароли", "и секреты", "в одном хранилище"],
     about:
       "Credhold — менеджер паролей, совместимый с клиентами Bitwarden. Веб-хранилище ещё не готово: войти пока можно только из совместимого клиента.",
     terminal: "Вход из терминала",

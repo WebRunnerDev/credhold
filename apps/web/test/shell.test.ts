@@ -116,6 +116,6 @@ describe("the home page", () => {
     const headline = html.match(/<h1.*?<\/h1>/s)?.[0] ?? "";
     const text = headline.replaceAll(/<!--.*?-->|<[^>]*>/g, "").trim();
 
-    expect(text).toBe("Passwords and secrets on your own server");
+    expect(text).toBe("Passwords and secrets in one vault");
   });
 });
