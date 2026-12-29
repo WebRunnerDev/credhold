@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "0b4e298e-ffd7-47a1-b962-1059985eed4b",
+  "id": "96d58f9a-0f0d-4637-94ac-e20b0e798403",
   "prevId": "33ef1f82-87c4-48e1-9c86-b70af07fe117",
   "tables": {
     "attempts": {
@@ -434,6 +434,14 @@
             "user_id"
           ],
           "isUnique": false
+        },
+        "records_deleted_at": {
+          "name": "records_deleted_at",
+          "columns": [
+            "deleted_at"
+          ],
+          "isUnique": false,
+          "where": "\"records\".\"deleted_at\" is not null"
         }
       },
       "foreignKeys": {

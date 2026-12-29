@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { runNightlyJobs } from "../src/system/nightly";
 import { CLIENT_HASH, messageOf, register, v2Registration } from "./accounts";
 import { callApi, signIn } from "./sign-in";
 
@@ -364,6 +365,54 @@ describe("emptying the vault", () => {
     expect(response.status).toBe(400);
     expect(await messageOf(response)).toContain("masterPasswordHash");
     expect(await synced()).toEqual(before);
+  });
+});
+
+describe("the nightly job", () => {
+  const DAY = 24 * 60 * 60 * SECOND;
+  const runAt = (time: number) => runNightlyJobs(env.DB, new Date(time));
+
+  it("deletes for good what has been in the trash for 30 days, and nothing else", async () => {
+    const { id: folderId } = await createFolder();
+    const old = await create({ folderId, favorite: true });
+    const oldArchived = await create();
+    const active = await create();
+    const archived = await archive((await create()).id);
+    const restored = await create();
+    await archive(oldArchived.id);
+    for (const { id } of [old, oldArchived, restored]) await trash(id);
+    const recent = await create();
+    at(5);
+    await trash(recent.id);
+    const kept = [active, archived, await restore(restored.id), await read(recent.id)];
+    at(10);
+
+    await runAt(START + 30 * DAY);
+
+    const { ciphers, folders } = await synced();
+    expect(ciphers).toHaveLength(kept.length);
+    expect(ciphers).toEqual(expect.arrayContaining(kept));
+    expect(folders).toHaveLength(1);
+    // Or the clients would not sync, and would go on showing the records.
+    expect(await revisionDate()).toBe(START + 10 * SECOND);
+  });
+
+  it("leaves a vault with nothing that old as it is, and its clients need not sync", async () => {
+    await trash((await create()).id);
+    const before = await synced();
+    await register((emailToken) => v2Registration(emailToken, "bob@example.com"));
+    const bob = (await signIn({ username: "bob@example.com" })).access_token;
+    const bobs = await succeed(callApi("/api/ciphers", bob, record));
+    at(5);
+
+    await runAt(START + 30 * DAY - 1);
+    expect(await synced()).toEqual(before);
+    expect(await revisionDate()).toBe(START);
+
+    await runAt(START + 30 * DAY);
+    expect((await synced()).ciphers).toEqual([]);
+    expect(await succeed(callApi(`/api/ciphers/${bobs.id}`, bob))).toEqual(bobs);
+    expect(await succeed(callApi("/api/accounts/revision-date", bob))).toBe(START);
   });
 });
 

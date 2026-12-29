@@ -150,10 +150,14 @@ export const records = sqliteTable(
     content: text("content", { mode: "json" }).$type<RecordContent>().notNull(),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
     revisedAt: integer("revised_at", { mode: "timestamp_ms" }).notNull(),
-    /** When it was put in the trash, or null if it is not there. */
+    /** When it was put in the trash, or null if it is not there. See vault/trash-expiry.ts. */
     deletedAt: integer("deleted_at", { mode: "timestamp_ms" }),
   },
-  (table) => [index("records_user_id").on(table.userId)],
+  (table) => [
+    index("records_user_id").on(table.userId),
+    // For the nightly job, which would otherwise read every record of the server.
+    index("records_deleted_at").on(table.deletedAt).where(sql`${table.deletedAt} is not null`),
+  ],
 );
 
 export type StoredRecord = typeof records.$inferSelect;

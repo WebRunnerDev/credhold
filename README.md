@@ -167,6 +167,11 @@ An IPv6 address counts as its /64 network. The address comes from the header `CF
 not turn on the "Remove visitor IP headers" transform: all users would share one limit. The D1 table
 `attempts` holds only keyed hashes of addresses and emails, and the nightly job deletes old rows.
 
+## Trash
+
+The nightly job deletes for good the records that have been in the trash for 30 days, as bitwarden.com
+does and as the official apps tell the user.
+
 ## Unknown path log
 
 A request for a server path that does not exist is recorded in the D1 table `unknown_paths`: path,
