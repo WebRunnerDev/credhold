@@ -6,10 +6,10 @@ own web vault and a CLI for developers and AI agents.
 **Status: early.** What works today: one Worker that serves the shell of the web, in Russian and
 English, and answers the server paths; a database; a log of the paths that clients asked for and the
 server does not have; and the checks below. By the Bitwarden protocol the server does registration,
-sign-in with the master password or the API key, sessions, TOTP, sync, records (create, read, change)
-and folders, and with the account: the profile, a change of the master password or the KDF, signing
-out on every device, showing and replacing the API key, and deletion. Of all this the web has a page
-for registration only, and records cannot be deleted yet.
+sign-in with the master password or the API key, sessions, TOTP, sync, records (create, read,
+change, import) and folders, and with the account: the profile, a change of the master password or
+the KDF, signing out on every device, showing and replacing the API key, and deletion. Of all this
+the web has a page for registration only, and records cannot be deleted yet.
 
 ## Layout
 
