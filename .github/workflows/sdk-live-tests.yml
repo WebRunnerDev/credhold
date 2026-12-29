@@ -56,7 +56,7 @@ jobs:
           url="http://$(hostname -I | cut -d ' ' -f 1):8080"
           docker run --detach --name vaultwarden --publish 8080:80 \
             --env DOMAIN="$url" --env WEB_VAULT_ENABLED=false --env SIGNUPS_ALLOWED=true \
-            --env LOGIN_RATELIMIT_MAX_BURST=1000 --env UNAUTHENTICATED_RATELIMIT_MAX_BURST=1000 \
+            --env LOGIN_RATELIMIT_MAX_BURST=1000 --env I_REALLY_WANT_VOLATILE_STORAGE=true \
             "$IMAGE"
           curl --silent --show-error --fail --retry 30 --retry-delay 1 --retry-all-errors "$url/alive"
           echo "url=$url" >> "$GITHUB_OUTPUT"

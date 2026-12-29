@@ -1,4 +1,4 @@
-# Temporary: runs the workflow from this branch, before it can be started by hand. Not for main.
+# Temporary (2): runs the workflow from this branch, before it can be started by hand. Not for main.
 name: SDK live tests (trial)
 
 on:
