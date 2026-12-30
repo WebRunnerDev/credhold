@@ -126,7 +126,9 @@ export function OpenVault({ email, vault }: OpenVaultProps) {
   /** After the question: to the form, or to wherever the answer has led. */
   const focusAfterQuestion = () => {
     if (lastFocus.current?.isConnected) lastFocus.current.focus();
-    else if (document.activeElement === document.body) focusMainContent({ preventScroll: true });
+    else if (document.activeElement !== document.body) return;
+    else if (recordPane.current?.getClientRects().length) focusRecord();
+    else focusMainContent({ preventScroll: true });
   };
 
   return (
