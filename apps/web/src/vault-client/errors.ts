@@ -24,6 +24,12 @@ export type VaultClientErrorCode =
   | "unreadable-account"
   /** The browser could not load the crypto package. */
   | "crypto-not-loaded"
+  /** The record was changed on another device after this client read it. */
+  | "out-of-date"
+  /** The server has no such record any more. */
+  | "record-gone"
+  /** The record takes more room than the server gives to one. */
+  | "record-too-large"
   /** No answer from the server. */
   | "network"
   /** Any other refusal, a failure of the server, or an answer that makes no sense. */

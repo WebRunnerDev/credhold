@@ -1,12 +1,22 @@
-import type { Folder, OpenAccount, VaultRecord } from "@credhold/crypto";
+import type {
+  Folder,
+  GeneratedPassword,
+  OpenAccount,
+  PasswordOptions,
+  VaultRecord,
+} from "@credhold/crypto";
 import { VaultClientError, type VaultClientErrorCode } from "./errors";
 import { isLongEnough, type PasswordVerdict, SUFFICIENT_SCORE } from "./new-password";
+import { type AccountSource, loadCrypto, openAccount } from "./open-account";
+import { withHistory } from "./password-history";
 import {
   type DeviceInfo,
   type EncryptedVault,
   NOT_ALLOWED,
+  OUT_OF_DATE,
   Refusal,
   Server,
+  TOO_LARGE,
   WRONG_CREDENTIALS,
 } from "./server";
 import { type SavedSession, Session, type SessionStore } from "./session";
@@ -41,8 +51,8 @@ export interface Vault {
 }
 
 /**
- * The part of the Credhold client in the browser that registers, signs in, unlocks and syncs,
- * without any interface. It speaks the Bitwarden protocol only (ADR 0006). The keys are in the
+ * The part of the Credhold client in the browser that registers, signs in, unlocks, syncs and
+ * saves records, without any interface. It speaks the Bitwarden protocol only (ADR 0006). The keys are in the
  * memory of the instance alone.
  *
  * Failures are a `VaultClientError`, except those of the store and unexpected faults of the crypto
@@ -167,9 +177,57 @@ export class VaultClient {
   }
 
   async sync(): Promise<Vault> {
-    const account = this.#account;
-    if (!account) throw this.#session ? locked() : signedOut();
+    const account = this.#opened();
     return this.#decrypt(account, await this.#sync());
+  }
+
+  /**
+   * Saves a new record, or an edited one in place of the original, and returns it as the server has it
+   * now. Fails with "out-of-date" if the record has been changed since the original was read: then
+   * nothing is overwritten. The original also tells what goes into the password history.
+   *
+   * After a lock a record that is not on its way yet is not sent. If the server has taken it by the
+   * time of a lock, returns nothing.
+   */
+  async saveRecord(record: VaultRecord, original?: VaultRecord): Promise<VaultRecord | undefined> {
+    const account = this.#opened();
+    const isOpen = () => this.#account === account;
+    const encrypted = await account
+      .encryptRecord(original ? withHistory(record, original, new Date()) : record)
+      .catch((error) => {
+        throw isOpen() ? error : locked();
+      });
+    if (!isOpen()) throw locked();
+    const saved = await this.#request((session) => session.saveRecord(encrypted))
+      .catch(rename(OUT_OF_DATE, "out-of-date", "The record was changed on another device"))
+      .catch(rename(TOO_LARGE, "record-too-large", "The record is too large"))
+      .catch((cause) => {
+        if (!(cause instanceof Refusal) || cause.status !== 404) throw cause;
+        throw new VaultClientError("record-gone", "The record is not there any more", { cause });
+      });
+    if (!isOpen()) return undefined;
+    return account.decryptRecord(saved).catch((error) => {
+      if (isOpen()) throw error;
+      return undefined;
+    });
+  }
+
+  /** Makes a random password. Nobody has to be signed in. */
+  async generatePassword(options: PasswordOptions): Promise<GeneratedPassword> {
+    const { crypto } = await loadCrypto();
+    return crypto.generatePassword(options);
+  }
+
+  /**
+   * Encrypts what the user is writing right before a lock, without waiting for anything. It opens
+   * again with `openDraft` in a vault of the same account.
+   */
+  sealDraft(text: string): string {
+    return this.#opened().sealText(text);
+  }
+
+  openDraft(sealed: string): string {
+    return this.#opened().openText(sealed);
   }
 
   /**
@@ -177,9 +235,9 @@ export class VaultClient {
    * somebody else at the same screen. It opens a second copy of the keys, and asks no server.
    */
   async confirm(masterPassword: string): Promise<void> {
-    const account = this.#account;
+    const account = this.#opened();
     const source = this.#accountSource;
-    if (!account || !source) throw this.#session ? locked() : signedOut();
+    if (!source) throw locked();
     const copy = await openAccount(source, masterPassword);
     await copy.lock();
     if (this.#account !== account) throw locked();
@@ -235,11 +293,21 @@ export class VaultClient {
     return this.#decrypt(account, encrypted);
   }
 
-  async #sync(): Promise<EncryptedVault> {
+  #opened(): OpenAccount {
+    if (this.#account) return this.#account;
+    throw this.#session ? locked() : signedOut();
+  }
+
+  #sync(): Promise<EncryptedVault> {
+    return this.#request((session) => session.sync());
+  }
+
+  /** Makes a request of the session, and lets go of it and of the keys if it turns out to be over. */
+  async #request<T>(work: (session: Session) => Promise<T>): Promise<T> {
     const session = this.#session;
     if (!session) throw signedOut();
     try {
-      return await session.sync();
+      return await work(session);
     } catch (error) {
       const isOver = error instanceof VaultClientError && error.code === "signed-out";
       if (isOver && this.#session === session) {
@@ -296,44 +364,6 @@ export class VaultClient {
       unreadableRecordIds: records.unreadableIds,
       unreadableFolderIds: folders.unreadableIds,
     };
-  }
-}
-
-/** The part of a sync that holds the wrapped keys. */
-type AccountSource = Pick<EncryptedVault, "profile" | "userDecryption">;
-
-async function openAccount(
-  { profile, userDecryption }: AccountSource,
-  masterPassword: string,
-): Promise<OpenAccount> {
-  const { crypto, WrongMasterPasswordError, UnreadableDataError } = await loadCrypto();
-  return crypto
-    .openAccount({
-      userId: profile.id,
-      masterPassword,
-      masterPasswordUnlock: userDecryption.masterPasswordUnlock,
-      accountKeys: profile.accountKeys,
-    })
-    .catch((cause) => {
-      if (cause instanceof WrongMasterPasswordError) {
-        throw new VaultClientError("wrong-master-password", "Wrong master password", { cause });
-      }
-      if (cause instanceof UnreadableDataError) {
-        throw new VaultClientError("unreadable-account", cause.message, { cause });
-      }
-      throw cause;
-    });
-}
-
-/** The crypto package with its WASM, about 9 MB: loaded on the first use, and then kept. */
-async function loadCrypto() {
-  try {
-    const { loadCrypto: load, ...errors } = await import("@credhold/crypto");
-    return { ...errors, crypto: await load() };
-  } catch (cause) {
-    throw new VaultClientError("crypto-not-loaded", "The encryption could not be loaded", {
-      cause,
-    });
   }
 }
 

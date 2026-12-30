@@ -22,10 +22,14 @@ export class Refusal extends VaultClientError {
   }
 }
 
-// The protocol has no codes for these two, only texts: auth/passwords.ts and
+// The protocol has no codes for these, only texts: auth/passwords.ts and
 // accounts/registration.ts in packages/server/src.
 export const WRONG_CREDENTIALS = "Username or password is incorrect. Try again";
 export const NOT_ALLOWED = "Registration not allowed or user already exists";
+// Nor for these: vault/records.ts and vault/content.ts.
+export const OUT_OF_DATE =
+  "The client copy of this cipher is out of date. Resync the client and try again.";
+export const TOO_LARGE = "The record is too large to be stored";
 
 /** The device as the user sees it in the list of devices. One identifier has one session. */
 export interface DeviceInfo {
@@ -145,6 +149,20 @@ export class Server {
     return this.#send("/api/sync?excludeDomains=true", syncAnswer, {
       headers: { Authorization: `Bearer ${sessionToken}` },
     });
+  }
+
+  /** Creates a record, or replaces the one with its id. Returns it as the server has it now. */
+  saveRecord(sessionToken: string, record: EncryptedRecord): Promise<EncryptedRecord> {
+    const { id, revisionDate } = record;
+    return this.#send(
+      id ? `/api/ciphers/${encodeURIComponent(String(id))}` : "/api/ciphers",
+      z.custom<EncryptedRecord>(isObject),
+      {
+        method: id ? "PUT" : "POST",
+        headers: { Authorization: `Bearer ${sessionToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ ...record, lastKnownRevisionDate: revisionDate }),
+      },
+    );
   }
 
   /** Signs a device of the user out. Goes on when the page is closed right after. */

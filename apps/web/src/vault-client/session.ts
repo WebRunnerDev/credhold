@@ -1,3 +1,4 @@
+import type { EncryptedRecord } from "@credhold/crypto";
 import { VaultClientError } from "./errors";
 import { type EncryptedVault, Refusal, type Server, type Tokens } from "./server";
 
@@ -35,6 +36,10 @@ export class Session {
 
   sync(): Promise<EncryptedVault> {
     return this.#authorized((sessionToken) => this.#server.sync(sessionToken));
+  }
+
+  saveRecord(record: EncryptedRecord): Promise<EncryptedRecord> {
+    return this.#authorized((sessionToken) => this.#server.saveRecord(sessionToken, record));
   }
 
   /** Forgets the session here at once, and then ends it on the server, which may fail. */
