@@ -10,6 +10,11 @@ import {
   openAccount,
   type Registration,
 } from "./account";
+import {
+  type GeneratedPassword,
+  generatePassword,
+  type PasswordOptions,
+} from "./password-generator";
 import { type PasswordScore, type PasswordToScore, scorePassword } from "./password-strength";
 import { loadSdk } from "./sdk";
 
@@ -26,6 +31,7 @@ export type {
 } from "./account";
 export { KdfType, NEW_ACCOUNT_KDF } from "./account";
 export { UnreadableDataError, WrongMasterPasswordError } from "./errors";
+export type { GeneratedPassword, PasswordOptions } from "./password-generator";
 export type { PasswordScore, PasswordToScore } from "./password-strength";
 export type {
   BankAccount,
@@ -61,6 +67,8 @@ export interface Crypto {
   openAccount(account: AccountToOpen): Promise<OpenAccount>;
   /** How hard a password is to guess. Nothing is sent, and no account has to be open. */
   scorePassword(options: PasswordToScore): Promise<PasswordScore>;
+  /** A new random password with these options. No account has to be open. */
+  generatePassword(options: PasswordOptions): GeneratedPassword;
 }
 
 /**
@@ -74,5 +82,6 @@ export async function loadCrypto(): Promise<Crypto> {
     hashMasterPassword: (options) => hashMasterPassword(sdk, options),
     openAccount: async (account) => openAccount(sdk, account),
     scorePassword: (options) => scorePassword(sdk, options),
+    generatePassword: (options) => generatePassword(sdk, options),
   };
 }

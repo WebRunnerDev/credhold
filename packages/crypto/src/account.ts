@@ -16,6 +16,7 @@ import { UnreadableDataError, WrongMasterPasswordError } from "./errors";
 import { decryptFolder, decryptRecord, encryptFolder, encryptRecord } from "./record";
 import type { EncryptedFolder, EncryptedRecord, Folder, VaultRecord } from "./record-shape";
 import type { Client, Sdk } from "./sdk";
+import { openText, sealText } from "./sealed-text";
 
 export const KdfType = { Pbkdf2: 0, Argon2id: 1 } as const;
 
@@ -297,6 +298,19 @@ class OpenedAccount {
 
   async encryptFolder(folder: Folder): Promise<EncryptedFolder> {
     return encryptFolder(this.#openSdk(), folder);
+  }
+
+  /**
+   * Encrypts a text that is not empty with the user key, and does it before it returns: a page that is
+   * being locked can keep what the user was writing. For the memory of the page, not for the server.
+   */
+  sealText(text: string): string {
+    return sealText(this.#unlocked(), text);
+  }
+
+  /** The reverse of `sealText`. Throws `UnreadableDataError` if another key has sealed the text. */
+  openText(sealed: string): string {
+    return openText(this.#unlocked(), sealed);
   }
 
   /**
