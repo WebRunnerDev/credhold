@@ -467,6 +467,23 @@ it("keeps the key of a v1 record that has one, so what it does not read stays re
   expect((await v1.decryptRecord({ ...saved, notes: secret })).notes).toBe(fullLogin.name);
 });
 
+it("finds a record by its key, which stays the same however it is wrapped", async () => {
+  for (const account of [v1, v2]) {
+    const sent = await account.encryptRecord(fullLogin);
+    const other = await account.encryptRecord(fullLogin);
+    const edited = await account.encryptRecord({ ...fullLogin, key: String(sent.key) });
+    expect(edited.key).not.toBe(sent.key);
+    const unreadable = { type: 1, key: "2.not a key" };
+    const without = { type: 1, key: null };
+
+    const find = (records: EncryptedRecord[], key: unknown) =>
+      account.findByKey(records, [String(key)]);
+    expect(await find([unreadable, without, other, edited], sent.key)).toBe(edited);
+    expect(await find([unreadable, without, other], sent.key)).toBeUndefined();
+    expect(await find([edited], unreadable.key)).toBeUndefined();
+  }
+});
+
 it("gives a copy a key of its own, and moves what it does not read to it", async () => {
   const encrypted = await v1.encryptRecord(fullLogin);
   const received = { ...encrypted, newField: { secret: encrypted.name } };

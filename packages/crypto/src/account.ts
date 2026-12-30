@@ -19,6 +19,7 @@ import {
   type EncryptOptions,
   encryptFolder,
   encryptRecord,
+  findByKey,
 } from "./record";
 import type { EncryptedFolder, EncryptedRecord, Folder, VaultRecord } from "./record-shape";
 import type { Client, Sdk } from "./sdk";
@@ -296,6 +297,11 @@ class OpenedAccount {
   /** Encrypts a new or edited record of the personal vault, in the format of the account's version. */
   encryptRecord(record: VaultRecord, options?: EncryptOptions): Promise<EncryptedRecord> {
     return encryptRecord(this.#openSdk(), record, options);
+  }
+
+  /** Finds a record that was encrypted with one of these wrapped keys, also if it was edited since. */
+  findByKey(records: EncryptedRecord[], wrappedKeys: string[]) {
+    return findByKey(this.#openSdk(), records, wrappedKeys);
   }
 
   async decryptFolder(folder: EncryptedFolder): Promise<Folder> {

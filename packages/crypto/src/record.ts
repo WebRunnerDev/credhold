@@ -184,6 +184,22 @@ async function recordKey({ sdk, client }: OpenSdk, wrapped: unknown): Promise<Ui
   );
 }
 
+/** The first record with one of these keys, given wrapped. Every wrapping of a key looks different. */
+export async function findByKey(
+  openSdk: OpenSdk,
+  records: EncryptedRecord[],
+  wrappedKeys: string[],
+): Promise<EncryptedRecord | undefined> {
+  const unwrap = async (wrapped: unknown) =>
+    wrapped ? toBase64(await recordKey(openSdk, wrapped).catch(() => new Uint8Array())) : "";
+  const wanted = new Set(await Promise.all(wrappedKeys.map(unwrap)));
+  for (const record of records) {
+    const key = await unwrap(record.key);
+    if (key && wanted.has(key)) return record;
+  }
+  return undefined;
+}
+
 function isReadable({ sdk }: OpenSdk, text: string, key: Uint8Array) {
   try {
     sdk.PureCrypto.symmetric_decrypt_string(text, key);
