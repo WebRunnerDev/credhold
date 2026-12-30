@@ -38,19 +38,29 @@ export function RecordList(props: RecordListProps) {
   const { vault, records: text } = useText();
   const scroller = useRef<HTMLDivElement>(null);
   useMovingMarker(scroller, selection);
+  useScrollToResult(scroller, query.trim(), selection?.id);
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const { id: from, dataset } = event.target as HTMLElement;
     const isSearch = from === SEARCH_ID;
     if (!isSearch && !dataset.record) return;
-    const next = isSearch
-      ? event.key === "ArrowDown" && 0
-      : after(event.key, indexOf(shown, dataset.record), shown.length);
+    const index = isSearch ? -1 : indexOf(shown, dataset.record);
+    if (index === 0 && event.key === "ArrowUp") {
+      event.preventDefault();
+      document.getElementById(SEARCH_ID)?.focus();
+      return;
+    }
+    // Not the Enter that ends the typing of a character in some languages.
+    const isEnter = isSearch && event.key === "Enter" && !event.nativeEvent.isComposing;
+    const isToFirst = isEnter ? query.trim() !== "" : event.key === "ArrowDown";
+    const next = isSearch ? isToFirst && 0 : after(event.key, index, shown.length);
     const id = next !== false && shown[next]?.id;
     if (!id) return;
     event.preventDefault();
-    onSelect({ id, isHeld: event.repeat });
+    // The same as a press on the row, which on a narrow window leads to the record.
+    if (isEnter) props.onOpen(id);
+    else onSelect({ id, isHeld: event.repeat });
     const row = scroller.current && rowOf(scroller.current, id);
     row?.focus({ preventScroll: true });
     row?.scrollIntoView({ block: "nearest" });
@@ -80,7 +90,7 @@ export function RecordList(props: RecordListProps) {
         </p>
       </div>
       <div ref={scroller} className="relative min-h-0 flex-1 overflow-y-auto">
-        {unreadableCount > 0 && <Unreadable count={unreadableCount} />}
+        {unreadableCount > 0 && <Unreadable count={unreadableCount} isAlone={count === 0} />}
         {count === 0 && hasOthers && <Message {...text.elsewhere} />}
         {count === 0 && !hasOthers && unreadableCount === 0 && <Message {...vault.empty} />}
         {count > 0 && shown.length === 0 && (
@@ -111,6 +121,22 @@ function after(key: string, index: number, count: number) {
   if (key === "ArrowUp") return Math.max(index - 1, 0);
   if (key === "Home") return 0;
   return key === "End" && count - 1;
+}
+
+/** A search shows its first match, and the whole list again shows the selected row. */
+function useScrollToResult(
+  scroller: RefObject<HTMLElement | null>,
+  query: string,
+  selectedId: string | undefined,
+) {
+  const shownQuery = useRef(query);
+  useLayoutEffect(() => {
+    if (shownQuery.current === query || !scroller.current) return;
+    shownQuery.current = query;
+    scroller.current.scrollTop = 0;
+    const row = !query && selectedId && rowOf(scroller.current, selectedId);
+    if (row) row.scrollIntoView({ block: "nearest" });
+  }, [scroller, query, selectedId]);
 }
 
 /** The marker of the selected row moves to it from the one before, if both are in view. */
@@ -152,16 +178,28 @@ const Message = ({ title, next, children }: MessageProps) => (
   </div>
 );
 
-function Unreadable({ count }: { count: number }) {
+interface UnreadableProps {
+  count: number;
+  /** Whether there are no rows below, and this is all that explains it. */
+  isAlone: boolean;
+}
+
+function Unreadable({ count, isAlone }: UnreadableProps) {
   const { unreadable } = useText().records;
+  const title = unreadable.title(count);
   return (
     <Alert variant="warning">
-      <details>
-        <summary className="cursor-pointer font-zsd-label-md text-zsd-label-md">
-          {unreadable.title(count)}
-        </summary>
-        <p className="pt-zsd-sm">{unreadable.next}</p>
-      </details>
+      {isAlone ? (
+        <>
+          <h2 className="font-zsd-label-md text-zsd-label-md">{title}</h2>
+          <p>{unreadable.next}</p>
+        </>
+      ) : (
+        <details>
+          <summary className="cursor-pointer font-zsd-label-md text-zsd-label-md">{title}</summary>
+          <p className="pt-zsd-sm">{unreadable.next}</p>
+        </details>
+      )}
     </Alert>
   );
 }

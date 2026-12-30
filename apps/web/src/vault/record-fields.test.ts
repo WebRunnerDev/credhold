@@ -4,6 +4,12 @@ import { dictionaries } from "../i18n/dictionaries";
 import { fieldsOf } from "./record-fields";
 
 const text = dictionaries.en.records;
+const passkey = {
+  ...{ credentialId: "a5b1c2d3-0000-4000-8000-000000000000", keyType: "public-key" },
+  ...{ keyAlgorithm: "ECDSA", keyCurve: "P-256", keyValue: "key", rpId: "a.example" },
+  ...{ userName: "alice", counter: "0", discoverable: "true" },
+  creationDate: "2026-12-21T18:42:00Z",
+};
 const base = { name: "Record", favorite: false, reprompt: 0 };
 
 /** The fields as the user reads them. A star stands for a value that is hidden at first. */
@@ -49,6 +55,52 @@ describe("the fields of a record", () => {
       "Note: First line\nSecond line",
       "Earlier password: *hunter1",
     ]);
+  });
+
+  it("give no copy of what only the interface says: a linked field, a yes or no, a passkey", () => {
+    const fields = fieldsOf(
+      {
+        ...{ ...base, type: RecordType.Login },
+        login: { username: "alice", fido2Credentials: [passkey] },
+        fields: [
+          { type: 0, name: "Account ID", value: "9f2c" },
+          { type: 2, name: "Shared", value: "true" },
+          { type: 2, name: "Never set" },
+          { type: 3, name: "Login box", linkedId: 100 },
+          { type: 3, name: "Unknown link", linkedId: 999 },
+        ],
+      },
+      text,
+    );
+
+    expect(fields.map(({ label }) => label)).toEqual([
+      ...["Username", "Passkey", "Account ID", "Shared", "Never set", "Login box", "Unknown link"],
+    ]);
+    expect(fields.filter(({ hasNoCopy }) => !hasNoCopy).map(({ value }) => value)).toEqual([
+      ...["alice", "9f2c"],
+    ]);
+  });
+
+  it("keep the user's own fields that have a name and no value, with nothing to hide or copy", () => {
+    const fields = fieldsOf(
+      {
+        ...{ ...base, type: RecordType.Login, login: { username: "" } },
+        fields: [
+          { type: 0, name: "Later", value: "" },
+          { type: 0, name: "Never set" },
+          { type: 1, name: "Hidden", value: "" },
+          { type: 0, value: "" },
+        ],
+      },
+      text,
+    );
+
+    expect(fields).toEqual(
+      ["Later", "Never set", "Hidden"].map((label, index) => ({
+        ...{ id: `custom-${index}`, label, value: "" },
+        ...{ isSecret: false, hasNoCopy: true },
+      })),
+    );
   });
 
   it("name one main secret of a login, its password", () => {

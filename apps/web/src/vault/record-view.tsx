@@ -24,6 +24,9 @@ interface RecordViewProps {
   isStill: boolean;
 }
 
+/** The name of a field, as in the rows above. */
+const TERM = "font-zsd-label-md text-muted-foreground text-zsd-label-md";
+
 /** One record. Give it a key: what is revealed in one must not stay revealed in the next. */
 export function RecordView({ record, onBack, ...props }: RecordViewProps) {
   const { records: text } = useText();
@@ -86,13 +89,13 @@ function Content({
         {/* A folder that is there and cannot be read is not the same as none. */}
         {(folder || !record.folderId) && (
           <>
-            <dt className="text-muted-foreground">{text.folder}</dt>
+            <dt className={TERM}>{text.folder}</dt>
             <dd className="wrap-anywhere">{folder?.name ?? text.noFolder}</dd>
           </>
         )}
         {record.revisionDate && (
           <>
-            <dt className="text-muted-foreground">{text.changed}</dt>
+            <dt className={TERM}>{text.changed}</dt>
             <dd className="font-zsd-data-md text-zsd-data-md">
               <time dateTime={record.revisionDate}>
                 {formatTime(record.revisionDate, language)}
@@ -102,7 +105,12 @@ function Content({
         )}
       </dl>
       <p role="status" className="sr-only">
-        {result && (result.isCopied ? text.copiedField(result.label) : text.notCopied)}
+        {/* Another element for every attempt, or the same result again would not be announced. */}
+        {result && (
+          <span key={result.attempt}>
+            {(result.isCopied ? text.copiedField : text.notCopied)(result.label)}
+          </span>
+        )}
       </p>
     </div>
   );

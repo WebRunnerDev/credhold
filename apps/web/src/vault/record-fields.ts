@@ -5,11 +5,14 @@ export interface RecordField {
   /** Unique within the record. */
   id: string;
   label: string;
+  /** Empty only in a field that the user has named and not filled in. */
   value: string;
   /** Hidden until the user asks for it. */
   isSecret?: boolean;
   /** Set in the typeface of data, as every secret is. */
   isData?: boolean;
+  /** What is shown is not a value of the record: words of the interface, a summary, or nothing. */
+  hasNoCopy?: boolean;
   /** What the record is opened for. At most one. */
   isMain?: boolean;
 }
@@ -50,7 +53,7 @@ const CustomFieldType = { Text: 0, Hidden: 1, Boolean: 2, Linked: 3 };
 /** The numbers of the protocol for the fields that a custom field of a login may repeat. */
 const LINKED: Record<number, keyof Labels> = { 100: "username", 101: "password" };
 
-/** The fields that are filled in, in the order of the screen. */
+/** The fields that are filled in or that the user has named, in the order of the screen. */
 export function fieldsOf(record: VaultRecord, text: Text): RecordField[] {
   const { fields: labels } = text;
   const fields: RecordField[] = [
@@ -68,7 +71,7 @@ export function fieldsOf(record: VaultRecord, text: Text): RecordField[] {
       isSecret: true,
     })),
   ];
-  return fields.filter(({ value }) => value);
+  return fields.filter(({ value, hasNoCopy }) => value || hasNoCopy);
 }
 
 function loginFields({ login }: VaultRecord, labels: Labels): RecordField[] {
@@ -87,6 +90,7 @@ function loginFields({ login }: VaultRecord, labels: Labels): RecordField[] {
       id: `passkey-${index}`,
       label: labels.passkey,
       value: [rpId, userName].filter(Boolean).join(", "),
+      hasNoCopy: true,
     })),
   ];
 }
@@ -121,11 +125,14 @@ function customField(field: CustomField, id: string, text: Text): RecordField {
   const { name, value = "", type, linkedId = 0 } = field;
   const label = name || text.unnamedField;
   if (type === CustomFieldType.Boolean) {
-    return { id, label, value: value === "true" ? text.yes : text.no };
+    return { id, label, value: value === "true" ? text.yes : text.no, hasNoCopy: true };
   }
   if (type === CustomFieldType.Linked) {
     const linked = LINKED[linkedId];
-    return { id, label, value: linked ? text.sameAs(text.fields[linked]) : text.sameAsAnother };
+    const target = linked ? text.sameAs(text.fields[linked]) : text.sameAsAnother;
+    return { id, label, value: target, hasNoCopy: true };
   }
+  // Without a name either, it says nothing to the user.
+  if (!value && name) return { id, label, value, isSecret: false, hasNoCopy: true };
   return { id, label, value, isSecret: type === CustomFieldType.Hidden };
 }

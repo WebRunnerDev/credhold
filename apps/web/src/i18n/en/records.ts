@@ -19,11 +19,13 @@ export const records = {
   },
   unnamed: "No name",
   choose: "Select a record in the list.",
+  opensHere: "The selected record opens here.",
   back: "Back to the list",
   readOnly: "On this site you can only view this record. Edit it in the official apps.",
   folder: "Folder",
   noFolder: "No folder",
   changed: "Changed",
+  empty: "Empty",
   hidden: "The value is hidden",
   show: (label: string) => `Show: ${label}`,
   hide: (label: string) => `Hide: ${label}`,
@@ -31,8 +33,8 @@ export const records = {
   copyField: (label: string) => `Copy: ${label}`,
   copied: "Copied",
   copiedField: (label: string) => `Copied: ${label}`,
-  notCopied:
-    "The browser did not let the page copy it. Show the value, select it and copy it by hand.",
+  notCopied: (label: string) =>
+    `Not copied: ${label}. The browser did not let the page do it. Select the value and copy it by hand. If it is hidden, show it first.`,
   confirm: {
     title: "This record asks for the master password",
     about: "Enter it to see the fields. It is asked once, until the vault is locked.",

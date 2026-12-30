@@ -76,7 +76,7 @@ export function OpenVault({ email, vault }: OpenVaultProps) {
             aria-label={recordsText.record}
             tabIndex={-1}
             className={cn(
-              "min-w-0 flex-1 overflow-y-auto p-zsd-lg outline-none zsd-md:p-zsd-xl",
+              "min-w-0 flex-1 overflow-y-auto p-zsd-lg outline-none",
               !(isRecordOpen && record) && "max-zsd-md:hidden",
               opening("[animation-delay:160ms]"),
             )}
@@ -96,7 +96,9 @@ export function OpenVault({ email, vault }: OpenVaultProps) {
                 isStill={selection.isHeld}
               />
             ) : (
-              shown.length > 0 && <p className="text-muted-foreground">{recordsText.choose}</p>
+              <p className="text-muted-foreground">
+                {shown.length > 0 ? recordsText.choose : recordsText.opensHere}
+              </p>
             )}
           </section>
         </Page>

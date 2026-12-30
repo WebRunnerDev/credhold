@@ -35,7 +35,10 @@ export const RecordRow = memo(function RecordRow(props: RecordRowProps) {
         <Icon of={TYPE_ICONS[type]} className="text-muted-foreground" />
         <span className="grid min-w-0 flex-1">
           <span className="truncate">{name}</span>
-          <span className="truncate text-muted-foreground">{details}</span>
+          {/* The weight of body-md alone: with its line height the two lines do not fit the row. */}
+          <span className="truncate text-muted-foreground [font-weight:var(--zsd-typography-body-md-font-weight)]">
+            {details}
+          </span>
         </span>
       </button>
     </div>

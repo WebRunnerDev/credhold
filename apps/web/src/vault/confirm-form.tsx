@@ -1,6 +1,7 @@
 import { type SubmitEvent, useRef } from "react";
 import { FailureAlert } from "../components/ui/failure-alert";
 import { SubmitButton } from "../components/ui/submit-button";
+import { nextPaint } from "../lib/next-paint";
 import { useShownOutcome } from "../lib/shown-outcome";
 import { MasterPasswordField } from "../session/master-password-field";
 import { useAttempt } from "../session/use-attempt";
@@ -23,7 +24,7 @@ export function ConfirmForm({ onConfirmed }: { onConfirmed: () => void }) {
     event.preventDefault();
     const masterPassword = inputOf(event.currentTarget, PASSWORD_ID).value;
     submit({ password: !masterPassword }, async (vaultAccess) => {
-      const answer = await vaultAccess.confirm(masterPassword);
+      const answer = await vaultAccess.confirm(masterPassword, nextPaint);
       if (answer === "confirmed") onConfirmed();
       return answer === "confirmed" || answer === "stopped" ? undefined : answer;
     });
