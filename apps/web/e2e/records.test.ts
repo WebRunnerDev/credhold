@@ -13,7 +13,7 @@ const common = { favorite: false, reprompt: 0 };
 const records: VaultRecord[] = [
   {
     ...common,
-    ...{ type: RecordType.Login, name: "Mail" },
+    ...{ type: RecordType.Login, name: "Work mail" },
     login: {
       ...{ username: "alice", password: "hunter2" },
       uris: [{ uri: "https://mail.example.com" }],
@@ -31,12 +31,12 @@ const records: VaultRecord[] = [
   },
   {
     ...common,
-    ...{ type: RecordType.Identity, name: "Me" },
+    ...{ type: RecordType.Identity, name: "My identity" },
     identity: { firstName: "Alice", lastName: "Doe", ssn: "000-00-0000" },
   },
   {
     ...common,
-    ...{ type: RecordType.SshKey, name: "Deploy" },
+    ...{ type: RecordType.SshKey, name: "Deploy key" },
     sshKey: { privateKey: "PRIVATE", publicKey: "ssh-ed25519 AAAA", keyFingerprint: "SHA256:x" },
   },
 ];
@@ -68,6 +68,7 @@ it("shows, finds and opens what another client has saved by the protocol", async
   });
   for (const record of records) {
     const encrypted = await otherClient.encryptRecord(record);
+    // Every name has a space, which base64 has not: a shorter one may turn up there by chance.
     expect(JSON.stringify(encrypted)).not.toContain(record.name);
     await call("/api/ciphers", sessionToken, encrypted);
   }
@@ -76,20 +77,20 @@ it("shows, finds and opens what another client has saved by the protocol", async
 
   expect(listed.map(({ name }) => name)).toEqual([
     "Bank card",
-    "Deploy",
+    "Deploy key",
     "Door codes",
-    "Mail",
-    "Me",
+    "My identity",
+    "Work mail",
   ]);
   expect(searchRecords(listed, "mail.example")).toMatchObject([records[0]]);
   const shown = Object.fromEntries(
     listed.map((record) => [record.name, fieldsOf(record, text).map(({ value }) => value)]),
   );
   expect(shown).toEqual({
-    Mail: ["alice", "hunter2", "https://mail.example.com"],
+    "Work mail": ["alice", "hunter2", "https://mail.example.com"],
     "Door codes": ["Gate: 1180\nHouse: 4409"],
     "Bank card": ["A ALICE", "4111111111111111", "123"],
-    Me: ["Alice", "Doe", "000-00-0000"],
-    Deploy: ["ssh-ed25519 AAAA", "SHA256:x", "PRIVATE"],
+    "My identity": ["Alice", "Doe", "000-00-0000"],
+    "Deploy key": ["ssh-ed25519 AAAA", "SHA256:x", "PRIVATE"],
   });
 });
