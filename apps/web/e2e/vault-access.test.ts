@@ -244,6 +244,26 @@ describe("a lock", () => {
   });
 });
 
+describe("a confirmation of the master password", () => {
+  it("answers whether it is right, and the vault stays open", async () => {
+    const { tab } = await signedInTab();
+
+    expect(await tab.confirm("not the password")).toBe("wrong-master-password");
+    expect(await tab.confirm(masterPassword)).toBe("confirmed");
+
+    expect(statusOf(tab)).toBe("unlocked");
+  });
+
+  it("is not given when a lock falls into it", async () => {
+    const { tab } = await signedInTab();
+
+    const confirming = tab.confirm(masterPassword);
+    tab.lock();
+
+    expect(await confirming).toBe("stopped");
+  });
+});
+
 describe.each<LoadingStep>(["client", "encryption", "session"])(
   "an unlock that still waits for the %s",
   (step) => {

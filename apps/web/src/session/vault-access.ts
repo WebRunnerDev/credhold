@@ -115,6 +115,21 @@ export class VaultAccess {
     }, onReady);
   }
 
+  /**
+   * Whether this is the master password of the vault that is open. "stopped" if the vault has been
+   * locked meanwhile: then the answer is no longer wanted.
+   */
+  async confirm(masterPassword: string): Promise<Failure | "confirmed" | "stopped"> {
+    const period = this.#period;
+    let failure: Failure | undefined;
+    try {
+      await (await this.#load()).confirm(masterPassword);
+    } catch (error) {
+      failure = failureOf(error);
+    }
+    return this.#period === period ? (failure ?? "confirmed") : "stopped";
+  }
+
   /** Locks the vault in every tab. */
   lock() {
     this.#lockHere();

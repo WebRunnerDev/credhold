@@ -34,8 +34,10 @@ export interface Vault {
   name: string;
   records: VaultRecord[];
   folders: Folder[];
-  /** Records and folders that are damaged or too new for this client. They must not be saved over. */
-  unreadableIds: string[];
+  /** Records that are damaged or too new for this client. They must not be saved over. */
+  unreadableRecordIds: string[];
+  /** The same of folders. */
+  unreadableFolderIds: string[];
 }
 
 /**
@@ -53,6 +55,8 @@ export class VaultClient {
   readonly #device: DeviceInfo;
   #session: Session | undefined;
   #account: OpenAccount | undefined;
+  /** What `#account` was opened from: its keys, wrapped, as the server sent them. */
+  #accountSource: AccountSource | undefined;
   /** Changes at every lock, so that work begun before it does not bring the keys back. */
   #period = {};
   /** The end of the last call that may change the session. The next one waits for it. */
@@ -168,6 +172,19 @@ export class VaultClient {
     return this.#decrypt(account, await this.#sync());
   }
 
+  /**
+   * Checks the master password again while the vault is open, for what the user wants to guard from
+   * somebody else at the same screen. It opens a second copy of the keys, and asks no server.
+   */
+  async confirm(masterPassword: string): Promise<void> {
+    const account = this.#account;
+    const source = this.#accountSource;
+    if (!account || !source) throw this.#session ? locked() : signedOut();
+    const copy = await openAccount(source, masterPassword);
+    await copy.lock();
+    if (this.#account !== account) throw locked();
+  }
+
   /** Wipes the keys and stops the work that needs them. The session stays. */
   async lock(): Promise<void> {
     this.#period = {};
@@ -188,6 +205,7 @@ export class VaultClient {
   async #wipe(): Promise<void> {
     const account = this.#account;
     this.#account = undefined;
+    this.#accountSource = undefined;
     await account?.lock();
   }
 
@@ -233,45 +251,26 @@ export class VaultClient {
     }
   }
 
-  async #open(
-    { profile, userDecryption }: EncryptedVault,
-    masterPassword: string,
-    period: object,
-  ): Promise<OpenAccount> {
-    const { crypto, WrongMasterPasswordError, UnreadableDataError } = await loadCrypto();
-    const account = await crypto
-      .openAccount({
-        userId: profile.id,
-        masterPassword,
-        masterPasswordUnlock: userDecryption.masterPasswordUnlock,
-        accountKeys: profile.accountKeys,
-      })
-      .catch((cause) => {
-        if (cause instanceof WrongMasterPasswordError) {
-          throw new VaultClientError("wrong-master-password", "Wrong master password", { cause });
-        }
-        if (cause instanceof UnreadableDataError) {
-          throw new VaultClientError("unreadable-account", cause.message, { cause });
-        }
-        throw cause;
-      });
+  async #open(source: AccountSource, masterPassword: string, period: object): Promise<OpenAccount> {
+    const account = await openAccount(source, masterPassword);
     // A sync outside the turns may have ended the session meanwhile.
     if (this.#period !== period || !this.#session) {
       await account.lock();
       throw this.#session ? locked() : signedOut();
     }
     this.#account = account;
+    this.#accountSource = { profile: source.profile, userDecryption: source.userDecryption };
     return account;
   }
 
   async #decrypt(account: OpenAccount, encrypted: EncryptedVault): Promise<Vault> {
     const { UnreadableDataError } = await loadCrypto();
-    const unreadableIds: string[] = [];
     const decryptAll = async <Item extends { [field: string]: unknown }, Decrypted>(
       items: Item[],
       decrypt: (item: Item) => Promise<Decrypted>,
     ) => {
       const decrypted: Decrypted[] = [];
+      const unreadableIds: string[] = [];
       for (const item of items) {
         if (this.#account !== account) throw locked();
         try {
@@ -282,15 +281,48 @@ export class VaultClient {
           unreadableIds.push(String(item.id));
         }
       }
-      return decrypted;
+      return { decrypted, unreadableIds };
     };
 
     const records = await decryptAll(encrypted.ciphers, (record) => account.decryptRecord(record));
     const folders = await decryptAll(encrypted.folders, (folder) => account.decryptFolder(folder));
     if (this.#account !== account) throw locked();
     const { email, name } = encrypted.profile;
-    return { email, name: name ?? email, records, folders, unreadableIds };
+    return {
+      email,
+      name: name ?? email,
+      records: records.decrypted,
+      folders: folders.decrypted,
+      unreadableRecordIds: records.unreadableIds,
+      unreadableFolderIds: folders.unreadableIds,
+    };
   }
+}
+
+/** The part of a sync that holds the wrapped keys. */
+type AccountSource = Pick<EncryptedVault, "profile" | "userDecryption">;
+
+async function openAccount(
+  { profile, userDecryption }: AccountSource,
+  masterPassword: string,
+): Promise<OpenAccount> {
+  const { crypto, WrongMasterPasswordError, UnreadableDataError } = await loadCrypto();
+  return crypto
+    .openAccount({
+      userId: profile.id,
+      masterPassword,
+      masterPasswordUnlock: userDecryption.masterPasswordUnlock,
+      accountKeys: profile.accountKeys,
+    })
+    .catch((cause) => {
+      if (cause instanceof WrongMasterPasswordError) {
+        throw new VaultClientError("wrong-master-password", "Wrong master password", { cause });
+      }
+      if (cause instanceof UnreadableDataError) {
+        throw new VaultClientError("unreadable-account", cause.message, { cause });
+      }
+      throw cause;
+    });
 }
 
 /** The crypto package with its WASM, about 9 MB: loaded on the first use, and then kept. */

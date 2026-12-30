@@ -53,7 +53,10 @@ it("registers a v2 account and opens its empty vault on two devices", async () =
   expect(first.state).toBe("signed-out");
   const vault = await first.signIn({ email: typed, masterPassword });
 
-  expect(vault).toEqual({ email, name: "Alice", records: [], folders: [], unreadableIds: [] });
+  expect(vault).toEqual({
+    ...{ email, name: "Alice", records: [], folders: [] },
+    ...{ unreadableRecordIds: [], unreadableFolderIds: [] },
+  });
   expect(first.state).toBe("unlocked");
   expect(await newClient(server.url()).signIn({ email, masterPassword })).toEqual(vault);
 });
@@ -158,6 +161,36 @@ describe("the keys", () => {
       expect(client.state).toBe("locked");
       expect(await client.unlock(masterPassword)).toMatchObject({ email });
     }
+  });
+});
+
+describe("a confirmation of the master password", () => {
+  it("tells the right one from a wrong one without the server, and leaves the vault open", async () => {
+    const { client } = await signedInClient();
+    const send = globalThis.fetch;
+    vi.stubGlobal("fetch", () => Promise.reject(new TypeError("Failed to fetch")));
+
+    await expect(client.confirm("not the password")).rejects.toMatchObject({
+      code: "wrong-master-password",
+    });
+    await client.confirm(masterPassword);
+
+    vi.stubGlobal("fetch", send);
+    expect(client.state).toBe("unlocked");
+    expect(await client.sync()).toMatchObject({ email });
+  });
+
+  it("does not count once the vault is locked, even if the lock falls into it", async () => {
+    const { client } = await signedInClient();
+
+    const confirming = expect(client.confirm(masterPassword)).rejects.toMatchObject({
+      code: "locked",
+    });
+    await client.lock();
+
+    await confirming;
+    await expect(client.confirm(masterPassword)).rejects.toMatchObject({ code: "locked" });
+    expect(client.state).toBe("locked");
   });
 });
 
@@ -452,12 +485,20 @@ it("decrypts what another client has saved, and names what it cannot read", asyn
   const folder = await otherClient.encryptFolder({ name: "Work" });
   await save("/api/folders", folder);
   await save("/api/ciphers", await otherClient.encryptRecord(login));
-  const name = `${folder.name.slice(0, -8)}AAAAAAA=`;
-  const damaged = await save("/api/folders", { name } satisfies EncryptedFolder);
+  const damage = (text: string) => `${text.slice(0, -8)}AAAAAAA=`;
+  const damagedFolder = await save("/api/folders", {
+    name: damage(folder.name),
+  } satisfies EncryptedFolder);
+  const encrypted = await otherClient.encryptRecord(login);
+  const damagedRecord = await save("/api/ciphers", {
+    ...encrypted,
+    key: damage(String(encrypted.key)),
+  });
 
   const vault = await client.sync();
 
   expect(vault.records).toMatchObject([login]);
   expect(vault.folders).toMatchObject([{ name: "Work" }]);
-  expect(vault.unreadableIds).toEqual([damaged.id]);
+  expect(vault.unreadableRecordIds).toEqual([damagedRecord.id]);
+  expect(vault.unreadableFolderIds).toEqual([damagedFolder.id]);
 });
