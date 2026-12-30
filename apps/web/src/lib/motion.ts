@@ -16,11 +16,14 @@ export const isStill = () => matchMedia("(prefers-reduced-motion: reduce)").matc
 /**
  * Moves an element by the Web Animations API with the durations and the curve of DESIGN.md. With
  * reduced motion it does nothing and returns null. For what CSS can do, use the classes instead.
+ * `step` is the place of the element among those that appear in sequence.
  */
-export function animate(element: Element, keyframes: Keyframe[], duration: Duration) {
+export function animate(element: Element, keyframes: Keyframe[], duration: Duration, step = 0) {
   if (isStill()) return null;
   return element.animate(keyframes, {
     duration: durationOf(duration),
+    delay: step * inMilliseconds(token("x-zsd-motion-stagger")),
+    fill: "backwards",
     easing: token("x-zsd-motion-easing-standard"),
   });
 }
