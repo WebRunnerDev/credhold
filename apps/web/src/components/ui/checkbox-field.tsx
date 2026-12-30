@@ -15,7 +15,7 @@ export function CheckboxField({ id, label, error, ...props }: CheckboxFieldProps
     <div className="grid gap-zsd-xs">
       <label
         htmlFor={id}
-        className="flex min-h-(--control-height) cursor-pointer items-start gap-zsd-sm py-zsd-sm"
+        className="flex min-h-(--control-height) cursor-pointer items-start gap-zsd-sm py-zsd-sm has-disabled:cursor-not-allowed has-disabled:text-muted-foreground"
       >
         {/* design-check-ignore-next-line size-value: as high as a line of the label, to stand beside the first one */}
         <span className="grid h-lh shrink-0 place-items-center *:col-start-1 *:row-start-1">
@@ -24,12 +24,12 @@ export function CheckboxField({ id, label, error, ...props }: CheckboxFieldProps
             type="checkbox"
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? noteId : undefined}
-            className="peer size-zsd-lg cursor-pointer appearance-none rounded-zsd-sm border border-input bg-background checked:border-primary-foreground checked:bg-primary aria-invalid:border-destructive"
+            className="peer size-zsd-lg cursor-pointer appearance-none rounded-zsd-sm border border-input bg-background checked:border-primary-foreground checked:bg-primary aria-invalid:border-destructive disabled:cursor-not-allowed disabled:border-border disabled:bg-muted"
             {...props}
           />
           <Icon
             of={Check}
-            className="pointer-events-none hidden text-primary-foreground peer-checked:block"
+            className="pointer-events-none hidden text-primary-foreground peer-checked:block peer-disabled:text-muted-foreground"
           />
         </span>
         <span className="wrap-anywhere min-w-0">{label}</span>

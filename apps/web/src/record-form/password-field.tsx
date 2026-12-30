@@ -62,7 +62,8 @@ export function PasswordField({ value, isBusy, onChange }: PasswordFieldProps) {
             <Button
               ref={generatorButton}
               variant="secondary"
-              aria-expanded={isGenerating}
+              aria-expanded={isGenerating && !isBusy}
+              disabled={isBusy}
               onClick={() => {
                 setFilledIn(false);
                 setGenerating(!isGenerating);

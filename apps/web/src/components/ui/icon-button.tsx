@@ -15,7 +15,7 @@ export function IconButton({ className, label, type = "button", ...props }: Icon
       aria-label={label}
       title={label}
       className={cn(
-        "inline-flex size-(--control-height) shrink-0 cursor-pointer items-center justify-center rounded-zsd-sm border border-transparent font-zsd-label-md text-muted-foreground text-zsd-label-md transition-[background-color] hover:bg-muted hover:text-foreground active:translate-y-px",
+        "inline-flex size-(--control-height) shrink-0 cursor-pointer items-center justify-center rounded-zsd-sm border border-transparent font-zsd-label-md text-muted-foreground text-zsd-label-md transition-[background-color] hover:bg-muted hover:text-foreground active:translate-y-px disabled:translate-y-0 disabled:cursor-not-allowed disabled:border-border disabled:bg-muted disabled:text-muted-foreground",
         className,
       )}
       {...props}

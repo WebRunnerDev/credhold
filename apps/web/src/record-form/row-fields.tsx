@@ -71,7 +71,11 @@ export function AddressRows({ rows, isBusy, onChange, faults }: AddressRowsProps
             error={faults.includes(row.key) && text.faults.address}
             action={
               rows.length > 1 && (
-                <IconButton label={text.remove(label)} onClick={() => remove(row.key)}>
+                <IconButton
+                  label={text.remove(label)}
+                  disabled={isBusy}
+                  onClick={() => remove(row.key)}
+                >
                   <Icon of={X} />
                 </IconButton>
               )
@@ -79,7 +83,13 @@ export function AddressRows({ rows, isBusy, onChange, faults }: AddressRowsProps
           />
         );
       })}
-      <Button id={ADD_ADDRESS_ID} variant="secondary" onClick={add} className="justify-self-start">
+      <Button
+        id={ADD_ADDRESS_ID}
+        variant="secondary"
+        disabled={isBusy}
+        onClick={add}
+        className="justify-self-start"
+      >
         <Icon of={Plus} />
         {text.addAddress}
       </Button>
@@ -117,7 +127,13 @@ export function CustomFieldRows({ rows, isBusy, onChange }: RowsProps<FieldRow>)
           onRemove={() => remove(row.key)}
         />
       ))}
-      <Button id={ADD_FIELD_ID} variant="secondary" onClick={add} className="justify-self-start">
+      <Button
+        id={ADD_FIELD_ID}
+        variant="secondary"
+        disabled={isBusy}
+        onClick={add}
+        className="justify-self-start"
+      >
         <Icon of={Plus} />
         {text.addField}
       </Button>
@@ -154,7 +170,7 @@ function CustomFieldRow({ row, label, isBusy, onChange, onRemove }: CustomFieldR
         value={name}
         onChange={({ target }) => onChange({ ...row, name: target.value })}
         action={
-          <IconButton label={text.remove(title)} onClick={onRemove}>
+          <IconButton label={text.remove(title)} disabled={isBusy} onClick={onRemove}>
             <Icon of={X} />
           </IconButton>
         }
@@ -182,6 +198,7 @@ function CustomFieldRow({ row, label, isBusy, onChange, onRemove }: CustomFieldR
       <CheckboxField
         id={`${fieldId(key)}-hidden`}
         label={text.hideValue}
+        disabled={isBusy}
         checked={isHidden}
         onChange={({ target }) => onChange({ ...row, isHidden: target.checked })}
       />
