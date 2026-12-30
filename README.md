@@ -7,9 +7,10 @@ own web vault and a CLI for developers and AI agents.
 English, and answers the server paths; a database; a log of the paths that clients asked for and the
 server does not have; and the checks below. By the Bitwarden protocol the server does registration,
 sign-in with the master password or the API key, sessions, TOTP, sync, records (create, read,
-change, import) and folders, and with the account: the profile, a change of the master password or
-the KDF, signing out on every device, showing and replacing the API key, and deletion. Of all this
-the web has a page for registration only, and records cannot be deleted yet.
+change, import, archive, trash, delete for good) and folders, and with the account: the profile, a
+change of the email, the master password or the KDF, a rotation of the keys, signing out on every
+device, showing and replacing the API key, and deletion. Of all this the web has a page for
+registration only.
 
 ## Layout
 
@@ -142,6 +143,9 @@ The page is `/register`. It takes a master password of at least 12 characters wi
 or 4, which the browser works out by itself: the server never sees the password and cannot check it.
 
 No email is sent: the first step of registration returns the token at once.
+
+A change of the email follows the same rule for the new address. The official web vault asks for a code
+from an email that never comes: any code will do. The old address stays on the allowlist.
 
 ## Limit on attempts
 

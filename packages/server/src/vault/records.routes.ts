@@ -4,7 +4,7 @@ import { signedIn } from "../auth/signed-in";
 import type { User } from "../db/schema";
 import { limitBody, readBody } from "../http/body";
 import { ProtocolError } from "../http/protocol-error";
-import { MAX_CONTENT_BODY_BYTES, MAX_IMPORT_BODY_BYTES } from "./content";
+import { MAX_CONTENT_BODY_BYTES, MAX_VAULT_BODY_BYTES } from "./content";
 import { ID_PATH, MAX_IDS_BODY_BYTES } from "./ids";
 import { importVault } from "./import";
 import { importRequest, readImportRequest } from "./import-request";
@@ -66,7 +66,7 @@ recordsApi.post(
   "/import",
   signedIn,
   nameFaultyItem,
-  limitBody(MAX_IMPORT_BODY_BYTES, 400),
+  limitBody(MAX_VAULT_BODY_BYTES, 400),
   async (c) => {
     const { user } = c.var.session;
     await importVault(c.env.DB, user, readImportRequest(await readBody(c, importRequest), user));
