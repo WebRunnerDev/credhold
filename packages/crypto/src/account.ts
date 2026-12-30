@@ -13,7 +13,13 @@ import type {
 } from "@bitwarden/sdk-internal";
 import { captureRequest, madeUpServer } from "./captured-request";
 import { UnreadableDataError, WrongMasterPasswordError } from "./errors";
-import { decryptFolder, decryptRecord, encryptFolder, encryptRecord } from "./record";
+import {
+  decryptFolder,
+  decryptRecord,
+  type EncryptOptions,
+  encryptFolder,
+  encryptRecord,
+} from "./record";
 import type { EncryptedFolder, EncryptedRecord, Folder, VaultRecord } from "./record-shape";
 import type { Client, Sdk } from "./sdk";
 import { openText, sealText } from "./sealed-text";
@@ -288,8 +294,8 @@ class OpenedAccount {
   }
 
   /** Encrypts a new or edited record of the personal vault, in the format of the account's version. */
-  encryptRecord(record: VaultRecord): Promise<EncryptedRecord> {
-    return encryptRecord(this.#openSdk(), record);
+  encryptRecord(record: VaultRecord, options?: EncryptOptions): Promise<EncryptedRecord> {
+    return encryptRecord(this.#openSdk(), record, options);
   }
 
   async decryptFolder(folder: EncryptedFolder): Promise<Folder> {

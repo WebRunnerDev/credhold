@@ -72,16 +72,23 @@ export async function decryptRecord(
   return withOtherFields(record, encrypted, RECORD, [...METADATA, ...REWRITTEN]) as Json as never;
 }
 
+export interface EncryptOptions {
+  /** For a copy of a record, whose key stays the key of that one alone. */
+  hasNewKey?: boolean;
+}
+
 export async function encryptRecord(
   openSdk: OpenSdk,
   record: VaultRecord,
+  { hasNewKey = false }: EncryptOptions = {},
 ): Promise<EncryptedRecord> {
   const { otherFields } = record;
   if (otherFields?.organizationId) {
     throw new Error("Records of an organization are not supported yet");
   }
   assertKnownFields(record, RECORD, METADATA);
-  const key = record.key && toBase64(await recordKey(openSdk, record.key));
+  const isKept = Boolean(record.key) && !hasNewKey;
+  const key = isKept ? toBase64(await recordKey(openSdk, record.key)) : undefined;
 
   const content = contentOf(record as unknown as Json, RECORD);
 
@@ -100,9 +107,11 @@ export async function encryptRecord(
   if (isSealed(cipher as unknown as EncryptedRecord)) assertOnlyItsSection(record.type, content);
   const encrypted = rename(cipher as unknown as Json, "fingerprint", "keyFingerprint");
 
-  // The SDK gives a record without its own key a new one. What we carry was encrypted with the user
-  // key instead, and every client would now try the new key on it.
-  const carry = record.key ? (value: unknown) => value : await reencryptor(openSdk, cipher.key);
+  // The SDK gives a record without a key a new one. What we carry was encrypted with the key before or
+  // with the user key, and every client would now try the new key on it.
+  const carry = isKept
+    ? (value: unknown) => value
+    : await reencryptor(openSdk, record.key, cipher.key);
   const result = {
     ...pick(record as unknown as Json, METADATA),
     key: cipher.key,
@@ -184,11 +193,11 @@ function isReadable({ sdk }: OpenSdk, text: string, key: Uint8Array) {
   }
 }
 
-/** Moves the encrypted strings inside a value from the user key to the given wrapped key. */
-async function reencryptor(openSdk: OpenSdk, wrappedKey: unknown) {
+/** Moves the encrypted strings inside a value between two wrapped keys. No first one: the user key. */
+async function reencryptor(openSdk: OpenSdk, before: unknown, after: unknown) {
   const { PureCrypto } = openSdk.sdk;
-  const from = await recordKey(openSdk, undefined);
-  const to = await recordKey(openSdk, wrappedKey);
+  const from = await recordKey(openSdk, before);
+  const to = await recordKey(openSdk, after);
   const move = (value: unknown): unknown => {
     if (Array.isArray(value)) return value.map(move);
     if (value && typeof value === "object") return mapValues(value as Json, move);
