@@ -343,6 +343,63 @@ describe("a save", () => {
     await vi.waitFor(() => expect(namesIn(tab)).toEqual(["Note"]));
   });
 
+  it("that the server takes while the vault is being opened, but after its sync, appears too", async () => {
+    const { tab } = await writingTab();
+    const request = holdNext("/api/ciphers", "request");
+    const saving = tab.saveRecord(noteOf("Note"), undefined, { form: draft.form });
+    await request.reached;
+    tab.lock();
+    const sync = holdNext("/api/sync", "answer");
+    const unlocking = tab.unlock(masterPassword);
+    await sync.reached;
+
+    request.release();
+    await saving;
+    sync.release();
+    await unlocking;
+
+    await vi.waitFor(() => expect(namesIn(tab)).toEqual(["Note"]));
+  });
+
+  it("does not drop what was typed on in the same form after an unlock", async () => {
+    const { tab, close } = await writingTab();
+    const answer = holdNext("/api/ciphers", "answer");
+    const saving = tab.saveRecord(noteOf("Note"), undefined, { form: draft.form });
+    await answer.reached;
+    tab.lock();
+    close();
+    await tab.unlock(masterPassword);
+    takenFrom(tab);
+    const typedOn = { ...draft, password: "typed-on" };
+    tab.followDraft(() => typedOn);
+    tab.lock();
+
+    answer.release();
+    await saving;
+
+    expect(tab.getState()).toMatchObject({ status: "locked", hasDraft: true });
+    await tab.unlock(masterPassword);
+    expect(takenFrom(tab)).toEqual({ draft: typedOn });
+  });
+
+  it("of an edit names the record until it ends, also after a lock and an unlock", async () => {
+    const { tab } = await writingTab();
+    const created = await tab.saveRecord(noteOf("Note"));
+    if (!created || !("done" in created)) throw new Error("Not saved");
+    const { id = "" } = created.done;
+    const answer = holdNext(`/api/ciphers/${id}`, "answer");
+    const saving = tab.saveRecord({ ...created.done, name: "Renamed" }, created.done);
+    await answer.reached;
+
+    expect(tab.getState()).toMatchObject({ savingIds: [id] });
+    tab.lock();
+    await tab.unlock(masterPassword);
+    expect(tab.getState()).toMatchObject({ status: "unlocked", savingIds: [id] });
+    answer.release();
+    await saving;
+    expect(tab.getState()).toMatchObject({ status: "unlocked", savingIds: [] });
+  });
+
   it("is told from a change of another device also after a lock", async () => {
     const { tab } = await writingTab();
     const created = await tab.saveRecord(noteOf("First"));
