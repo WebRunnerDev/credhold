@@ -88,7 +88,7 @@ x-zsd:
     record-form-max: 480px
     dialog-max: 480px
   background-field:
-    pages: { home: dominant, sign-up: sparse, others: none }
+    pages: { home: dominant, sign-up: sparse, sign-in: sparse, unlock: sparse, others: none }
     characters: { content: random and never user input, typography: data-lg, color: outline-variant, cell: xl }
     plates: { size: large, color: surface-muted }
     density: less near text

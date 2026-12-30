@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Background } from "../background/background";
 import { Headline } from "../shell/headline";
 import { FORM_PAGE_LAYOUT, Page, PageTitle } from "../shell/page";
 import { useText } from "../shell/preferences";
@@ -13,7 +14,7 @@ interface AccessPageProps {
   children: ReactNode;
 }
 
-/** The layout of registration: the title and a text on the left, the form on the right. */
+/** Looks like registration: the title and a text on the left, the form on the right. */
 export function AccessPage({ title, headline = [title], about, children }: AccessPageProps) {
   return (
     <Page
@@ -21,10 +22,17 @@ export function AccessPage({ title, headline = [title], about, children }: Acces
       headline={<Headline lines={headline} size="page" />}
       className={FORM_PAGE_LAYOUT}
     >
-      <div className="grid max-w-(--zsd-x-zsd-layout-form-max) animate-appear content-start justify-items-start gap-zsd-lg [animation-delay:180ms]">
+      <Background of="access" />
+      <div
+        data-quiet
+        className="grid max-w-(--zsd-x-zsd-layout-form-max) animate-appear justify-items-start gap-zsd-lg self-start [animation-delay:180ms]"
+      >
         {about}
       </div>
-      <div className="grid animate-appear content-start gap-zsd-xl [animation-delay:240ms] zsd-lg:col-start-2 zsd-lg:row-span-2 zsd-lg:row-start-1">
+      <div
+        data-quiet
+        className="grid w-full max-w-(--zsd-x-zsd-layout-form-max) animate-appear gap-zsd-xl self-start [animation-delay:240ms] zsd-lg:col-start-2 zsd-lg:row-span-2 zsd-lg:row-start-1"
+      >
         {children}
       </div>
     </Page>

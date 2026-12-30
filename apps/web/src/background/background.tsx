@@ -3,6 +3,14 @@ import { usePreferences } from "../shell/preferences";
 import type { Box, FieldLook } from "./field";
 import { FieldPainter } from "./painter";
 
+const SPARSE: FieldLook = {
+  density: 0.35,
+  plates: [
+    [0, 0.44, 0.2, 0.74],
+    [0.2, 0.74, 0.34, 0.88],
+  ],
+};
+
 const LOOKS = {
   home: {
     density: 0.9,
@@ -12,13 +20,9 @@ const LOOKS = {
       [0, 0.14, 0.12, 0.26],
     ],
   },
-  "sign-up": {
-    density: 0.35,
-    plates: [
-      [0, 0.44, 0.2, 0.74],
-      [0.2, 0.74, 0.34, 0.88],
-    ],
-  },
+  "sign-up": SPARSE,
+  /** Sign-in and unlock. */
+  access: SPARSE,
 } satisfies Record<string, FieldLook>;
 
 const quietElements = () => document.querySelectorAll("[data-quiet]");
