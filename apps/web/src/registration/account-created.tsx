@@ -4,7 +4,7 @@ import { Alert } from "../components/ui/alert";
 import { Button } from "../components/ui/button";
 import { useText } from "../shell/preferences";
 
-/** Says how to use the account. The site itself does not show records yet. */
+/** Says how to use the account. The site itself does not create records yet. */
 export function AccountCreated({ email }: { email: string }) {
   const { registration, access } = useText();
   const { created } = registration;

@@ -1,6 +1,8 @@
+import { setTimeout } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BrowserStore, SESSION_KEY } from "../src/session/browser-store";
 import { VaultAccess } from "../src/session/vault-access";
+import { VaultClient } from "../src/vault-client/vault-client";
 import { newClient, startServer } from "./server";
 import { holdNext } from "./slow-network";
 
@@ -20,6 +22,7 @@ beforeEach(async () => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 /** What an attempt waits for before its first request, in this order. */
@@ -241,6 +244,61 @@ describe("a lock", () => {
 
     expect(await unlocking).toBeUndefined();
     expect(statusOf(tab)).toBe("locked");
+  });
+});
+
+describe("a confirmation of the master password", () => {
+  it("answers whether it is right, and the vault stays open", async () => {
+    const { tab } = await signedInTab();
+
+    expect(await tab.confirm("not the password")).toBe("wrong-master-password");
+    expect(await tab.confirm(masterPassword)).toBe("confirmed");
+
+    expect(statusOf(tab)).toBe("unlocked");
+  });
+
+  it("is not given when a lock falls into it", async () => {
+    const { tab } = await signedInTab();
+
+    const confirming = tab.confirm(masterPassword);
+    tab.lock();
+
+    expect(await confirming).toBe("stopped");
+  });
+
+  it("checks nothing before the page has shown that it does", async () => {
+    const { tab } = await signedInTab();
+    const checked = vi.spyOn(VaultClient.prototype, "confirm");
+    const shown = Promise.withResolvers<void>();
+
+    const confirming = tab.confirm(masterPassword, () => shown.promise);
+    await setTimeout(50);
+    expect(checked).not.toHaveBeenCalled();
+    shown.resolve();
+
+    expect(await confirming).toBe("confirmed");
+    expect(checked).toHaveBeenCalledOnce();
+  });
+
+  it("is not given, and nothing is checked, when a lock falls into the wait for the page", async () => {
+    const { tab } = await signedInTab();
+    const checked = vi.spyOn(VaultClient.prototype, "confirm");
+    const waiting = Promise.withResolvers<void>();
+    const shown = Promise.withResolvers<void>();
+    const confirming = tab.confirm(masterPassword, () => {
+      waiting.resolve();
+      return shown.promise;
+    });
+    await waiting.promise;
+
+    tab.lock();
+    // Even if the vault is open again by the time the page has shown it.
+    await tab.unlock(masterPassword);
+    shown.resolve();
+
+    expect(await confirming).toBe("stopped");
+    expect(checked).not.toHaveBeenCalled();
+    expect(statusOf(tab)).toBe("unlocked");
   });
 });
 

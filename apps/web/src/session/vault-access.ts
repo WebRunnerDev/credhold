@@ -115,6 +115,30 @@ export class VaultAccess {
     }, onReady);
   }
 
+  /**
+   * Whether this is the master password of the vault that is open. "stopped" if the vault has been
+   * locked meanwhile: then the answer is no longer wanted. The check may keep the page from drawing,
+   * so it begins after `shown`, which waits until the page shows that it is under way.
+   */
+  async confirm(
+    masterPassword: string,
+    shown?: () => Promise<void>,
+  ): Promise<Failure | "confirmed" | "stopped"> {
+    // Before anything is awaited: a lock from now on has to stop it.
+    const period = this.#period;
+    const isStopped = () => this.#period !== period;
+    let failure: Failure | undefined;
+    try {
+      const client = await this.#load();
+      await shown?.();
+      if (isStopped()) return "stopped";
+      await client.confirm(masterPassword);
+    } catch (error) {
+      failure = failureOf(error);
+    }
+    return isStopped() ? "stopped" : (failure ?? "confirmed");
+  }
+
   /** Locks the vault in every tab. */
   lock() {
     this.#lockHere();

@@ -14,7 +14,9 @@ describe("routing between the server API and the pages", () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("text/html");
-    expect(await response.text()).toContain("the web vault does not show records yet");
+    expect(await response.text()).toContain(
+      "To create or change one, you need a compatible client for now",
+    );
   });
 
   it.each([

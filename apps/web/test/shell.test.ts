@@ -107,7 +107,7 @@ describe("the home page", () => {
   it("says what the web vault cannot do yet and how to sign in to this server", async () => {
     const { html } = await open({ "Accept-Language": "en" });
 
-    expect(html).toContain("the web vault does not show records yet");
+    expect(html).toContain("To create or change one, you need a compatible client for now");
     expect(html).toMatch(/bw config server https?:\/\/[^<]+</);
   });
 

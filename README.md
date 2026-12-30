@@ -10,7 +10,8 @@ sign-in with the master password or the API key, sessions, TOTP, sync, records (
 change, import, archive, trash, delete for good) and folders, and with the account: the profile, a
 change of the email, the master password or the KDF, a rotation of the keys, signing out on one
 device or on all, showing and replacing the API key, and deletion. Of all this the web has
-registration, sign-in, unlock and lock, but does not show records yet.
+registration, sign-in, unlock and lock, and the list of records with search and a view of each one; it
+does not create or change them yet.
 
 ## Layout
 

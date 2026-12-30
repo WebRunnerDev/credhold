@@ -32,6 +32,8 @@ x-zsd:
       - Font files and all other assets from the project domain.
       - Real product screens and terminal text on the landing page.
       - A warning banner on each page of the demo server.
+      - "Timestamps in the time zone of the browser, without seconds: 2026-12-21 18:42 in English, 21.12.2026 18:42 in Russian."
+      - "Record list keys: Up, Down, Home, and End open another record, and one row is a stop of the Tab key. In the search, Down opens the first row and Enter opens the first match. Up on the first row goes back to the search."
     must-avoid:
       - Neon glow, glitch effects, scan lines.
       - Gradient blobs and glass surfaces.
@@ -73,8 +75,7 @@ x-zsd:
   unresolved:
     - "Missing: pictogram and site icon."
     - "The focus color in the light mode is not the accent. The accent on light surfaces has a contrast of 1.17:1."
-    - "Missing: keyboard shortcuts for search, list movement, and copy."
-    - "Missing: timestamp format for the two languages."
+    - "Missing: keyboard shortcuts that go to the search and copy a field from any place."
     - "Missing: product screens for the landing page. Use terminal text until they exist."
     - "Missing: measured data from the reference interfaces."
   layout:
