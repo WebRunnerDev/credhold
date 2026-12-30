@@ -1,6 +1,6 @@
 import type { VaultRecord } from "@credhold/crypto";
 import { describe, expect, it } from "vitest";
-import { draftOf, newDraft, type RecordDraft } from "./draft";
+import { asNew, draftOf, newDraft, type RecordDraft } from "./draft";
 import { afterUnlock } from "./open-form";
 
 const record: VaultRecord = {
@@ -56,6 +56,15 @@ describe("the form after an unlock", () => {
     expect(afterUnlock({ draft: withName(draft, "Mail 2") }, [record], saves).form).toEqual({
       ...{ draft: withName(draft, "Mail 2"), isRestored: true },
     });
+  });
+
+  it("goes on with a new record in place of one that is gone", () => {
+    const draft = asNew(edited);
+    const created = { ...later, id: "2", name: "Work mail" };
+    const saves = { ...NO_SAVES, createdFrom: (form: string) => (form === draft.form ? "2" : "") };
+
+    expect(afterUnlock({ draft }, [], NO_SAVES)).toEqual({ form: { draft, isRestored: true } });
+    expect(afterUnlock({ draft }, [created], saves)).toEqual({ selectedId: "2" });
   });
 
   it("does not take the user's own save for a change on another device", () => {

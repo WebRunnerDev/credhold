@@ -82,7 +82,9 @@ export class RecordSaver {
       saving = withHistory(putOver(now, record, original), now, new Date());
       over = [revision, ...(replaced ?? [])];
     }
-    const encrypted = await whileOpen(() => account.encryptRecord(saving));
+    // A new one may be a copy, and then it brings the key of the record that it was made from.
+    const hasNewKey = !original;
+    const encrypted = await whileOpen(() => account.encryptRecord(saving, { hasNewKey }));
     this.own.add(encrypted, { over, form: current ? undefined : form });
     const saved = await this.#requests
       .save(encrypted)

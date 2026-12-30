@@ -25,7 +25,11 @@ export const recordForm = {
     "Your last changes to this record are still being saved. You can edit it after that.",
   fieldName: "Field name",
   fieldValue: "Value",
-  hideValue: "Hide the value",
+  /** By the numbers of the protocol. */
+  fieldKinds: { 0: "Text", 1: "Hidden value", 2: "Yes or no", 3: "Same as username or password" },
+  /** The label of a checkbox. */
+  fieldIsYes: "Value is “Yes”",
+  fieldRepeats: "Same as",
   addField: "Add field",
   remove: (label: string) => `Remove: ${label}`,
   keptFields: (names: string) =>
@@ -36,6 +40,7 @@ export const recordForm = {
   faults: {
     name: "Enter a name: it is how you find the record in the list.",
     address: "Remove the spaces inside the address. Example: https://dash.example.net",
+    field: "Enter a field name, or remove the field.",
   },
   saveAgain: "Save again",
   failures: {
@@ -45,7 +50,7 @@ export const recordForm = {
     },
     "record-gone": {
       what: "The record was not saved: it is not in the list any more.",
-      next: "It was deleted or archived on another device. What you entered is still in the form. Copy what you need before you close it.",
+      next: "It was deleted or archived on another device. What you entered is still in the form. Save it as a new record, or copy what you need before you close the form.",
     },
     "record-too-large": {
       what: "The record was not saved: it is too large.",
@@ -80,6 +85,12 @@ export const recordForm = {
     /** The reason follows, the same as of a save that failed. */
     failed: "The new version did not load.",
     gone: "This record is not in the list any more: it was deleted or archived on another device.",
+  },
+  asNew: {
+    save: "Save as a new record",
+    leftOut: (parts: string) => `The new record will not have: ${parts}.`,
+    parts: { passkey: "the passkey", earlierPasswords: "earlier passwords" },
+    about: "This will be saved as a new record: the old one was deleted or archived.",
   },
   unsaved: {
     title: "Close the form without saving?",

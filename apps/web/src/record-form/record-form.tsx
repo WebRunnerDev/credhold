@@ -7,11 +7,19 @@ import type { Dictionary } from "../i18n/dictionaries";
 import { useShownOutcome } from "../lib/shown-outcome";
 import { usePreferences, useText } from "../shell/preferences";
 import { useSequence } from "../vault/use-sequence";
-import { type FormValues, faultsOf, isShownInForm, type RecordDraft } from "./draft";
+import { AddressRows } from "./address-rows";
+import { CustomFieldRows } from "./custom-field-rows";
+import {
+  asNew,
+  type FormValues,
+  faultsOf,
+  isShownInForm,
+  leftOutOf,
+  type RecordDraft,
+} from "./draft";
 import { nameOf } from "./draft-name";
 import type { OpenForm } from "./open-form";
 import { PasswordField } from "./password-field";
-import { AddressRows, CustomFieldRows } from "./row-fields";
 import { SaveFailureAlert } from "./save-failure";
 import { useSaving } from "./use-saving";
 
@@ -38,14 +46,14 @@ export function RecordForm(props: RecordFormProps) {
   const element = useRef<HTMLFormElement>(null);
   const [draft, setDraft] = useState(form.draft);
   const { save, openNewVersion, work, isRunning, outcome, failedAttempts } = useSaving(props);
-  const { type, original, values } = draft;
+  const { type, original, copied, values } = draft;
   const isLogin = type === 1;
   const isBusy = work !== undefined;
   useSequence(element, false);
   useShownOutcome(element, failedAttempts, ALERT_ID);
 
   // A new record begins with its name. In one that is edited the user looks around first.
-  const isNew = !form.draft.original && !form.isRestored;
+  const [isNew] = useState(!form.draft.original && !form.isRestored);
   useEffect(() => {
     if (isNew) document.getElementById(NAME_ID)?.focus({ preventScroll: true });
   }, [isNew]);
@@ -57,6 +65,13 @@ export function RecordForm(props: RecordFormProps) {
     onChange(changed);
     setDraft(changed);
   };
+  const saveAsNew = () => {
+    if (isRunning.current) return;
+    const copy = asNew(draft);
+    onChange(copy);
+    setDraft(copy);
+    void save(copy);
+  };
   const onSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     void save(draft);
@@ -66,11 +81,15 @@ export function RecordForm(props: RecordFormProps) {
   const now = faultsOf(draft);
   const isNameWrong = outcome.faults.name && now.name;
   const wrongAddresses = now.addresses.filter((key) => outcome.faults.addresses.includes(key));
-  const kept = original ? keptIn(original, records) : [];
+  const wrongFields = now.fields.filter((key) => outcome.faults.fields.includes(key));
+  // Of a record that is gone only a new one can be saved, without some of it.
+  const base = outcome.isGone ? asNew(draft).copied : (original ?? copied);
+  const kept = base ? keptIn(base, records) : [];
 
   return (
     <form ref={element} noValidate onSubmit={onSubmit} className="grid gap-zsd-xl">
       {form.isRestored && <p className="text-muted-foreground">{text.restored}</p>}
+      {copied && <p className="text-muted-foreground">{text.asNew.about}</p>}
       {outcome.failure && (
         <SaveFailureAlert
           id={ALERT_ID}
@@ -80,6 +99,12 @@ export function RecordForm(props: RecordFormProps) {
           name={nameOf(draft, text)}
           isOpening={work === "opening"}
           onOpenNewVersion={openNewVersion}
+          asNew={
+            outcome.isGone && {
+              leftOut: leftOutOf(draft).map((what) => text.asNew.parts[what]),
+              onSave: saveAsNew,
+            }
+          }
         />
       )}
       <div data-step className="grid gap-zsd-lg">
@@ -137,7 +162,9 @@ export function RecordForm(props: RecordFormProps) {
         />
       </div>
       <CustomFieldRows
+        recordType={type}
         rows={values.fields}
+        faults={wrongFields}
         isBusy={isBusy}
         onChange={(fields) => change({ fields })}
       />
@@ -159,11 +186,13 @@ export function RecordForm(props: RecordFormProps) {
 }
 
 /** The names of what the record has and the form does not show. */
-function keptIn({ login, fields = [] }: VaultRecord, text: Dictionary["records"]) {
+function keptIn({ type, login, fields = [] }: VaultRecord, text: Dictionary["records"]) {
   return [
     ...(login?.totp ? [text.fields.totp] : []),
     ...(login?.fido2Credentials?.length ? [text.fields.passkey] : []),
-    ...fields.filter((field) => !isShownInForm(field)).map(({ name }) => name || text.unnamedField),
+    ...fields
+      .filter((field) => !isShownInForm(field, type))
+      .map(({ name }) => name || text.unnamedField),
   ];
 }
 

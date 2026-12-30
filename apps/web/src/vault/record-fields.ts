@@ -49,9 +49,9 @@ const SECRETS = new Set<string>([
 ]);
 const DATA = new Set<string>(["publicKey", "keyFingerprint", "swiftCode", "routingNumber"]);
 
-const CustomFieldType = { Text: 0, Hidden: 1, Boolean: 2, Linked: 3 };
+export const CustomFieldType = { Text: 0, Hidden: 1, Boolean: 2, Linked: 3 } as const;
 /** The numbers of the protocol for the fields that a custom field of a login may repeat. */
-const LINKED: Record<number, keyof Labels> = { 100: "username", 101: "password" };
+export const LINKED: Record<number, "username" | "password"> = { 100: "username", 101: "password" };
 
 /** The fields that are filled in or that the user has named, in the order of the screen. */
 export function fieldsOf(record: VaultRecord, text: Text): RecordField[] {

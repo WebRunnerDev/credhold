@@ -5,7 +5,7 @@ import type { SaveFailure } from "../session/failure";
 import { applyDraft, type Faults, faultsOf, isInRecord, type RecordDraft } from "./draft";
 import type { OpenForm } from "./open-form";
 
-const NO_FAULTS: Faults = { name: false, addresses: [] };
+const NO_FAULTS: Faults = { name: false, addresses: [], fields: [] };
 
 interface Outcome {
   faults: Faults;
@@ -50,7 +50,7 @@ export function useSaving({ form, onSaving, onSaved, onRefreshed }: SavingOption
   const save = async (draft: RecordDraft) => {
     if (isRunning.current) return;
     const faults = faultsOf(draft);
-    if (faults.name || faults.addresses.length > 0) return fail({ faults });
+    if (faults.name || faults.addresses.length + faults.fields.length > 0) return fail({ faults });
     isRunning.current = true;
     setWork("saving");
     onSaving(true);

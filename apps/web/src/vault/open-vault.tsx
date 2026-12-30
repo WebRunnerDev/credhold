@@ -100,7 +100,7 @@ export function OpenVault({ email, vault, savingIds }: OpenVaultProps) {
   const cancel = () =>
     leave(() => {
       // From an edit back to the record, and from a new one to the list.
-      if (editedId) focusRecord();
+      if (edited) focusRecord();
       else if (isRecordOpen) showList();
       else focusRecord();
     });
@@ -114,8 +114,9 @@ export function OpenVault({ email, vault, savingIds }: OpenVaultProps) {
     focusRecord();
   };
   const onSaved = (next: VaultRecord) => {
+    // As it is now: an edit may have become a new record since the save began.
+    const isNew = !getDraft()?.original;
     replaceForm(next);
-    const isNew = !editedId;
     const now = { id: next.id ?? "", isNew, run: (saved?.run ?? 0) + 1 };
     setSaved(now);
     // Of an edit on a narrow window the list shows nothing, now or when the user goes back to it.

@@ -31,7 +31,7 @@ export class VaultWork {
 
   /**
    * Saves a new record, or an edited one in place of the original, and puts it into the vault that the
-   * page shows. See `RecordSaver`.
+   * page shows. One that turns out to be gone goes out of it. See `RecordSaver`.
    */
   async saveRecord(
     record: VaultRecord,
@@ -46,10 +46,12 @@ export class VaultWork {
       if (isStopped()) this.#access.onLateSave(options.form, period);
       const state = this.#access.getState();
       if (!saved || isStopped() || state.status !== "unlocked") return undefined;
-      const others = state.vault.records.filter((other) => other.id !== saved.id);
-      this.#access.show({ ...state, vault: { ...state.vault, records: [...others, saved] } });
+      this.#replaceRecord(saved.id, [saved]);
       return saved;
     });
+    if (outcome && "failure" in outcome && outcome.failure === "record-gone") {
+      this.#replaceRecord(id, []);
+    }
     if (id) this.#showSaving(id, false);
     return outcome;
   }
@@ -62,6 +64,13 @@ export class VaultWork {
       this.#access.show({ ...state, vault });
       return vault;
     });
+  }
+
+  #replaceRecord(id: string | undefined, records: VaultRecord[]) {
+    const state = this.#access.getState();
+    if (state.status !== "unlocked") return;
+    const others = state.vault.records.filter((other) => other.id !== id);
+    this.#access.show({ ...state, vault: { ...state.vault, records: [...others, ...records] } });
   }
 
   #showSaving(id: string, isSaving: boolean) {

@@ -1,4 +1,6 @@
 import type { CustomField, LoginUri, VaultRecord } from "@credhold/crypto";
+import { CustomFieldType, LINKED } from "../vault/record-fields";
+import { withHistory } from "../vault-client/password-history";
 
 /** A row of the form. `from` is its place in the record, and a new row has none. */
 interface Row {
@@ -13,10 +15,16 @@ export interface AddressRow extends Row {
   isPattern?: boolean;
 }
 
+/** The kinds of custom fields that the form knows, by their numbers in the protocol. */
+export type FieldKind = (typeof CustomFieldType)[keyof typeof CustomFieldType];
+
 export interface FieldRow extends Row {
   name: string;
+  /** Of a yes/no field "true" or "false", and of a linked one empty. */
   value: string;
-  isHidden: boolean;
+  type: FieldKind;
+  /** Which field of the login a linked one repeats: a key of `LINKED`. */
+  linkedId?: number;
 }
 
 /** What the user can change. Empty texts stand for what is not filled in. */
@@ -28,7 +36,7 @@ export interface FormValues {
   /** Empty for no folder. */
   folderId: string;
   addresses: AddressRow[];
-  /** Only texts and hidden values: the form does not show fields of the other kinds. */
+  /** Only those that `isShownInForm`. */
   fields: FieldRow[];
 }
 
@@ -41,20 +49,38 @@ export interface RecordDraft {
   type: EditedType;
   /** The record that is edited, as it was when the edit began. A new one has none. */
   original?: VaultRecord;
+  /** For a new record in place of one that is gone: what it takes from that one. */
+  copied?: VaultRecord;
   /** What was in the form at the beginning. */
   started: FormValues;
   values: FormValues;
 }
 
-const FieldType = { Text: 0, Hidden: 1 };
 /** The number of the protocol for a rule that takes the address for a regular expression. */
 const REGULAR_EXPRESSION = 4;
 
 /** The other types are edited only in the official apps. */
 export const isEditedHere = (type: number): type is EditedType => type === 1 || type === 2;
 
-export const isShownInForm = ({ type }: CustomField) =>
-  type === FieldType.Text || type === FieldType.Hidden;
+const { Text, Hidden, Boolean: YesNo, Linked } = CustomFieldType;
+
+/** What can be added. A note has nothing that a linked field could repeat. */
+export const fieldKindsOf = (type: EditedType): FieldKind[] =>
+  type === 1 ? [Text, Hidden, YesNo, Linked] : [Text, Hidden, YesNo];
+
+type ShownField = CustomField & { type: FieldKind };
+
+/** Whether the form knows the field and what it repeats. It names the others and keeps them. */
+export function isShownInForm(field: CustomField, recordType: number): field is ShownField {
+  if (field.type !== Linked) return [Text, Hidden, YesNo].some((type) => type === field.type);
+  return recordType === 1 && (field.linkedId ?? 0) in LINKED;
+}
+
+/** A field with nothing in it. */
+export const newField = (key: number, type: FieldKind): FieldRow => ({
+  ...{ key, type, name: "", value: type === YesNo ? "false" : "" },
+  ...(type === Linked && { linkedId: 100 }),
+});
 
 const NOTHING: FormValues = {
   ...{ name: "", username: "", password: "", note: "", folderId: "", addresses: [], fields: [] },
@@ -72,6 +98,38 @@ export function draftOf(record: VaultRecord): RecordDraft {
   return { form: crypto.randomUUID(), type, original: record, started, values: started };
 }
 
+/**
+ * The draft of a new record in place of one that is gone. It has all that the form shows and does not
+ * show, but for what makes a record that one, and for what the official clients leave out of a copy:
+ * `cipher-form.component.ts` in libs/vault/src/cipher-form of https://github.com/bitwarden/clients
+ * drops the passkeys, and the request of a new record has no password history. The key goes along to
+ * read what is encrypted with it, and the new record gets another.
+ */
+export function asNew(draft: RecordDraft): RecordDraft {
+  const { original, ...rest } = draft;
+  const copied = original ? copyOf(original) : draft.copied;
+  return { ...rest, form: crypto.randomUUID(), copied };
+}
+
+function copyOf(record: VaultRecord): VaultRecord {
+  const { id, creationDate, revisionDate, deletedDate, archivedDate, ...rest } = record;
+  const { passwordHistory, ...copy } = rest;
+  if (!copy.login) return copy;
+  const { fido2Credentials, ...login } = copy.login;
+  return { ...copy, login };
+}
+
+/** What a new record in place of the edited one would go without, and a saved edit would not. */
+export function leftOutOf(draft: RecordDraft): ("passkey" | "earlierPasswords")[] {
+  const { original } = draft;
+  if (!original) return [];
+  const { passwordHistory } = withHistory(applyDraft(draft), original, new Date());
+  return [
+    ...(original.login?.fido2Credentials?.length ? ["passkey" as const] : []),
+    ...(passwordHistory ? ["earlierPasswords" as const] : []),
+  ];
+}
+
 function valuesOf(record: VaultRecord): FormValues {
   const { name, login, notes = "", folderId = "" } = record;
   const { username = "", password = "", uris = [] } = login ?? {};
@@ -81,25 +139,35 @@ function valuesOf(record: VaultRecord): FormValues {
   }));
   if (record.type === 1 && addresses.length === 0) addresses.push({ key: 0, uri: "" });
   const fields = (record.fields ?? []).flatMap((field, from) => {
-    const { name = "", value = "", type } = field;
-    const row = { key: from, from, name, value, isHidden: type === FieldType.Hidden };
-    return isShownInForm(field) ? [row] : [];
+    if (!isShownInForm(field, record.type)) return [];
+    const { name = "", type, linkedId } = field;
+    const row = { key: from, from, name, value: valueIn(field), type };
+    return [type === Linked ? { ...row, linkedId } : row];
   });
   return { name, username, password, note: notes, folderId, addresses, fields };
 }
+
+/** As the official clients read it: a yes/no field without a value says no. */
+const valueIn = ({ type, value = "" }: CustomField) =>
+  type === YesNo ? String(value === "true") : value;
 
 /** The key of a row to be added. */
 export const nextKey = (rows: Row[]) => Math.max(-1, ...rows.map(({ key }) => key)) + 1;
 
 /** Whether the user would lose something if the form were closed. */
-export const isChanged = ({ started, values }: RecordDraft) =>
+export const isChanged = ({ started, values, copied }: RecordDraft) =>
+  copied !== undefined ||
   JSON.stringify(withoutBlanks(started)) !== JSON.stringify(withoutBlanks(values));
 
 const withoutBlanks = (values: FormValues): FormValues => ({
   ...values,
   addresses: values.addresses.filter(({ from, uri }) => from !== undefined || uri),
-  fields: values.fields.filter(({ from, name, value }) => from !== undefined || name || value),
+  fields: values.fields.filter((row) => row.from !== undefined || !isBlank(row)),
 });
+
+/** Whether it says nothing. A yes/no or a linked field always says something. */
+const isBlank = ({ name, value, type }: FieldRow) =>
+  !name && !value && type !== YesNo && type !== Linked;
 
 /** Whether the record already has what the draft would save. A folder left alone is not saved. */
 export function isInRecord({ started, values }: RecordDraft, record: VaultRecord) {
@@ -112,24 +180,33 @@ const contentOf = (values: FormValues) => ({
   ...{ ...values, name: values.name.trim() },
   addresses: values.addresses.map(({ uri }) => uri.trim()).filter(Boolean),
   fields: values.fields
-    .filter(({ name, value }) => name || value)
-    .map(({ name, value, isHidden }) => [name, value, isHidden]),
+    .filter((row) => !isBlank(row))
+    .map(({ name, value, type, linkedId }) => [name, value, type, linkedId]),
 });
 
 export interface Faults {
   name: boolean;
   /** The keys of their rows. */
   addresses: number[];
+  fields: number[];
 }
 
-/** What has to be corrected. An address that the record had already is not judged again. */
+/**
+ * What has to be corrected. What the record had already is not judged again. A yes/no or a linked field
+ * is nothing without a name.
+ */
 export function faultsOf({ started, values }: RecordDraft): Faults {
   const before = new Set(started.addresses.map(({ uri }) => uri));
   const isWrong = ({ uri, isPattern }: AddressRow) =>
     !isPattern && !before.has(uri) && /\s/.test(uri.trim());
+  const wasUnnamed = ({ key, from }: FieldRow) =>
+    from !== undefined && !started.fields.find((row) => row.key === key)?.name;
+  const isUnnamed = (row: FieldRow) =>
+    (row.type === YesNo || row.type === Linked) && !row.name.trim() && !wasUnnamed(row);
   return {
     name: !values.name.trim(),
     addresses: values.addresses.filter(isWrong).map(({ key }) => key),
+    fields: values.fields.filter(isUnnamed).map(({ key }) => key),
   };
 }
 
@@ -138,7 +215,8 @@ export function faultsOf({ started, values }: RecordDraft): Faults {
  * Whatever the form does not show stays as it is.
  */
 export function applyDraft(draft: RecordDraft): VaultRecord {
-  const { type, original: record, started, values } = draft;
+  const { type, original, copied, started, values } = draft;
+  const record = original ?? copied;
   const edited: VaultRecord = record
     ? { ...record }
     : { type, name: "", favorite: false, reprompt: 0 };
@@ -152,7 +230,7 @@ export function applyDraft(draft: RecordDraft): VaultRecord {
     put(edited.login, "password", values.password, started.password);
     putList(edited.login, "uris", editedUris(values.addresses, record?.login?.uris ?? []));
   }
-  putList(edited, "fields", editedFields(values.fields, record?.fields ?? []));
+  putList(edited, "fields", editedFields(values.fields, record?.fields ?? [], type));
   return edited;
 }
 
@@ -188,9 +266,9 @@ function editedUris(rows: AddressRow[], before: LoginUri[]): LoginUri[] {
 }
 
 /** The fields that the form does not show stay in their places among those that it does. */
-function editedFields(rows: FieldRow[], before: CustomField[]): CustomField[] {
+function editedFields(rows: FieldRow[], before: CustomField[], recordType: EditedType) {
   const kept = before.flatMap((field, index) => {
-    if (!isShownInForm(field)) return [field];
+    if (!isShownInForm(field, recordType)) return [field];
     const row = rows.find(({ from }) => from === index);
     return row ? editedField(row, field) : [];
   });
@@ -198,13 +276,15 @@ function editedFields(rows: FieldRow[], before: CustomField[]): CustomField[] {
   return [...kept, ...added.flatMap((row) => editedField(row))];
 }
 
-function editedField({ name, value, isHidden }: FieldRow, before?: CustomField): CustomField[] {
-  const type = isHidden ? FieldType.Hidden : FieldType.Text;
-  const isSame = (before?.name ?? "") === name && (before?.value ?? "") === value;
-  if (before && isSame && before.type === type) return [before];
-  if (!name && !value) return [];
+function editedField(row: FieldRow, before?: CustomField): CustomField[] {
+  const { name, value, type, linkedId } = row;
+  const valueBefore = before ? valueIn(before) : "";
+  const isSame = (before?.name ?? "") === name && valueBefore === value;
+  if (before && isSame && before.linkedId === (linkedId ?? before.linkedId)) return [before];
+  if (isBlank(row)) return [];
   const field: CustomField = { ...before, type };
   put(field, "name", name, before?.name ?? "");
-  put(field, "value", value, before?.value ?? "");
+  put(field, "value", value, valueBefore);
+  if (type === Linked) field.linkedId = linkedId;
   return [field];
 }

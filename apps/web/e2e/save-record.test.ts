@@ -1,7 +1,7 @@
 import { type EncryptedRecord, loadCrypto, RecordType, type VaultRecord } from "@credhold/crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { vector } from "../../../packages/crypto/test/vectors";
-import { applyDraft, draftOf, type FormValues, newDraft } from "../src/record-form/draft";
+import { applyDraft, asNew, draftOf, type FormValues, newDraft } from "../src/record-form/draft";
 import { MemoryStore, newClient, startServer } from "./server";
 import { holdNext } from "./slow-network";
 
@@ -41,6 +41,7 @@ async function twoClients(email: string, password: string) {
     masterPasswordUnlock: userDecryption.masterPasswordUnlock,
   });
   const official = {
+    token,
     send: (encrypted: object): Promise<EncryptedRecord> =>
       call("POST", "/api/ciphers", token, encrypted),
     save: async (record: VaultRecord, more: object = {}) =>
@@ -166,6 +167,33 @@ describe("an edit in the form", () => {
     await official.prefer(id, { folderId: null, favorite: false });
     await client.saveRecord(edit(saved, { folderId: home.id }), saved);
     expect(await official.read(id)).toMatchObject({ folderId: home.id, favorite: false });
+  });
+
+  it("saves yes/no and linked fields as an official client reads them", async () => {
+    const { client, official } = await newAccount();
+    const { id } = await official.save(login);
+    const record = only((await client.sync()).records);
+    const { fields } = draftOf(record).values;
+    const changed = fields.map((row) =>
+      row.type === 2
+        ? { ...row, value: "false" }
+        : row.type === 3
+          ? { ...row, linkedId: 101 }
+          : row,
+    );
+    const added = { key: 9, type: 2 as const, name: "Remember", value: "true" };
+
+    await client.saveRecord(edit(record, { fields: [...changed, added] }), record);
+
+    const after = await official.read(id);
+    expect(after.fields).toEqual([
+      { type: 0, name: "City", value: "Almaty" },
+      { type: 2, name: "Admin", value: "false" },
+      { type: 1, name: "PIN", value: "1111" },
+      { type: 3, name: "Same", linkedId: 101 },
+      { type: 2, name: "Remember", value: "true" },
+    ]);
+    expect(after.passwordHistory).toEqual(login.passwordHistory);
   });
 
   it("puts a replaced password into the history, as an official client does", async () => {
@@ -362,6 +390,49 @@ describe("a save whose answer was lost", () => {
 
     expect(saved?.name).toBe("Renamed note");
     expect(only((await client.sync()).records)).toEqual(saved);
+  });
+});
+
+describe("a new record in place of one that is gone", () => {
+  it("has all that a copy has in an official client, and the old one stays in the trash", async () => {
+    const { client, official } = await newAccount();
+    const folder = await official.addFolder("Work");
+    const encrypted = await official.save({ ...login, folderId: folder.id });
+    const unknown = { newField: { from: "a newer client" } };
+    await call("PUT", `/api/ciphers/${encrypted.id}`, official.token, {
+      ...{ ...encrypted, ...unknown, lastKnownRevisionDate: encrypted.revisionDate },
+    });
+    const record = only((await client.sync()).records);
+    await official.trash(encrypted.id);
+    await call("DELETE", `/api/folders/${folder.id}`, official.token);
+    const trashed = await official.raw(encrypted.id);
+    const draft = draftOf(record);
+    const edited = { ...draft, values: { ...draft.values, password: "hunter3" } };
+    await expect(client.saveRecord(applyDraft(edited), record)).rejects.toMatchObject({
+      code: "record-gone",
+    });
+
+    const copy = asNew(edited);
+    const save = () => client.saveRecord(applyDraft(copy), undefined, { form: copy.form });
+    loseNextAnswer();
+    await expect(save()).rejects.toMatchObject({ code: "network" });
+    const saved = await save();
+
+    expect(await official.raw(encrypted.id)).toEqual(trashed);
+    expect((await client.sync()).records).toHaveLength(2);
+    expect(saved?.id).not.toBe(encrypted.id);
+    const { fido2Credentials, ...section } = login.login ?? {};
+    const read = await official.read(saved?.id);
+    expect(read).toMatchObject({
+      ...{ type: 1, name: "Work mail", favorite: true, reprompt: 1, notes: "a note" },
+      ...{ login: { ...section, password: "hunter3" }, fields: login.fields },
+    });
+    expect(read.login?.fido2Credentials).toBeUndefined();
+    expect(read.passwordHistory).toBeUndefined();
+    expect(read.folderId ?? undefined).toBeUndefined();
+    expect(read.deletedDate).toBeUndefined();
+    expect((await official.raw(saved?.id)).newField).toEqual({ from: "a newer client" });
+    expect((await official.raw(saved?.id)).key).not.toBe(encrypted.key);
   });
 });
 

@@ -26,6 +26,8 @@ export function useUnsaved(restored: OpenForm | undefined) {
     setForm({ ...next, key: nextKey.current++ });
   }, []);
   const write = useCallback((next: RecordDraft) => {
+    // It has become the draft of a new record, in the same form.
+    if (draft.current?.form !== next.form) setForm((now) => now && { ...now, draft: next });
     draft.current = next;
   }, []);
 

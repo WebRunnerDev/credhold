@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { applyDraft, newDraft } from "../src/record-form/draft";
+import { applyDraft, asNew, draftOf, newDraft } from "../src/record-form/draft";
+import { afterUnlock } from "../src/record-form/open-form";
 import { SESSION_KEY } from "../src/session/browser-store";
 import type { VaultAccess } from "../src/session/vault-access";
 import { Browser } from "./browser";
-import { newClient, startServer } from "./server";
+import { MemoryStore, newClient, startServer } from "./server";
 import { holdNext } from "./slow-network";
 
 const server = startServer();
@@ -291,6 +292,40 @@ describe("a save", () => {
     await tab.saveRecord(noteOf("Renamed"), undefined, { form: draft.form });
     expect(namesIn(tab)).toEqual(["Renamed"]);
     expect(tab.createdFrom(nextDraft.form)).toBeUndefined();
+  });
+
+  it("that finds the record gone takes it out of the list, and a new one can take its place", async () => {
+    const { tab } = await writingTab();
+    const created = await tab.saveRecord(noteOf("Old"));
+    if (!created || !("done" in created)) throw new Error("Not saved");
+    const store = new MemoryStore();
+    await newClient(server.url(), { store }).signIn({ email, masterPassword });
+    const trashed = await fetch(`${server.url()}/api/ciphers/${created.done.id}/delete`, {
+      method: "PUT",
+      headers: { authorization: `Bearer ${store.saved?.sessionToken}` },
+    });
+    expect(trashed.ok).toBe(true);
+    const edited = draftOf(created.done);
+
+    const failed = await tab.saveRecord(applyDraft(edited), edited.original, { form: edited.form });
+    expect(failed).toEqual({ failure: "record-gone" });
+    expect(namesIn(tab)).toEqual([]);
+
+    const copy = asNew(edited);
+    const answer = holdNext("/api/ciphers", "answer");
+    const saving = tab.saveRecord(applyDraft(copy), undefined, { form: copy.form });
+    await answer.reached;
+    tab.lock();
+    await tab.unlock(masterPassword);
+    answer.release();
+    await saving;
+
+    const state = tab.getState();
+    const records = state.status === "unlocked" ? state.vault.records : [];
+    const now = records.filter(({ deletedDate }) => !deletedDate);
+    expect(now.map(({ name }) => name)).toEqual(["Old"]);
+    expect(afterUnlock({ draft: copy }, now, tab)).toEqual({ selectedId: now[0]?.id });
+    expect(now[0]?.id).not.toBe(created.done.id);
   });
 
   it("that the server takes only after the unlock appears in the vault", async () => {
