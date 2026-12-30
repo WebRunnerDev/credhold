@@ -163,6 +163,13 @@ describe.each([
   );
 });
 
+// That they refuse the ids of another user is in key-rotation.test.ts: they take the whole vault.
+it("the routes with the whole vault in the body are under their rule", () => {
+  const underTheRule = rules.filter(([, rule]) => rule === "own vault").map(([route]) => route);
+
+  expect(underTheRule.sort()).toEqual(routesOn(/\/rotate-user-/).sort());
+});
+
 it("a record or a folder of another user is in no list and no sync", async () => {
   const { bob, vaultOf } = await aliceAndBob();
 

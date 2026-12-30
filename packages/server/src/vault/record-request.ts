@@ -3,6 +3,7 @@ import type { User } from "../db/schema";
 import { looseObject, omitFields } from "../http/field-names";
 import { ProtocolError } from "../http/protocol-error";
 import type { NewRecord } from "./records";
+import type { RotatedRecord } from "./rotation";
 
 // The checks follow Vaultwarden 1.38.0 (src/api/core/ciphers.rs, src/db/models/cipher.rs),
 // https://github.com/dani-garcia/vaultwarden, licensed under AGPL-3.0. The protocol calls a record a
@@ -112,13 +113,12 @@ function readDate(text: string | null | undefined): Date | undefined {
 }
 
 /** What is wrong with the request, if anything. */
-function findFault(request: RecordRequest, user: User): string | undefined {
+function findFault(
+  request: RecordRequest,
+  userKeyId: string | null | undefined,
+): string | undefined {
   // Otherwise no client could open the record.
-  if (request.encryptedFor && request.encryptedFor !== user.id) {
-    return "Cipher was not encrypted for the current user. Please try again.";
-  }
-  const { containedKeyId } = user.masterPasswordUnlock;
-  if (request.encryptedByKeyId && containedKeyId && request.encryptedByKeyId !== containedKeyId) {
+  if (request.encryptedByKeyId && userKeyId && request.encryptedByKeyId !== userKeyId) {
     return "Cipher was not encrypted with the current user key. Please try again.";
   }
   if (!isSealed(request.data)) {
@@ -131,21 +131,42 @@ function findFault(request: RecordRequest, user: User): string | undefined {
   }
 }
 
-/** The record that the request asks to save. Refuses one that cannot be kept or opened again. */
-export function readRecordRequest(
-  request: RecordRequest,
-  user: User,
-): NewRecord & { lastKnownRevisionDate?: Date } {
-  const fault = findFault(request, user);
+/** What of the request is about the record itself. Refuses one that cannot be kept or opened again. */
+function readContent(request: RecordRequest, userKeyId: string | null | undefined) {
+  const fault = findFault(request, userKeyId);
   if (fault) throw new ProtocolError(fault);
   return {
     type: request.type,
     content: omitFields(request, NOT_CONTENT),
+    lastKnownRevisionDate: readDate(request.lastKnownRevisionDate),
+  };
+}
+
+/** The record that the request asks to save. */
+export function readRecordRequest(
+  request: RecordRequest,
+  user: User,
+): NewRecord & { lastKnownRevisionDate?: Date } {
+  if (request.encryptedFor && request.encryptedFor !== user.id) {
+    throw new ProtocolError("Cipher was not encrypted for the current user. Please try again.");
+  }
+  return {
+    ...readContent(request, user.masterPasswordUnlock.containedKeyId),
     folderId: request.folderId,
     favorite: request.favorite ?? undefined,
     // Unlike in Vaultwarden, a client that leaves it out does not take the record out of the archive:
     // the SDK does so for any record that it does not know to be archived, even with an old copy.
     archivedAt: request.archivedDate === null ? null : readDate(request.archivedDate),
-    lastKnownRevisionDate: readDate(request.lastKnownRevisionDate),
   };
 }
+
+export const rotatedRecordRequest = recordRequest.extend({ id: z.guid() });
+
+/**
+ * The record that a rotation of the keys has encrypted anew. What the user has set for themselves on
+ * it does not change with the keys. `encryptedFor` says nothing here: the SDK sends zeros.
+ */
+export const readRotatedRecord = (
+  { id, ...request }: z.infer<typeof rotatedRecordRequest>,
+  newUserKeyId: string | null | undefined,
+): RotatedRecord => ({ id, ...readContent(request, newUserKeyId) });

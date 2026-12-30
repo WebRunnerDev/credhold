@@ -28,7 +28,12 @@ type AccessRule =
    * Needs a session, and has the id of a device in the path. Another user's device gets the same
    * answer as one that does not exist: test/devices.test.ts.
    */
-  | "own device";
+  | "own device"
+  /**
+   * Needs a session, and has the whole vault in the body, records and folders with their ids. One of
+   * another user refuses the request, as in the lists above. Every one of the user's own must be there.
+   */
+  | "own vault";
 
 /**
  * The rule of every route, by its method and path as Hono has them. test/access-rules.test.ts fails
@@ -67,6 +72,11 @@ export const ACCESS_RULES: Record<string, AccessRule> = {
   "POST /api/accounts/rotate-api-key": "signed in",
   "DELETE /api/accounts": "signed in",
   "POST /api/accounts/key-management/user-key-id": "signed in",
+  "GET /api/accounts/key-management/key-rotation-data": "signed in",
+  "POST /api/accounts/key-management/rotate-user-account-keys": "own vault",
+  "POST /api/accounts/key-management/rotate-user-keys": "own vault",
+  "POST /api/accounts/email-token": "signed in",
+  "POST /api/accounts/email": "signed in",
 
   "GET /api/two-factor": "signed in",
   "POST /api/two-factor/get-authenticator": "signed in",

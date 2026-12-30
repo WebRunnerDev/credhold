@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { User } from "../db/schema";
 import { inEitherCase } from "../http/field-names";
+import { listOf } from "../http/long-list";
 import { folderRequest, readFolderRequest } from "./folder-request";
 import type { VaultImport } from "./import";
 import { eachItem } from "./import-faults";
@@ -9,20 +10,16 @@ import { readRecordRequest, recordRequest } from "./record-request";
 // The import follows Vaultwarden 1.38.0 (src/api/core/ciphers.rs),
 // https://github.com/dani-garcia/vaultwarden, licensed under AGPL-3.0.
 
-/**
- * A list with no more items than bitwarden.com takes in one import. The number is checked before the
- * items: reading many tiny ones would take far more memory than the body itself.
- */
-const listOf = <Schema extends z.ZodType>(item: Schema, max: number) =>
-  z.array(z.unknown()).max(max, `An import may have at most ${max} of them`).pipe(z.array(item));
-
 /** Positions in the lists of the same request. */
 const relationship = inEitherCase(z.object({ key: z.int().min(0), value: z.int().min(0) }));
 
+const AN_IMPORT = "An import";
+
+/** The lists have no more items than bitwarden.com takes in one import. */
 export const importRequest = z.object({
-  ciphers: listOf(inEitherCase(recordRequest), 7000),
-  folders: listOf(inEitherCase(folderRequest), 2000),
-  folderRelationships: listOf(relationship, 7000),
+  ciphers: listOf(inEitherCase(recordRequest), 7000, AN_IMPORT),
+  folders: listOf(inEitherCase(folderRequest), 2000, AN_IMPORT),
+  folderRelationships: listOf(relationship, 7000, AN_IMPORT),
 });
 
 /**
