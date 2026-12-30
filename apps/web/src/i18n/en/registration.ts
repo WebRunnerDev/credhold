@@ -71,7 +71,7 @@ export const registration = {
     details: (email: string) => `You can sign in as ${email} with your master password.`,
     howTo: "How to use it now",
     notHere:
-      "You can sign in on this site, but it does not show records yet. Until it does, use an app: Credhold is compatible with Bitwarden clients.",
+      "This site shows records, but it cannot create or change them yet. For that, use an app: Credhold is compatible with Bitwarden clients.",
     steps: {
       open: "Open the browser extension, the desktop app or the phone app.",
       server: "Before you sign in, choose a self-hosted server and enter this server URL:",
