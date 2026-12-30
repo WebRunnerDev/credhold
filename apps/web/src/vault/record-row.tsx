@@ -18,7 +18,8 @@ interface RecordRowProps {
 export const RecordRow = memo(function RecordRow(props: RecordRowProps) {
   const { id, type, name, details, isSelected, isTabStop, onOpen } = props;
   return (
-    <li>
+    // biome-ignore lint/a11y/useSemanticElements: an li has to be right inside of its ul, and there is a part of the list between them
+    <div role="listitem">
       <button
         type="button"
         data-record={id}
@@ -26,7 +27,7 @@ export const RecordRow = memo(function RecordRow(props: RecordRowProps) {
         tabIndex={isTabStop ? 0 : -1}
         aria-current={isSelected || undefined}
         onClick={() => onOpen(id)}
-        className="relative flex min-h-zsd-row-height w-full cursor-pointer items-center gap-zsd-md px-zsd-lg text-left font-zsd-label-md text-zsd-label-md -outline-offset-2 transition-[background-color] hover:bg-muted aria-current:bg-muted max-zsd-md:min-h-zsd-control-height-touch pointer-coarse:min-h-zsd-control-height-touch"
+        className="relative flex min-h-[max(var(--zsd-spacing-row-height),var(--control-height))] w-full cursor-pointer items-center gap-zsd-md px-zsd-lg text-left font-zsd-label-md text-zsd-label-md -outline-offset-2 transition-[background-color] hover:bg-muted aria-current:bg-muted"
       >
         {isSelected && (
           <span data-marker className="absolute inset-y-0 left-0 z-10 w-zsd-xs bg-ring" />
@@ -37,6 +38,6 @@ export const RecordRow = memo(function RecordRow(props: RecordRowProps) {
           <span className="truncate text-muted-foreground">{details}</span>
         </span>
       </button>
-    </li>
+    </div>
   );
 });

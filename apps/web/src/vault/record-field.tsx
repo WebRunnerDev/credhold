@@ -28,7 +28,16 @@ export function FieldRow({ field, result, onCopy }: FieldRowProps) {
   const copied = result?.isCopied ? result : undefined;
   return (
     <div data-step className="grid gap-zsd-xs">
-      <dt className="font-zsd-label-md text-muted-foreground text-zsd-label-md">{label}</dt>
+      <dt className="flex items-end justify-between gap-zsd-sm font-zsd-label-md text-muted-foreground text-zsd-label-md">
+        <span className="wrap-anywhere min-w-0">{label}</span>
+        {copied && !isMain && (
+          // At the button, and over no part of a value that takes several lines.
+          <Rising key={copied.attempt} className="shrink-0 text-zsd-success">
+            <Icon of={Check} />
+            {text.copied}
+          </Rising>
+        )}
+      </dt>
       <dd
         className={cn(
           "flex min-w-0 items-start gap-zsd-xs",
@@ -54,24 +63,9 @@ export function FieldRow({ field, result, onCopy }: FieldRowProps) {
         {isMain ? (
           <MainCopy label={text.copyField(label)} copied={copied} onClick={() => onCopy(field)} />
         ) : (
-          <div className="relative">
-            {copied && (
-              // Over the value and not beside it, so that a long one is not wrapped anew.
-              <Rising
-                key={copied.attempt}
-                className={cn(
-                  "absolute inset-y-0 right-full px-zsd-sm font-zsd-label-md text-zsd-label-md text-zsd-success",
-                  isSecret ? "bg-muted" : "bg-background",
-                )}
-              >
-                <Icon of={Check} />
-                {text.copied}
-              </Rising>
-            )}
-            <IconButton label={text.copyField(label)} onClick={() => onCopy(field)}>
-              <Icon of={Copy} />
-            </IconButton>
-          </div>
+          <IconButton label={text.copyField(label)} onClick={() => onCopy(field)}>
+            <Icon of={Copy} />
+          </IconButton>
         )}
       </dd>
       {result && !result.isCopied && <FieldNote isError>{text.notCopied}</FieldNote>}

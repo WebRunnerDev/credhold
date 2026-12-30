@@ -3,11 +3,10 @@ import { type KeyboardEvent, type ReactNode, type RefObject, useLayoutEffect, us
 import { Alert } from "../components/ui/alert";
 import { Button } from "../components/ui/button";
 import { TextField } from "../components/ui/text-field";
-import type { Dictionary } from "../i18n/dictionaries";
 import { cn } from "../lib/class-names";
 import { animate } from "../lib/motion";
 import { useText } from "../shell/preferences";
-import { RecordRow } from "./record-row";
+import { RecordRows } from "./record-rows";
 
 /** Which record is open, and whether the user got to it by holding an arrow key down. */
 export interface Selection {
@@ -57,7 +56,6 @@ export function RecordList(props: RecordListProps) {
     row?.scrollIntoView({ block: "nearest" });
   };
 
-  const isSelectedShown = indexOf(shown, selection?.id) >= 0;
   return (
     <section
       aria-label={text.list}
@@ -98,20 +96,7 @@ export function RecordList(props: RecordListProps) {
             </Button>
           </Message>
         )}
-        <ul>
-          {shown.map((record, index) => (
-            <RecordRow
-              key={record.id}
-              id={record.id ?? ""}
-              type={record.type}
-              name={record.name || text.unnamed}
-              details={detailsOf(record, text)}
-              isSelected={record.id === selection?.id}
-              isTabStop={isSelectedShown ? record.id === selection?.id : index === 0}
-              onOpen={props.onOpen}
-            />
-          ))}
-        </ul>
+        <RecordRows records={shown} selectedId={selection?.id} onOpen={props.onOpen} />
       </div>
     </section>
   );
@@ -126,13 +111,6 @@ function after(key: string, index: number, count: number) {
   if (key === "ArrowUp") return Math.max(index - 1, 0);
   if (key === "Home") return 0;
   return key === "End" && count - 1;
-}
-
-/** The second line of a row: whose the record is, or else what it is. No secret is in it. */
-function detailsOf(record: VaultRecord, text: Dictionary["records"]) {
-  const { type, login, card, identity } = record;
-  const owner = [identity?.firstName, identity?.lastName].filter(Boolean).join(" ");
-  return login?.username || card?.brand || owner || text.types[type];
 }
 
 /** The marker of the selected row moves to it from the one before, if both are in view. */
