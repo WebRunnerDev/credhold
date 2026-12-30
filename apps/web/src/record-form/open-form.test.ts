@@ -9,6 +9,7 @@ const record: VaultRecord = {
   revisionDate: "2026-12-01T10:00:00.000Z",
 };
 const later = { ...record, revisionDate: "2026-12-02T10:00:00.000Z" };
+const NO_SAVES = { createdFrom: () => undefined, isOwnChange: () => false };
 const withName = (draft: RecordDraft, name: string): RecordDraft => ({
   ...draft,
   values: { ...draft.values, name },
@@ -19,27 +20,55 @@ describe("the form after an unlock", () => {
   it("opens with the unsaved changes", () => {
     const created = withName(newDraft(2), "Idea");
 
-    expect(afterUnlock({ draft: edited }, [record])).toEqual({
+    expect(afterUnlock({ draft: edited }, [record], NO_SAVES)).toEqual({
       ...{ form: { draft: edited, isRestored: true }, selectedId: "1" },
     });
-    expect(afterUnlock({ draft: created }, [record])).toEqual({
+    expect(afterUnlock({ draft: created }, [record], NO_SAVES)).toEqual({
       form: { draft: created, isRestored: true },
     });
   });
 
   it("says at once that the record was changed or deleted elsewhere", () => {
-    expect(afterUnlock({ draft: edited }, [later]).form?.failure).toBe("out-of-date");
-    expect(afterUnlock({ draft: edited }, []).form?.failure).toBe("record-gone");
+    expect(afterUnlock({ draft: edited }, [later], NO_SAVES).form?.failure).toBe("out-of-date");
+    expect(afterUnlock({ draft: edited }, [], NO_SAVES).form?.failure).toBe("record-gone");
   });
 
   it("stays closed if the record already has the changes", () => {
     const saved = { ...later, name: "Work mail" };
 
-    expect(afterUnlock({ draft: edited }, [saved])).toEqual({ selectedId: "1" });
+    expect(afterUnlock({ draft: edited }, [saved], NO_SAVES)).toEqual({ selectedId: "1" });
+  });
+
+  it("stays closed if only the folder, which the user left alone, is another one", () => {
+    const moved = { ...later, name: "Work mail", folderId: "work" };
+    const toHome = { ...edited, values: { ...edited.values, folderId: "home" } };
+
+    expect(afterUnlock({ draft: edited }, [moved], NO_SAVES)).toEqual({ selectedId: "1" });
+    expect(afterUnlock({ draft: toHome }, [moved], NO_SAVES).form?.failure).toBe("out-of-date");
+  });
+
+  it("stays closed if the server has taken the new record", () => {
+    const created = withName(draftOf(record), "Mail");
+    const draft = { ...created, original: undefined };
+    const saves = { ...NO_SAVES, createdFrom: (form: string) => (form === draft.form ? "1" : "") };
+
+    expect(afterUnlock({ draft }, [record], saves)).toEqual({ selectedId: "1" });
+    expect(afterUnlock({ draft: withName(draft, "Mail 2") }, [record], saves).form).toEqual({
+      ...{ draft: withName(draft, "Mail 2"), isRestored: true },
+    });
+  });
+
+  it("does not take the user's own save for a change on another device", () => {
+    const isOwnChange = (id: string, from: string, to: string) =>
+      id === "1" && from === record.revisionDate && to === later.revisionDate;
+
+    const { form } = afterUnlock({ draft: edited }, [later], { ...NO_SAVES, isOwnChange });
+
+    expect(form).toEqual({ draft: edited, isRestored: true });
   });
 
   it("stays closed without a draft, and tells of one that could not be opened", () => {
-    expect(afterUnlock(undefined, [record])).toEqual({});
-    expect(afterUnlock({}, [record])).toEqual({ isLost: true });
+    expect(afterUnlock(undefined, [record], NO_SAVES)).toEqual({});
+    expect(afterUnlock({}, [record], NO_SAVES)).toEqual({ isLost: true });
   });
 });

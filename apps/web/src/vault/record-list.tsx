@@ -1,5 +1,12 @@
 import type { VaultRecord } from "@credhold/crypto";
-import { type KeyboardEvent, type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import { Alert } from "../components/ui/alert";
 import { Button } from "../components/ui/button";
 import { TextField } from "../components/ui/text-field";
@@ -33,6 +40,10 @@ interface RecordListProps {
   onOpen: (id: string) => boolean;
   onCreate: (type: EditedType) => void;
   saved: SavedRecord | undefined;
+  /** The save whose motion has not run yet. */
+  unseen: SavedRecord | undefined;
+  onSeen: () => void;
+  ref: Ref<HTMLElement>;
   /** News that do not belong to one record. */
   notice?: ReactNode;
   className?: string;
@@ -47,12 +58,13 @@ export function RecordList(props: RecordListProps) {
   const scroller = useRef<HTMLDivElement>(null);
   useMovingMarker(scroller, selection);
   useScrollToResult(scroller, query.trim(), selection?.id);
-  const savedId = props.saved?.id;
+  // Another object for every save, also of the same record.
+  const { saved } = props;
   useLayoutEffect(() => {
-    if (savedId && scroller.current) {
-      rowOf(scroller.current, savedId)?.scrollIntoView({ block: "nearest" });
+    if (saved && scroller.current) {
+      rowOf(scroller.current, saved.id)?.scrollIntoView({ block: "nearest" });
     }
-  }, [savedId]);
+  }, [saved]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -81,7 +93,9 @@ export function RecordList(props: RecordListProps) {
 
   return (
     <section
+      ref={props.ref}
       aria-label={text.list}
+      onAnimationEnd={props.onSeen}
       onKeyDown={onKeyDown}
       className={cn("isolate flex min-h-0 flex-col", props.className)}
     >
@@ -132,7 +146,7 @@ export function RecordList(props: RecordListProps) {
         <RecordRows
           records={shown}
           selectedId={selection?.id}
-          saved={props.saved}
+          saved={props.unseen}
           onOpen={props.onOpen}
         />
       </div>

@@ -5,18 +5,16 @@ import type {
   PasswordOptions,
   VaultRecord,
 } from "@credhold/crypto";
-import { VaultClientError, type VaultClientErrorCode } from "./errors";
+import { locked, VaultClientError } from "./errors";
 import { isLongEnough, type PasswordVerdict, SUFFICIENT_SCORE } from "./new-password";
 import { type AccountSource, loadCrypto, openAccount } from "./open-account";
-import { withHistory } from "./password-history";
+import { RecordSaver, type SaveOptions } from "./record-saver";
 import {
   type DeviceInfo,
   type EncryptedVault,
   NOT_ALLOWED,
-  OUT_OF_DATE,
-  Refusal,
+  rename,
   Server,
-  TOO_LARGE,
   WRONG_CREDENTIALS,
 } from "./server";
 import { type SavedSession, Session, type SessionStore } from "./session";
@@ -69,8 +67,16 @@ export class VaultClient {
   #accountSource: AccountSource | undefined;
   /** Changes at every lock, so that work begun before it does not bring the keys back. */
   #period = {};
+  readonly #saver = new RecordSaver({
+    sync: () => this.#sync(),
+    read: (id) => this.#request((session) => session.readRecord(id)),
+    save: (record) => this.#request((session) => session.saveRecord(record)),
+  });
   /** The end of the last call that may change the session. The next one waits for it. */
   #lastTurn: Promise<unknown> = Promise.resolve();
+
+  /** Called when the server has ended the session, right before the keys are wiped. */
+  onSessionEnd = () => {};
 
   constructor({ serverUrl, store, device }: VaultClientOptions) {
     this.#server = new Server(serverUrl);
@@ -181,35 +187,25 @@ export class VaultClient {
     return this.#decrypt(account, await this.#sync());
   }
 
-  /**
-   * Saves a new record, or an edited one in place of the original, and returns it as the server has it
-   * now. Fails with "out-of-date" if the record has been changed since the original was read: then
-   * nothing is overwritten. The original also tells what goes into the password history.
-   *
-   * After a lock a record that is not on its way yet is not sent. If the server has taken it by the
-   * time of a lock, returns nothing.
-   */
-  async saveRecord(record: VaultRecord, original?: VaultRecord): Promise<VaultRecord | undefined> {
+  /** Saves a new record, or an edited one in place of the original. See `RecordSaver`. */
+  async saveRecord(
+    record: VaultRecord,
+    original?: VaultRecord,
+    options?: SaveOptions,
+  ): Promise<VaultRecord | undefined> {
     const account = this.#opened();
     const isOpen = () => this.#account === account;
-    const encrypted = await account
-      .encryptRecord(original ? withHistory(record, original, new Date()) : record)
-      .catch((error) => {
-        throw isOpen() ? error : locked();
-      });
-    if (!isOpen()) throw locked();
-    const saved = await this.#request((session) => session.saveRecord(encrypted))
-      .catch(rename(OUT_OF_DATE, "out-of-date", "The record was changed on another device"))
-      .catch(rename(TOO_LARGE, "record-too-large", "The record is too large"))
-      .catch((cause) => {
-        if (!(cause instanceof Refusal) || cause.status !== 404) throw cause;
-        throw new VaultClientError("record-gone", "The record is not there any more", { cause });
-      });
-    if (!isOpen()) return undefined;
-    return account.decryptRecord(saved).catch((error) => {
-      if (isOpen()) throw error;
-      return undefined;
-    });
+    return this.#saver.save({ account, isOpen }, record, original, options);
+  }
+
+  /** The id of the record that this form has created, if the server is known to have it. */
+  createdFrom(form: string): string | undefined {
+    return this.#saver.own.createdFrom(form);
+  }
+
+  /** Whether all that has happened to a record between two revisions are saves of this client. */
+  isOwnChange(id: string, from: string, to: string): boolean {
+    return this.#saver.own.replacedBy(id, to)?.includes(from) ?? false;
   }
 
   /** Makes a random password. Nobody has to be signed in. */
@@ -298,8 +294,10 @@ export class VaultClient {
     throw this.#session ? locked() : signedOut();
   }
 
-  #sync(): Promise<EncryptedVault> {
-    return this.#request((session) => session.sync());
+  async #sync(): Promise<EncryptedVault> {
+    const vault = await this.#request((session) => session.sync());
+    for (const record of vault.ciphers) this.#saver.own.see(record);
+    return vault;
   }
 
   /** Makes a request of the session, and lets go of it and of the keys if it turns out to be over. */
@@ -311,6 +309,7 @@ export class VaultClient {
     } catch (error) {
       const isOver = error instanceof VaultClientError && error.code === "signed-out";
       if (isOver && this.#session === session) {
+        this.onSessionEnd();
         this.#session = undefined;
         // Not a lock: the user may be signing in again by now.
         await this.#wipe();
@@ -367,12 +366,4 @@ export class VaultClient {
   }
 }
 
-const locked = () => new VaultClientError("locked", "The vault is locked");
 const signedOut = () => new VaultClientError("signed-out", "Nobody is signed in");
-
-/** Turns the refusal with this text into the error that it means here. */
-const rename =
-  (reason: string, code: VaultClientErrorCode, message: string) => (error: unknown) => {
-    if (!(error instanceof Refusal) || error.reason !== reason) throw error;
-    throw new VaultClientError(code, message, { cause: error });
-  };

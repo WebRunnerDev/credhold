@@ -37,7 +37,7 @@ function VaultPage() {
   return (
     <>
       {status === "unlocked" ? (
-        <OpenVault email={state.email} vault={state.vault} />
+        <OpenVault email={state.email} vault={state.vault} savingIds={state.savingIds} />
       ) : (
         <GuestFrame>{status === "locked" ? <LockedPage {...state} /> : <OpeningPage />}</GuestFrame>
       )}

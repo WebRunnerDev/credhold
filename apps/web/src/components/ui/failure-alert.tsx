@@ -6,7 +6,7 @@ interface FailureAlertProps {
   /** The label of the button that submits the form again. None if the same request cannot succeed. */
   retry?: string | false;
   /** Another way out, where submitting again does not help. */
-  action?: { label: string; onClick: () => void };
+  action?: { label: string; isBusy: boolean; onClick: () => void };
 }
 
 const ACTION =
@@ -25,7 +25,12 @@ export function FailureAlert({ id, text, retry, action }: FailureAlertProps) {
         </button>
       )}
       {action && (
-        <button type="button" onClick={action.onClick} className={ACTION}>
+        <button
+          type="button"
+          aria-disabled={action.isBusy}
+          onClick={action.isBusy ? undefined : action.onClick}
+          className={ACTION}
+        >
           {action.label}
         </button>
       )}

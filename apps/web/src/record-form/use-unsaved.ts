@@ -14,34 +14,40 @@ export function useUnsaved(restored: OpenForm | undefined) {
   const nextKey = useRef(1);
   /** As it is in the form now. */
   const draft = useRef<RecordDraft | undefined>(restored?.draft);
-  const [isAsking, setAsking] = useState(false);
+  /** The draft that the user is asked about. */
+  const [asked, setAsked] = useState<RecordDraft>();
+  const [isSaving, setSaving] = useState(false);
   const answer = useRef<(isLeaving: boolean) => void>(undefined);
 
   const isDirty = useCallback(() => draft.current !== undefined && isChanged(draft.current), []);
   const open = useCallback((next: OpenForm) => {
     draft.current = next.draft;
+    setSaving(false);
     setForm({ ...next, key: nextKey.current++ });
-  }, []);
-  const close = useCallback(() => {
-    draft.current = undefined;
-    setForm(undefined);
   }, []);
   const write = useCallback((next: RecordDraft) => {
     draft.current = next;
   }, []);
 
   const settle = useCallback((isLeaving: boolean) => {
-    setAsking(false);
+    setAsked(undefined);
     answer.current?.(isLeaving);
     answer.current = undefined;
   }, []);
+  /** Without a question. One that is open goes with the form, and so does what waits for the answer. */
+  const close = useCallback(() => {
+    settle(false);
+    draft.current = undefined;
+    setSaving(false);
+    setForm(undefined);
+  }, [settle]);
   /** Closes the form, unless the user wants to keep it. */
   const mayLeave = useCallback(async () => {
     if (isDirty()) {
       settle(false);
       const isLeaving = await new Promise<boolean>((resolve) => {
         answer.current = resolve;
-        setAsking(true);
+        setAsked(draft.current);
       });
       if (!isLeaving) return false;
     }
@@ -81,5 +87,6 @@ export function useUnsaved(restored: OpenForm | undefined) {
   );
   useBlocker({ shouldBlockFn, enableBeforeUnload: isDirty });
 
-  return { form, open, close, write, leave, isAsking, settle };
+  const getDraft = useCallback(() => draft.current, []);
+  return { form, getDraft, open, close, write, leave, asked, settle, isSaving, setSaving };
 }

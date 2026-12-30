@@ -2,50 +2,57 @@ import type { VaultClient } from "../vault-client/vault-client";
 
 /** What the page of the vault finds after an unlock: the draft, or nothing if it cannot be opened. */
 export interface Restored {
-  draft?: unknown;
+  draft?: UnsavedDraft;
 }
 
-/** An encrypted draft and whose it is. Without a text the encryption has failed. */
+/** The unsaved changes of a form. Nothing here looks into the rest of them. */
+export interface UnsavedDraft {
+  /** Tells the form from every other. */
+  form: string;
+}
+
+/** An encrypted draft, whose it is, and from where. Without a text the encryption has failed. */
 interface SealedDraft {
   email: string;
+  form: string;
+  /** The time between two locks in which it was written. */
+  period: object;
   text?: string;
 }
 
 /**
  * Keeps the unsaved changes of a form while the vault is locked: encrypted with the user key, and only
- * in the memory of the tab. It never looks into them.
+ * in the memory of the tab.
  */
 export class DraftKeeper {
-  #source: (() => object | undefined) | undefined;
+  #source: (() => UnsavedDraft | undefined) | undefined;
   #sealed: SealedDraft | undefined;
 
   /** After an unlock, until the page takes it or the vault is locked again. */
   restored: Restored | undefined;
 
   /** The source gives the unsaved changes as they are now, if there are any. Returns what stops it. */
-  follow(source: () => object | undefined): () => void {
+  follow(source: () => UnsavedDraft | undefined): () => void {
     this.#source = source;
     return () => {
       if (this.#source === source) this.#source = undefined;
     };
   }
 
-  /** What there is to keep now, encrypted. It waits for nothing, so that it fits right before a lock. */
-  sealed(client: VaultClient | undefined, email: string): SealedDraft | undefined {
+  /**
+   * Encrypts what there is to keep now, and keeps this and nothing readable. It waits for nothing, so
+   * that it fits right before a lock.
+   */
+  keep(client: VaultClient | undefined, email: string, period: object) {
     const draft = this.#source?.() ?? this.restored?.draft;
-    if (!draft) return undefined;
+    this.drop();
+    if (!draft) return;
+    this.#sealed = { email, form: draft.form, period };
     try {
-      return { email, text: client?.sealDraft(JSON.stringify(draft)) };
+      this.#sealed.text = client?.sealDraft(JSON.stringify(draft));
     } catch {
       // The lock goes on. The user learns after the unlock that the changes are gone.
-      return { email };
     }
-  }
-
-  /** Keeps this and nothing readable. */
-  keep(sealed: SealedDraft | undefined) {
-    this.drop();
-    this.#sealed = sealed;
   }
 
   drop() {
@@ -53,6 +60,10 @@ export class DraftKeeper {
     this.#sealed = undefined;
     this.restored = undefined;
   }
+
+  /** Whether what is kept is of this form as it was then. */
+  isFrom = (form: string | undefined, period: object) =>
+    this.#sealed?.form === form && this.#sealed?.period === period;
 
   isKeptFor = (email: string) => this.#sealed?.email === email;
 
@@ -69,7 +80,7 @@ export class DraftKeeper {
     try {
       if (sealed.text) this.restored = { draft: JSON.parse(client.openDraft(sealed.text)) };
     } catch {
-      // The keys of the account have been changed since.
+      // The keys of the account may have been changed since. The page tells that the draft is lost.
     }
   }
 }

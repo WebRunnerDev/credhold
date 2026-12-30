@@ -2,30 +2,36 @@ import type { VaultRecord } from "@credhold/crypto";
 import { useEffect, useRef, useState } from "react";
 import { getAccess } from "../session/access";
 import type { SaveFailure } from "../session/failure";
-import { applyDraft, type Faults, faultsOf, type RecordDraft } from "./draft";
-import { conflictOf, type OpenForm } from "./open-form";
+import { applyDraft, type Faults, faultsOf, isInRecord, type RecordDraft } from "./draft";
+import type { OpenForm } from "./open-form";
 
 const NO_FAULTS: Faults = { name: false, addresses: [] };
 
 interface Outcome {
   faults: Faults;
-  failure?: SaveFailure | "not-opened";
+  failure?: SaveFailure;
+  /** Whether it was the new version that did not load, and not the save that failed. */
+  isNotOpened?: boolean;
+  /** Whether the edited record is not there any more. */
+  isGone?: boolean;
 }
 
 interface SavingOptions {
   form: OpenForm;
-  /** The record that is edited, as the vault has it. */
-  record: VaultRecord | undefined;
+  /** Whether a save is under way. */
+  onSaving: (isSaving: boolean) => void;
   onSaved: (record: VaultRecord) => void;
   /** The vault has been read anew. */
   onRefreshed: () => void;
 }
 
 /** Saves the draft, and reads the new version of a record that was changed elsewhere. */
-export function useSaving({ form, record, onSaved, onRefreshed }: SavingOptions) {
+export function useSaving({ form, onSaving, onSaved, onRefreshed }: SavingOptions) {
   const [work, setWork] = useState<"saving" | "opening">();
   const isRunning = useRef(false);
-  const [outcome, setOutcome] = useState<Outcome>({ faults: NO_FAULTS, failure: form.failure });
+  const [outcome, setOutcome] = useState<Outcome>(() =>
+    withGone({ faults: NO_FAULTS, failure: form.failure }),
+  );
   const [failedAttempts, setFailedAttempts] = useState(form.failure ? 1 : 0);
   /** Whether the user has left the form, and nothing here may touch the page any more. */
   const isLeft = useRef(false);
@@ -45,18 +51,21 @@ export function useSaving({ form, record, onSaved, onRefreshed }: SavingOptions)
     if (isRunning.current) return;
     const faults = faultsOf(draft);
     if (faults.name || faults.addresses.length > 0) return fail({ faults });
-    const conflict = conflictOf(draft, record);
-    if (conflict) return fail({ faults, failure: conflict });
     isRunning.current = true;
     setWork("saving");
+    onSaving(true);
     setOutcome({ faults });
-    const saved = await getAccess().saveRecord(applyDraft(draft, record), record);
+    const saved = await getAccess().saveRecord(applyDraft(draft), draft.original, {
+      form: draft.form,
+      isIn: (current) => isInRecord(draft, current),
+    });
     isRunning.current = false;
     // Without an outcome the vault is locked, and it has taken the draft along.
     if (isLeft.current || !saved) return;
     setWork(undefined);
+    onSaving(false);
     if ("done" in saved) onSaved(saved.done);
-    else fail({ faults, failure: saved.failure });
+    else fail(withGone({ faults, failure: saved.failure }));
   };
 
   const openNewVersion = async () => {
@@ -68,8 +77,13 @@ export function useSaving({ form, record, onSaved, onRefreshed }: SavingOptions)
     if (isLeft.current || !vault) return;
     setWork(undefined);
     if ("done" in vault) onRefreshed();
-    else fail({ faults: NO_FAULTS, failure: "not-opened" });
+    else fail({ ...outcome, failure: vault.failure, isNotOpened: true });
   };
 
   return { save, openNewVersion, work, isRunning, outcome, failedAttempts };
 }
+
+const withGone = (outcome: Outcome): Outcome => ({
+  ...outcome,
+  isGone: outcome.failure === "record-gone",
+});

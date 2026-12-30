@@ -36,12 +36,11 @@ export type EditedType = 1 | 2;
 
 /** A record being written. It can be stored as JSON while the vault is locked. */
 export interface RecordDraft {
+  /** Another one for every form, and the same after a lock. */
+  form: string;
   type: EditedType;
-  /** The record that is edited, and its revision that the edit began from. A new one has neither. */
-  id?: string;
-  revisionDate?: string;
-  /** Whether the owner of the record wants the master password asked again before it is shown. */
-  isProtected?: boolean;
+  /** The record that is edited, as it was when the edit began. A new one has none. */
+  original?: VaultRecord;
   /** What was in the form at the beginning. */
   started: FormValues;
   values: FormValues;
@@ -63,15 +62,14 @@ const NOTHING: FormValues = {
 
 export function newDraft(type: EditedType): RecordDraft {
   const started = { ...NOTHING, addresses: type === 1 ? [{ key: 0, uri: "" }] : [] };
-  return { type, started, values: started };
+  return { form: crypto.randomUUID(), type, started, values: started };
 }
 
 export function draftOf(record: VaultRecord): RecordDraft {
-  const { id, type, revisionDate } = record;
+  const { type } = record;
   if (!isEditedHere(type)) throw new TypeError("Records of this type are not edited here");
   const started = valuesOf(record);
-  const isProtected = record.reprompt !== 0;
-  return { type, id, revisionDate, isProtected, started, values: started };
+  return { form: crypto.randomUUID(), type, original: record, started, values: started };
 }
 
 function valuesOf(record: VaultRecord): FormValues {
@@ -103,9 +101,12 @@ const withoutBlanks = (values: FormValues): FormValues => ({
   fields: values.fields.filter(({ from, name, value }) => from !== undefined || name || value),
 });
 
-/** Whether the record already has what the draft would save. */
-export const isInRecord = ({ values }: RecordDraft, record: VaultRecord) =>
-  JSON.stringify(contentOf(values)) === JSON.stringify(contentOf(valuesOf(record)));
+/** Whether the record already has what the draft would save. A folder left alone is not saved. */
+export function isInRecord({ started, values }: RecordDraft, record: VaultRecord) {
+  const there = valuesOf(record);
+  const folderId = values.folderId === started.folderId ? there.folderId : values.folderId;
+  return JSON.stringify(contentOf({ ...values, folderId })) === JSON.stringify(contentOf(there));
+}
 
 const contentOf = (values: FormValues) => ({
   ...{ ...values, name: values.name.trim() },
@@ -124,12 +125,8 @@ export interface Faults {
 /** What has to be corrected. An address that the record had already is not judged again. */
 export function faultsOf({ started, values }: RecordDraft): Faults {
   const before = new Set(started.addresses.map(({ uri }) => uri));
-  const isWrong = ({ uri, isPattern }: AddressRow) => {
-    const address = uri.trim();
-    return (
-      address && !isPattern && !before.has(uri) && (/\s/.test(address) || !/[.:]/.test(address))
-    );
-  };
+  const isWrong = ({ uri, isPattern }: AddressRow) =>
+    !isPattern && !before.has(uri) && /\s/.test(uri.trim());
   return {
     name: !values.name.trim(),
     addresses: values.addresses.filter(isWrong).map(({ key }) => key),
@@ -137,18 +134,17 @@ export function faultsOf({ started, values }: RecordDraft): Faults {
 }
 
 /**
- * The record to save: the one that the form began with, or nothing for a new one, with the values of
- * the form in it. Whatever the form does not show stays as it is.
+ * The record to save: the one that the form began with, if any, with the values of the form in it.
+ * Whatever the form does not show stays as it is.
  */
-export function applyDraft(draft: RecordDraft, record?: VaultRecord): VaultRecord {
-  const { type, started, values } = draft;
+export function applyDraft(draft: RecordDraft): VaultRecord {
+  const { type, original: record, started, values } = draft;
   const edited: VaultRecord = record
     ? { ...record }
     : { type, name: "", favorite: false, reprompt: 0 };
   if (!record && type === 2) edited.secureNote = { type: 0 };
   if (!record || values.name !== started.name) edited.name = values.name.trim();
   put(edited, "notes", values.note, started.note);
-  // Moving a record does not change its revision date, so it may be in another folder by now.
   put(edited, "folderId", values.folderId, started.folderId);
   if (type === 1) {
     edited.login = { ...record?.login };

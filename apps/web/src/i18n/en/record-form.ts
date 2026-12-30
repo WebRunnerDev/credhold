@@ -15,6 +15,14 @@ export const recordForm = {
   unreadableFolder: "A folder that could not be read",
   customFields: "Custom fields",
   customField: (number: number) => `Field ${number}`,
+  /** What a question calls the record, inside a sentence. */
+  called: {
+    name: (name: string) => `“${name}”`,
+    new: { 1: "the new login", 2: "the new note" },
+    unnamed: { 1: "the login without a name", 2: "the note without a name" },
+  },
+  stillSaving:
+    "Your last changes to this record are still being saved. You can edit it after that.",
   fieldName: "Field name",
   fieldValue: "Value",
   hideValue: "Hide the value",
@@ -27,7 +35,7 @@ export const recordForm = {
   cancel: "Cancel",
   faults: {
     name: "Enter a name: it is how you find the record in the list.",
-    address: "Remove the spaces and check the address. Example: https://dash.example.net",
+    address: "Remove the spaces inside the address. Example: https://dash.example.net",
   },
   saveAgain: "Save again",
   failures: {
@@ -45,7 +53,7 @@ export const recordForm = {
     },
     "too-many-attempts": {
       what: "The record was not saved: too many requests.",
-      next: "Wait a minute and save again. What you entered is still in the form.",
+      next: "Wait a minute and try again. What you entered is still in the form.",
     },
     network: {
       what: "The record was not saved.",
@@ -66,25 +74,29 @@ export const recordForm = {
     refreshList: "Close the form and refresh the list",
     title: "Open the new version?",
     titleGone: "Close the form?",
-    about: "What you entered in this form will be lost.",
+    about: (what: string) => `What you entered for ${what} will be lost.`,
     confirm: "Open and lose my changes",
     confirmGone: "Close and lose my changes",
-    failed: {
-      what: "The new version did not load.",
-      next: "The server did not answer. Everything you entered is still in the form.",
-    },
+    /** The reason follows, the same as of a save that failed. */
+    failed: "The new version did not load.",
     gone: "This record is not in the list any more: it was deleted or archived on another device.",
   },
   unsaved: {
     title: "Close the form without saving?",
-    about: "Your changes will be lost.",
+    about: (what: string) => `Your changes to ${what} will be lost.`,
     stay: "Back to the form",
     leave: "Close without saving",
+    whileSaving: {
+      title: "Close the form before the save ends?",
+      about: (what: string) =>
+        `Your changes to ${what} are on their way to the server. They may be saved even if you close the form.`,
+      leave: "Close the form",
+    },
   },
   restored: "These are your unsaved changes from before the lock.",
   notRestored: {
     what: "Your unsaved changes could not be brought back.",
-    next: "The keys of the account were changed while the vault was locked. Enter the changes again.",
+    next: "Check the record and enter them again.",
   },
   showPassword: "Show the password",
   hidePassword: "Hide the password",

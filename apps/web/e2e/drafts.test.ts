@@ -9,7 +9,9 @@ import { holdNext } from "./slow-network";
 const server = startServer();
 const masterPassword = "correct horse battery staple";
 const MINUTE = 60_000;
-const draft = { name: "Mail", password: "typed-and-not-saved" };
+const draft = { form: "mail", password: "typed-and-not-saved" };
+/** What the user goes on to type in another form. */
+const nextDraft = { form: "next", password: "typed-later" };
 
 let email: string;
 let page: EventTarget;
@@ -37,6 +39,13 @@ async function writingTab(browser = new Browser(server.url())) {
   const close = tab.followDraft(() => draft);
   return { browser, tab, close };
 }
+
+/** Ends the session of the browser on the server, which the next request finds out. */
+const endSession = (browser: Browser) =>
+  newClient(server.url(), { deviceId: browser.content.get("credhold.device") }).signIn({
+    email,
+    masterPassword,
+  });
 
 /** What the page of the vault finds when it appears, and takes. */
 function takenFrom(tab: VaultAccess) {
@@ -135,6 +144,21 @@ describe("unsaved changes and the session", () => {
     expect(tab.restored).toBeUndefined();
   });
 
+  it("are not promised after a sign-out in another tab that is noticed in two steps", async () => {
+    const { browser, tab } = await writingTab();
+    const other = browser.open();
+    // The storage has told of it, and the message is still on the way.
+    browser.content.delete(SESSION_KEY);
+    await tab.followStore();
+    expect(tab.getState()).toEqual({ status: "signed-out", hasDraft: true });
+
+    await other.signOut();
+
+    expect(tab.getState()).toEqual({ status: "signed-out" });
+    await tab.signIn({ email, masterPassword });
+    expect(tab.restored).toBeUndefined();
+  });
+
   it("are not shown to another account that signs in instead", async () => {
     const { browser, tab, close } = await writingTab();
     tab.lock();
@@ -154,8 +178,7 @@ describe("unsaved changes and the session", () => {
 
   it("come back after a sign-in if a save finds that the session has ended", async () => {
     const { browser, tab, close } = await writingTab();
-    const deviceId = browser.content.get("credhold.device");
-    await newClient(server.url(), { deviceId }).signIn({ email, masterPassword });
+    await endSession(browser);
 
     expect(await tab.saveRecord(noteOf("Note"))).toBeUndefined();
     close();
@@ -166,6 +189,22 @@ describe("unsaved changes and the session", () => {
     expect(browser.content.has(SESSION_KEY)).toBe(false);
     await tab.signIn({ email, masterPassword });
     expect(takenFrom(tab)).toEqual({ draft });
+  });
+
+  it("are those of the form that is open when the session ends, not of one closed before", async () => {
+    const { browser, tab, close } = await writingTab();
+    await endSession(browser);
+    const request = holdNext("/api/ciphers", "request");
+    const saving = tab.saveRecord(noteOf("Note"), undefined, { form: draft.form });
+    await request.reached;
+    close();
+    tab.followDraft(() => nextDraft);
+    request.release();
+    expect(await saving).toBeUndefined();
+
+    expect(tab.getState()).toMatchObject({ status: "signed-out", hasDraft: true });
+    await tab.signIn({ email, masterPassword });
+    expect(takenFrom(tab)).toEqual({ draft: nextDraft });
   });
 });
 
@@ -202,7 +241,7 @@ describe("a save", () => {
   it("does not leave a second copy to restore if the server has taken it at a lock", async () => {
     const { tab, close } = await writingTab();
     const answer = holdNext("/api/ciphers", "answer");
-    const saving = tab.saveRecord(noteOf("Note"));
+    const saving = tab.saveRecord(noteOf("Note"), undefined, { form: draft.form });
     await answer.reached;
 
     tab.lock();
@@ -215,5 +254,71 @@ describe("a save", () => {
     await tab.unlock(masterPassword);
     expect(tab.restored).toBeUndefined();
     expect(namesIn(tab)).toEqual(["Note"]);
+  });
+
+  it("leaves the unsaved changes of another form alone when its answer comes after a lock", async () => {
+    const { tab, close } = await writingTab();
+    const answer = holdNext("/api/ciphers", "answer");
+    const saving = tab.saveRecord(noteOf("Note"), undefined, { form: draft.form });
+    await answer.reached;
+    close();
+    tab.followDraft(() => nextDraft);
+
+    tab.lock();
+    answer.release();
+    await saving;
+
+    expect(tab.getState()).toEqual({ status: "locked", email, hasDraft: true });
+    await tab.unlock(masterPassword);
+    expect(takenFrom(tab)).toEqual({ draft: nextDraft });
+  });
+
+  it("that the server has taken is known after an unlock, before its answer and after", async () => {
+    const { tab } = await writingTab();
+    const answer = holdNext("/api/ciphers", "answer");
+    const saving = tab.saveRecord(noteOf("Note"), undefined, { form: draft.form });
+    await answer.reached;
+    tab.lock();
+    await tab.unlock(masterPassword);
+    const state = tab.getState();
+    const id = state.status === "unlocked" && state.vault.records[0]?.id;
+
+    expect(id).toEqual(expect.any(String));
+    expect(tab.createdFrom(draft.form)).toBe(id);
+    answer.release();
+    expect(await saving).toBeUndefined();
+
+    await tab.saveRecord(noteOf("Renamed"), undefined, { form: draft.form });
+    expect(namesIn(tab)).toEqual(["Renamed"]);
+    expect(tab.createdFrom(nextDraft.form)).toBeUndefined();
+  });
+
+  it("that the server takes only after the unlock appears in the vault", async () => {
+    const { tab } = await writingTab();
+    const request = holdNext("/api/ciphers", "request");
+    const saving = tab.saveRecord(noteOf("Note"), undefined, { form: draft.form });
+    await request.reached;
+    tab.lock();
+    await tab.unlock(masterPassword);
+    expect(namesIn(tab)).toEqual([]);
+
+    request.release();
+    await saving;
+
+    await vi.waitFor(() => expect(namesIn(tab)).toEqual(["Note"]));
+  });
+
+  it("is told from a change of another device also after a lock", async () => {
+    const { tab } = await writingTab();
+    const created = await tab.saveRecord(noteOf("First"));
+    if (!created || !("done" in created)) throw new Error("Not saved");
+    const { id = "", revisionDate = "" } = created.done;
+    const renamed = await tab.saveRecord({ ...created.done, name: "Renamed" }, created.done);
+    if (!renamed || !("done" in renamed)) throw new Error("Not saved");
+    tab.lock();
+    await tab.unlock(masterPassword);
+
+    expect(tab.isOwnChange(id, revisionDate, renamed.done.revisionDate ?? "")).toBe(true);
+    expect(tab.isOwnChange(id, "2026-01-01T00:00:00.000Z", revisionDate)).toBe(false);
   });
 });

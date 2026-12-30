@@ -38,6 +38,10 @@ export class Session {
     return this.#authorized((sessionToken) => this.#server.sync(sessionToken));
   }
 
+  readRecord(id: string): Promise<EncryptedRecord> {
+    return this.#authorized((sessionToken) => this.#server.readRecord(sessionToken, id));
+  }
+
   saveRecord(record: EncryptedRecord): Promise<EncryptedRecord> {
     return this.#authorized((sessionToken) => this.#server.saveRecord(sessionToken, record));
   }

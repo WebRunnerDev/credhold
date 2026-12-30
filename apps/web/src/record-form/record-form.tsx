@@ -8,6 +8,7 @@ import { useShownOutcome } from "../lib/shown-outcome";
 import { usePreferences, useText } from "../shell/preferences";
 import { useSequence } from "../vault/use-sequence";
 import { type FormValues, faultsOf, isShownInForm, type RecordDraft } from "./draft";
+import { nameOf } from "./draft-name";
 import type { OpenForm } from "./open-form";
 import { PasswordField } from "./password-field";
 import { AddressRows, CustomFieldRows } from "./row-fields";
@@ -19,11 +20,12 @@ const NAME_ID = "record-name";
 
 export interface RecordFormProps {
   form: OpenForm;
-  /** The record that is edited, as the vault has it. */
+  /** The record that is edited, as the vault has it now. */
   record: VaultRecord | undefined;
   folders: Folder[];
   /** Gets the draft at every change, before anything else can happen. */
   onChange: (draft: RecordDraft) => void;
+  onSaving: (isSaving: boolean) => void;
   onSaved: (record: VaultRecord) => void;
   onRefreshed: () => void;
   onCancel: () => void;
@@ -36,14 +38,14 @@ export function RecordForm(props: RecordFormProps) {
   const element = useRef<HTMLFormElement>(null);
   const [draft, setDraft] = useState(form.draft);
   const { save, openNewVersion, work, isRunning, outcome, failedAttempts } = useSaving(props);
-  const { type, id, values } = draft;
+  const { type, original, values } = draft;
   const isLogin = type === 1;
   const isBusy = work !== undefined;
   useSequence(element, false);
   useShownOutcome(element, failedAttempts, ALERT_ID);
 
   // A new record begins with its name. In one that is edited the user looks around first.
-  const isNew = !form.draft.id && !form.isRestored;
+  const isNew = !form.draft.original && !form.isRestored;
   useEffect(() => {
     if (isNew) document.getElementById(NAME_ID)?.focus({ preventScroll: true });
   }, [isNew]);
@@ -64,7 +66,7 @@ export function RecordForm(props: RecordFormProps) {
   const now = faultsOf(draft);
   const isNameWrong = outcome.faults.name && now.name;
   const wrongAddresses = now.addresses.filter((key) => outcome.faults.addresses.includes(key));
-  const kept = record ? keptIn(record, records) : [];
+  const kept = original ? keptIn(original, records) : [];
 
   return (
     <form ref={element} noValidate onSubmit={onSubmit} className="grid gap-zsd-xl">
@@ -73,7 +75,9 @@ export function RecordForm(props: RecordFormProps) {
         <SaveFailureAlert
           id={ALERT_ID}
           failure={outcome.failure}
-          isGone={Boolean(id) && (!record || outcome.failure === "record-gone")}
+          isNotOpened={outcome.isNotOpened ?? false}
+          isGone={outcome.isGone || (original !== undefined && !record)}
+          name={nameOf(draft, text)}
           isOpening={work === "opening"}
           onOpenNewVersion={openNewVersion}
         />
@@ -120,6 +124,7 @@ export function RecordForm(props: RecordFormProps) {
         <FolderField
           folders={folders}
           value={values.folderId}
+          isBusy={isBusy}
           onChange={(folderId) => change({ folderId })}
         />
         <TextAreaField
@@ -165,10 +170,11 @@ function keptIn({ login, fields = [] }: VaultRecord, text: Dictionary["records"]
 interface FolderFieldProps {
   folders: Folder[];
   value: string;
+  isBusy: boolean;
   onChange: (folderId: string) => void;
 }
 
-function FolderField({ folders, value, onChange }: FolderFieldProps) {
+function FolderField({ folders, value, isBusy, onChange }: FolderFieldProps) {
   const { records, recordForm: text } = useText();
   const { language } = usePreferences();
   const sorted = [...folders].sort((a, b) => a.name.localeCompare(b.name, language));
@@ -176,6 +182,7 @@ function FolderField({ folders, value, onChange }: FolderFieldProps) {
     <SelectField
       id="record-folder"
       label={records.folder}
+      disabled={isBusy}
       value={value}
       onChange={({ target }) => onChange(target.value)}
     >

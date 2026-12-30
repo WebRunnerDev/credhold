@@ -22,15 +22,19 @@ interface RecordViewProps {
   /** Leads back to the list where only one of the two is on the screen. */
   onBack: () => void;
   onEdit: () => void;
+  /** Whether an edit that the user has closed is still being saved. */
+  isSaving: boolean;
   /** Without motion, while the user runs through the list. */
   isStill: boolean;
 }
+
+const SAVING_ID = "record-still-saving";
 
 /** The name of a field, as in the rows above. */
 const TERM = "font-zsd-label-md text-muted-foreground text-zsd-label-md";
 
 /** One record. Give it a key: what is revealed in one must not stay revealed in the next. */
-export function RecordView({ record, onBack, onEdit, ...props }: RecordViewProps) {
+export function RecordView({ record, onBack, onEdit, isSaving, ...props }: RecordViewProps) {
   const { records: text, recordForm } = useText();
   const { isConfirmed, onConfirmed } = props;
   const isLocked = record.reprompt !== 0 && !isConfirmed;
@@ -49,12 +53,22 @@ export function RecordView({ record, onBack, onEdit, ...props }: RecordViewProps
             {record.name || text.unnamed}
           </h2>
           {isEditedHere(record.type) && !isLocked && (
-            <Button variant="secondary" onClick={onEdit}>
+            <Button
+              variant="secondary"
+              disabled={isSaving}
+              aria-describedby={isSaving ? SAVING_ID : undefined}
+              onClick={onEdit}
+            >
               <Icon of={Pencil} />
               {recordForm.edit}
             </Button>
           )}
         </div>
+        {isSaving && (
+          <p id={SAVING_ID} className="text-muted-foreground">
+            {recordForm.stillSaving}
+          </p>
+        )}
       </header>
       {isLocked ? (
         <ConfirmForm onConfirmed={onConfirmed} />

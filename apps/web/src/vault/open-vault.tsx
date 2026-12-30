@@ -1,10 +1,11 @@
 import type { VaultRecord } from "@credhold/crypto";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { Alert } from "../components/ui/alert";
 import { ConfirmDialog } from "../components/ui/confirm-dialog";
 import { cn } from "../lib/class-names";
-import { draftOf, type EditedType, newDraft } from "../record-form/draft";
-import { afterUnlock, type OpenForm } from "../record-form/open-form";
+import { draftOf, type EditedType, isChanged, newDraft } from "../record-form/draft";
+import { nameOf } from "../record-form/draft-name";
+import { afterUnlock, type OpenForm, savedFrom } from "../record-form/open-form";
 import { RecordEditor } from "../record-form/record-editor";
 import { useUnsaved } from "../record-form/use-unsaved";
 import { getAccess } from "../session/access";
@@ -23,6 +24,8 @@ import { VaultNavigation } from "./vault-navigation";
 interface OpenVaultProps {
   email: string;
   vault: Vault;
+  /** The records whose save is under way. */
+  savingIds: string[];
 }
 
 /**
@@ -30,13 +33,13 @@ interface OpenVaultProps {
  * of the records is their ids and what is in the form; the records themselves are in `vault`. All of
  * it goes away at a lock, and the unsaved changes are encrypted first.
  */
-export function OpenVault({ email, vault }: OpenVaultProps) {
+export function OpenVault({ email, vault, savingIds }: OpenVaultProps) {
   const { vault: text, records: recordsText, recordForm: formText } = useText();
   const { language } = usePreferences();
   const records = useMemo(() => listRecords(vault.records, language), [vault, language]);
   // Only after an unlock, and not each time that the user comes back from another page.
   const [isOpening] = useState(() => getAccess().isOpening);
-  const [start] = useState(() => afterUnlock(getAccess().restored, records));
+  const [start] = useState(() => afterUnlock(getAccess().restored, records, getAccess()));
   const opening = (delay: string) => isOpening && cn("animate-unlock", delay);
 
   const [query, setQuery] = useState("");
@@ -48,7 +51,12 @@ export function OpenVault({ email, vault }: OpenVaultProps) {
     start.isLost ? "lost" : undefined,
   );
   const [saved, setSaved] = useState<SavedRecord & { isNew: boolean }>();
-  const { form, open, close, write, leave, isAsking, settle } = useUnsaved(start.form);
+  /** The save whose motion in the list is still to come. It runs once. */
+  const [unseen, setUnseen] = useState<SavedRecord>();
+  const forgetUnseen = useCallback(() => setUnseen(undefined), []);
+  const list = useRef<HTMLElement>(null);
+  const unsaved = useUnsaved(start.form);
+  const { form, getDraft, open, close, write, leave, asked, settle, isSaving, setSaving } = unsaved;
   const { recordPane, isRecordOpen, showRecord, showList } = usePanes({
     isRecordFirst: start.form !== undefined,
     onList: close,
@@ -67,7 +75,7 @@ export function OpenVault({ email, vault }: OpenVaultProps) {
   // A record that the search has left out is not open either: its password would be the wrong one.
   // The form is another matter: it stays until the user leaves it.
   const record = selection && shown.find(({ id }) => id === selection.id);
-  const editedId = form?.draft.id;
+  const editedId = form?.draft.original?.id;
   const edited = editedId ? records.find(({ id }) => id === editedId) : undefined;
   const isFilled = form !== undefined || record !== undefined;
 
@@ -77,12 +85,14 @@ export function OpenVault({ email, vault }: OpenVaultProps) {
     (id: string) =>
       leave(() => {
         setSelection({ id, isHeld: false });
+        forgetUnseen();
         showRecord();
       }),
-    [leave, showRecord],
+    [leave, showRecord, forgetUnseen],
   );
   const openForm = (next: OpenForm) => {
     setNotice(undefined);
+    forgetUnseen();
     open(next);
     showRecord();
   };
@@ -106,14 +116,26 @@ export function OpenVault({ email, vault }: OpenVaultProps) {
   const onSaved = (next: VaultRecord) => {
     replaceForm(next);
     const isNew = !editedId;
-    setSaved((before) => ({ id: next.id ?? "", isNew, run: (before?.run ?? 0) + 1 }));
+    const now = { id: next.id ?? "", isNew, run: (saved?.run ?? 0) + 1 };
+    setSaved(now);
+    // Of an edit on a narrow window the list shows nothing, now or when the user goes back to it.
+    if (isNew || list.current?.getClientRects().length) setUnseen(now);
     if (isNew) showList();
   };
+  // A save that a lock has cut off from its form may get its answer after the unlock.
+  const onLateAnswer = useEffectEvent((current: VaultRecord[]) => {
+    const draft = getDraft();
+    if (!form?.isRestored || isSaving || !draft || !isChanged(draft)) return;
+    const next = savedFrom(draft, current, getAccess());
+    if (next) onSaved(next);
+  });
+  useEffect(() => onLateAnswer(records), [records]);
   /** The vault has been read anew, and `vault` here is still the one before. */
   const onRefreshed = () => {
     const state = getAccess().getState();
     const current = state.status === "unlocked" ? listRecords(state.vault.records, language) : [];
-    const next = current.find(({ id }) => id === editedId);
+    const id = editedId ?? (form && getAccess().createdFrom(form.draft.form));
+    const next = current.find((one) => one.id === id);
     if (next) return replaceForm(next);
     close();
     setSelection(undefined);
@@ -121,6 +143,9 @@ export function OpenVault({ email, vault }: OpenVaultProps) {
     if (isRecordOpen) showList();
     else focusRecord();
   };
+
+  // The answer to a save may come while the user reads the question.
+  const question = isSaving ? formText.unsaved.whileSaving : formText.unsaved;
 
   const lastFocus = useRef<HTMLElement>(null);
   /** After the question: to the form, or to wherever the answer has led. */
@@ -146,17 +171,23 @@ export function OpenVault({ email, vault }: OpenVaultProps) {
       <main id={MAIN_ID} tabIndex={-1} className="flex min-h-0 min-w-0 flex-1 outline-none">
         <Page title={text.allRecords} headline={null} className="flex min-h-0 min-w-0 flex-1">
           <RecordList
+            ref={list}
             count={records.length}
             shown={shown}
             hasOthers={vault.records.length > records.length}
             unreadableCount={vault.unreadableRecordIds.length}
             query={query}
-            onQuery={setQuery}
+            onQuery={(next) => {
+              forgetUnseen();
+              setQuery(next);
+            }}
             selection={form && !editedId ? undefined : selection}
             onSelect={select}
             onOpen={openRecord}
             onCreate={create}
             saved={saved}
+            unseen={unseen}
+            onSeen={forgetUnseen}
             notice={notice && <Notice of={notice} />}
             className={cn(
               "w-full border-border zsd-md:w-(--zsd-x-zsd-layout-list-width) zsd-md:shrink-0 zsd-md:border-r",
@@ -190,6 +221,7 @@ export function OpenVault({ email, vault }: OpenVaultProps) {
                   focusRecord();
                 }}
                 onChange={write}
+                onSaving={setSaving}
                 onSaved={onSaved}
                 onRefreshed={onRefreshed}
                 onCancel={cancel}
@@ -211,6 +243,7 @@ export function OpenVault({ email, vault }: OpenVaultProps) {
                   openForm({ draft: draftOf(record) });
                   focusRecord();
                 }}
+                isSaving={savingIds.includes(record.id ?? "")}
                 isStill={selection.isHeld}
               />
             ) : (
@@ -227,12 +260,12 @@ export function OpenVault({ email, vault }: OpenVaultProps) {
           <span key={saved.run}>{saved.isNew ? formText.created : formText.saved}</span>
         )}
       </p>
-      {isAsking && (
+      {asked && (
         <ConfirmDialog
-          title={formText.unsaved.title}
-          about={formText.unsaved.about}
+          title={question.title}
+          about={question.about(nameOf(asked, formText))}
           stay={formText.unsaved.stay}
-          go={formText.unsaved.leave}
+          go={question.leave}
           onStay={() => settle(false)}
           onGo={() => settle(true)}
           onClosed={focusAfterQuestion}

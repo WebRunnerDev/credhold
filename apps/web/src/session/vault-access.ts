@@ -1,32 +1,12 @@
 import type { GeneratedPassword, PasswordOptions, VaultRecord } from "@credhold/crypto";
 import { VaultClientError } from "../vault-client/errors";
 import type { Credentials, Vault, VaultClient } from "../vault-client/vault-client";
+import type { AccessState, Outcome } from "./access-state";
 import type { BrowserStore } from "./browser-store";
-import { DraftKeeper, type Restored } from "./draft-keeper";
-import { type Failure, failureOf, type SaveFailure, saveFailureOf } from "./failure";
+import { DraftKeeper, type Restored, type UnsavedDraft } from "./draft-keeper";
+import { type Failure, failureOf } from "./failure";
 import { watchIdle } from "./idle";
-
-export type AccessState =
-  | {
-      status: "signed-out";
-      /** Whose session has ended, so that they need not enter it again. */
-      email?: string;
-      notice?: "session-ended" | "server-not-told";
-      /** Whether unsaved changes come back when the same account opens the vault. */
-      hasDraft?: true;
-    }
-  | {
-      status: "locked";
-      email: string;
-      notice?: "idle";
-      /** Of a sign-in that began a session and could not open the vault. */
-      failure?: Failure;
-      hasDraft?: true;
-    }
-  | { status: "unlocked"; email: string; vault: Vault };
-
-/** Nothing if a lock or the end of the session has made it pointless: then the state tells why. */
-type Outcome<T> = { done: T } | { failure: SaveFailure } | undefined;
+import { VaultWork } from "./vault-work";
 
 /** What reaches the other tabs of this browser, and not the tab that sent it. */
 type Tabs = Pick<BroadcastChannel, "postMessage" | "addEventListener">;
@@ -65,6 +45,15 @@ export class VaultAccess {
   /** The attempts that have reached the client, which may be saving a session. */
   #attempts = 0;
   #stopWatching = () => {};
+  readonly #work = new VaultWork({
+    getState: () => this.#state,
+    show: (state) => this.#show(state),
+    load: () => this.#load(),
+    getPeriod: () => this.#period,
+    onLateSave: (form, period) => this.#afterLateSave(form, period),
+  });
+  /** Whether the server took a record while the vault was being opened, perhaps without it. */
+  #isBehind = false;
 
   /** Whether the encryption is there, so that an attempt begins at once. */
   isReady = false;
@@ -84,7 +73,7 @@ export class VaultAccess {
     this.#tabs.addEventListener("message", ({ data }) => {
       if (data === LOCK) this.#lockHere();
       if (data === SIGN_OUT) {
-        this.#drafts.drop();
+        this.#dropDraft();
         // The store may not show it yet. This does not wait for it.
         this.#stopAttempts();
         void this.followStore();
@@ -152,35 +141,22 @@ export class VaultAccess {
     return isStopped() ? "stopped" : (failure ?? "confirmed");
   }
 
-  /**
-   * Saves a new record, or an edited one in place of the original, and puts it into the vault that the
-   * page shows. See `VaultClient.saveRecord`.
-   */
-  async saveRecord(record: VaultRecord, original?: VaultRecord): Promise<Outcome<VaultRecord>> {
-    return this.#work(async (client, isStopped) => {
-      const saved = await client.saveRecord(record, original);
-      if (isStopped() && this.#state.status !== "unlocked") {
-        // The server has it, and the draft that the lock has kept would make a second one.
-        this.#drafts.drop();
-        if (this.#state.status === "locked") this.#change({ ...this.#state, hasDraft: undefined });
-      }
-      if (!saved || isStopped() || this.#state.status !== "unlocked") return undefined;
-      const { vault } = this.#state;
-      const others = vault.records.filter(({ id }) => id !== saved.id);
-      this.#show({ ...this.#state, vault: { ...vault, records: [...others, saved] } });
-      return saved;
-    });
+  /** See `VaultWork`. */
+  saveRecord(...args: Parameters<VaultWork["saveRecord"]>): Promise<Outcome<VaultRecord>> {
+    return this.#work.saveRecord(...args);
   }
 
   /** Reads the vault from the server anew. */
-  async refresh(): Promise<Outcome<Vault>> {
-    return this.#work(async (client, isStopped) => {
-      const vault = await client.sync();
-      if (isStopped() || this.#state.status !== "unlocked") return undefined;
-      this.#show({ ...this.#state, vault });
-      return vault;
-    });
+  refresh(): Promise<Outcome<Vault>> {
+    return this.#work.refresh();
   }
+
+  /** The id of the record that this form has created, if the server is known to have it. */
+  createdFrom = (form: string) => this.#client?.createdFrom(form);
+
+  /** Whether all that has happened to a record between two revisions are saves of this tab. */
+  isOwnChange = (id: string, from: string, to: string) =>
+    this.#client?.isOwnChange(id, from, to) ?? false;
 
   async generatePassword(options: PasswordOptions): Promise<GeneratedPassword> {
     return (await this.#load()).generatePassword(options);
@@ -190,7 +166,7 @@ export class VaultAccess {
    * Has the unsaved changes of a form outlive a lock. The source gives them as they are now, or
    * nothing. Returns what stops it.
    */
-  followDraft(source: () => object | undefined): () => void {
+  followDraft(source: () => UnsavedDraft | undefined): () => void {
     return this.#drafts.follow(source);
   }
 
@@ -260,7 +236,7 @@ export class VaultAccess {
 
   #savedState(): AccessState {
     const saved = this.#store.read();
-    const hasDraft = this.#drafts.isKept || undefined;
+    const hasDraft = this.#hasDraft;
     return saved
       ? { status: "locked", email: saved.email, hasDraft }
       : { status: "signed-out", hasDraft };
@@ -281,15 +257,36 @@ export class VaultAccess {
   /** Encrypts the unsaved changes while the keys are still there. Goes before every lock. */
   #keepDraft() {
     if (this.#state.status !== "unlocked") return;
-    this.#drafts.keep(this.#drafts.sealed(this.#client, this.#state.email));
+    this.#drafts.keep(this.#client, this.#state.email, this.#period);
+  }
+
+  get #hasDraft() {
+    return this.#drafts.isKept || undefined;
+  }
+
+  /** Also takes back the promise that they come back. */
+  #dropDraft() {
+    this.#drafts.drop();
+    if (this.#state.status === "unlocked" || !this.#state.hasDraft) return;
+    this.#show({ ...this.#state, hasDraft: undefined });
   }
 
   #lockHere(notice?: "idle") {
     if (this.#state.status === "unlocked") {
       this.#keepDraft();
-      const hasDraft = this.#drafts.isKept || undefined;
-      this.#change({ status: "locked", email: this.#state.email, notice, hasDraft });
+      const { email } = this.#state;
+      this.#change({ status: "locked", email, notice, hasDraft: this.#hasDraft });
     }
+    this.#stopAttempts();
+  }
+
+  /** The server has ended the session. The client calls it while it still has the keys. */
+  #endHere() {
+    if (this.#state.status !== "unlocked") return;
+    this.#keepDraft();
+    const { email } = this.#state;
+    const hasDraft = this.#hasDraft;
+    this.#change({ status: "signed-out", email, notice: "session-ended", hasDraft });
     this.#stopAttempts();
   }
 
@@ -302,6 +299,7 @@ export class VaultAccess {
     this.#loading ??= this.#loadClient().then(
       (client) => {
         this.#client = client;
+        client.onSessionEnd = () => this.#endHere();
         return client;
       },
       (error) => {
@@ -312,28 +310,12 @@ export class VaultAccess {
     return this.#loading;
   }
 
-  /** Does what needs the server while the vault is open. */
-  async #work<T>(
-    work: (client: VaultClient, isStopped: () => boolean) => Promise<T | undefined>,
-  ): Promise<Outcome<T>> {
-    if (this.#state.status !== "unlocked") return undefined;
-    const { email } = this.#state;
-    const period = this.#period;
-    const isStopped = () => this.#period !== period;
-    // If the session turns out to be over, the keys are gone by the time that this is known.
-    const draft = this.#drafts.sealed(this.#client, email);
-    try {
-      const done = await work(await this.#load(), isStopped);
-      return done && { done };
-    } catch (error) {
-      if (isStopped()) return undefined;
-      if (!isCode(error, "signed-out")) return { failure: saveFailureOf(error) };
-      this.#drafts.keep(draft);
-      const hasDraft = this.#drafts.isKept || undefined;
-      this.#change({ status: "signed-out", email, notice: "session-ended", hasDraft });
-      this.#stopAttempts();
-      return undefined;
-    }
+  /** The server has a record whose save a lock has cut off from its form. */
+  #afterLateSave(form: string | undefined, period: object) {
+    // The draft that this lock has kept would make a second one. That of another form is not in it.
+    if (this.#drafts.isFrom(form, period)) this.#dropDraft();
+    if (this.#state.status === "unlocked") void this.refresh();
+    else this.#isBehind = this.#attempts > 0;
   }
 
   async #attempt(
@@ -343,6 +325,7 @@ export class VaultAccess {
     // Before anything is awaited, so that whatever happens from now on counts as later.
     const period = {};
     this.#period = period;
+    this.#isBehind = false;
     const isStopped = () => this.#period !== period;
     try {
       await this.prepare();
@@ -361,7 +344,9 @@ export class VaultAccess {
       if (!vault || isStopped()) return undefined;
       this.#drafts.restore(client, vault.email);
       this.isOpening = true;
-      this.#change({ status: "unlocked", email: vault.email, vault });
+      const savingIds = this.#work.savingIds;
+      this.#change({ status: "unlocked", email: vault.email, vault, savingIds });
+      if (this.#isBehind) void this.refresh();
       return undefined;
     } catch (error) {
       return isStopped() ? undefined : this.#explain(error);
@@ -375,8 +360,8 @@ export class VaultAccess {
     const { status, email } = this.#state;
     if (isCode(error, "signed-out")) {
       if (status === "locked") {
-        const hasDraft = this.#drafts.isKept || undefined;
-        this.#change({ status: "signed-out", email, notice: "session-ended", hasDraft });
+        const notice = "session-ended";
+        this.#change({ status: "signed-out", email, notice, hasDraft: this.#hasDraft });
       }
       return undefined;
     }

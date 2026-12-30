@@ -11,14 +11,31 @@ export interface OpenForm {
   isRestored?: boolean;
 }
 
-/** Why the draft cannot go over the record that the vault has now. It is not even sent then. */
-export function conflictOf(
-  { id, revisionDate }: RecordDraft,
+/** What is known of the saves of this tab. */
+interface Saves {
+  /** The id of the record that a form has created. */
+  createdFrom: (form: string) => string | undefined;
+  /** Whether all that has happened to a record between two revisions are saves of this tab. */
+  isOwnChange: (id: string, from: string, to: string) => boolean;
+}
+
+/** The record that has all of the draft in it: the draft has been saved, here or elsewhere. */
+export function savedFrom(draft: RecordDraft, records: VaultRecord[], saves: Saves) {
+  const savedId = draft.original?.id ?? saves.createdFrom(draft.form);
+  const record = savedId ? records.find(({ id }) => id === savedId) : undefined;
+  return record && isInRecord(draft, record) ? record : undefined;
+}
+
+/** Why the draft cannot go over the record that the vault has now, as far as it is known. */
+function conflictOf(
+  original: VaultRecord,
   record: VaultRecord | undefined,
+  saves: Saves,
 ): SaveFailure | undefined {
-  if (!id) return undefined;
   if (!record) return "record-gone";
-  return record.revisionDate === revisionDate ? undefined : "out-of-date";
+  const { id = "", revisionDate: from = "" } = original;
+  const { revisionDate: to = "" } = record;
+  return from === to || saves.isOwnChange(id, from, to) ? undefined : "out-of-date";
 }
 
 interface AfterUnlock {
@@ -30,14 +47,20 @@ interface AfterUnlock {
 }
 
 /** What to do with the unsaved changes from before a lock. */
-export function afterUnlock(restored: Restored | undefined, records: VaultRecord[]): AfterUnlock {
+export function afterUnlock(
+  restored: Restored | undefined,
+  records: VaultRecord[],
+  saves: Saves,
+): AfterUnlock {
   if (!restored) return {};
   // Only this page writes drafts, and what is encrypted with the user key has not been touched.
   const draft = restored.draft as RecordDraft | undefined;
   if (!draft) return { isLost: true };
-  const record = draft.id ? records.find(({ id }) => id === draft.id) : undefined;
   // A save whose answer the lock has cut off, or the same edit on another device.
-  if (record && isInRecord(draft, record)) return { selectedId: record.id };
-  const failure = conflictOf(draft, record);
+  const saved = savedFrom(draft, records, saves);
+  if (saved) return { selectedId: saved.id };
+  const { original } = draft;
+  const record = original && records.find(({ id }) => id === original.id);
+  const failure = original && conflictOf(original, record, saves);
   return { form: { draft, failure, isRestored: true }, selectedId: record?.id };
 }

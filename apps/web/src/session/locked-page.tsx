@@ -2,8 +2,8 @@ import { Button } from "../components/ui/button";
 import { useText } from "../shell/preferences";
 import { getAccess } from "./access";
 import { AccessPage } from "./access-page";
+import type { AccessState } from "./access-state";
 import { UnlockForm } from "./unlock-form";
-import type { AccessState } from "./vault-access";
 
 type LockedPageProps = Omit<Extract<AccessState, { status: "locked" }>, "status">;
 

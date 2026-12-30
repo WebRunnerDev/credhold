@@ -54,6 +54,11 @@ async function twoClients(email: string, password: string) {
     addFolder: async (name: string) =>
       call("POST", "/api/folders", token, await account.encryptFolder({ name })),
     remove: (id: unknown) => call("DELETE", `/api/ciphers/${id}`, token),
+    trash: (id: unknown) => call("PUT", `/api/ciphers/${id}/delete`, token),
+    move: (id: unknown, folderId: unknown) =>
+      call("PUT", "/api/ciphers/move", token, { ids: [id], folderId }),
+    prefer: (id: unknown, preferences: { folderId: unknown; favorite: boolean }) =>
+      call("PUT", `/api/ciphers/${id}/partial`, token, preferences),
   };
   return { client, official };
 }
@@ -68,8 +73,22 @@ async function newAccount() {
 /** What the form sends when the user opens the record and changes this. */
 const edit = (record: VaultRecord, change: Partial<FormValues>) => {
   const draft = draftOf(record);
-  return applyDraft({ ...draft, values: { ...draft.values, ...change } }, record);
+  return applyDraft({ ...draft, values: { ...draft.values, ...change } });
 };
+
+/** The server takes the next save, and the answer does not arrive. */
+function loseNextAnswer() {
+  const send = globalThis.fetch;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    const response = await send(url, init);
+    if (init?.method !== "PUT" && init?.method !== "POST") return response;
+    vi.stubGlobal("fetch", send);
+    throw new TypeError("Failed to fetch");
+  });
+}
+
+/** The server lets an edit through that is less than two seconds behind. */
+const outlastTolerance = () => new Promise((resolve) => setTimeout(resolve, 2100));
 
 const only = <T>(items: T[]): T => {
   expect(items).toHaveLength(1);
@@ -128,6 +147,25 @@ describe("an edit in the form", () => {
     expect(await official.raw(id)).toMatchObject({ ...newer, folderId: folder.id });
     expect(saved).toEqual(after);
     expect(only((await client.sync()).records)).toEqual(after);
+  });
+
+  it("leaves the folder and the favorite mark that the record has got meanwhile", async () => {
+    const { client, official } = await newAccount();
+    const [work, home] = [await official.addFolder("Work"), await official.addFolder("Home")];
+    const { id } = await official.save({ ...login, favorite: false });
+    const record = only((await client.sync()).records);
+    await official.move(id, work.id);
+    await official.prefer(id, { folderId: work.id, favorite: true });
+
+    const saved = await client.saveRecord(edit(record, { password: "hunter3" }), record);
+
+    const expected = { folderId: work.id, favorite: true, login: { password: "hunter3" } };
+    expect(saved).toMatchObject(expected);
+    expect(await official.read(id)).toMatchObject(expected);
+    if (!saved) throw new Error("Not saved");
+    await official.prefer(id, { folderId: null, favorite: false });
+    await client.saveRecord(edit(saved, { folderId: home.id }), saved);
+    expect(await official.read(id)).toMatchObject({ folderId: home.id, favorite: false });
   });
 
   it("puts a replaced password into the history, as an official client does", async () => {
@@ -215,8 +253,7 @@ describe("a save that is refused", () => {
     const { client, official } = await newAccount();
     const { id } = await official.save(login);
     const record = only((await client.sync()).records);
-    // The server lets an edit through that is less than two seconds behind.
-    await new Promise((resolve) => setTimeout(resolve, 2100));
+    await outlastTolerance();
     await official.edit(id, { notes: "from the phone" });
 
     await expect(
@@ -231,6 +268,18 @@ describe("a save that is refused", () => {
     const { id } = await official.save(login);
     const record = only((await client.sync()).records);
     await official.remove(id);
+
+    await expect(client.saveRecord(edit(record, { note: "x" }), record)).rejects.toMatchObject({
+      code: "record-gone",
+    });
+  });
+
+  it("because the record is in the trash says that it is not there any more", async () => {
+    const { client, official } = await newAccount();
+    const { id } = await official.save(login);
+    const record = only((await client.sync()).records);
+    await outlastTolerance();
+    await official.trash(id);
 
     await expect(client.saveRecord(edit(record, { note: "x" }), record)).rejects.toMatchObject({
       code: "record-gone",
@@ -268,4 +317,65 @@ describe("a save that is refused", () => {
     await expect(client.saveRecord(record)).rejects.toMatchObject({ code: "locked" });
     expect((await client.unlock(masterPassword)).records).toHaveLength(1);
   });
+});
+
+describe("a save whose answer was lost", () => {
+  it("is no change of another device, also when more was typed since", async () => {
+    const { client, official } = await newAccount();
+    const { id } = await official.save(login);
+    const record = only((await client.sync()).records);
+    await outlastTolerance();
+    for (const password of ["hunter3", "hunter4"]) {
+      loseNextAnswer();
+      await expect(client.saveRecord(edit(record, { password }), record)).rejects.toMatchObject({
+        code: "network",
+      });
+      expect((await official.read(id)).login?.password).toBe(password);
+      await outlastTolerance();
+    }
+
+    await client.saveRecord(edit(record, { password: "hunter5" }), record);
+
+    const after = await official.read(id);
+    expect(after.login?.password).toBe("hunter5");
+    expect(after.passwordHistory?.map(({ password }) => password)).toEqual([
+      ...["hunter4", "hunter3", "hunter2", "hunter1"],
+    ]);
+    await outlastTolerance();
+    await official.edit(id, { notes: "from the phone" });
+    await expect(
+      client.saveRecord(edit(record, { password: "hunter6" }), record),
+    ).rejects.toMatchObject({ code: "out-of-date" });
+  });
+
+  it("makes no second record when the user saves again", async () => {
+    const { client } = await newAccount();
+    const draft = newDraft(2);
+    const save = (name: string) => {
+      const record = applyDraft({ ...draft, values: { ...draft.values, name } });
+      return client.saveRecord(record, undefined, { form: "1" });
+    };
+    loseNextAnswer();
+    await expect(save("Note")).rejects.toMatchObject({ code: "network" });
+
+    const saved = await save("Renamed note");
+
+    expect(saved?.name).toBe("Renamed note");
+    expect(only((await client.sync()).records)).toEqual(saved);
+  });
+});
+
+it("counts as saved if the server has what the form would save", async () => {
+  const { client, official } = await newAccount();
+  const { id } = await official.save(login);
+  const record = only((await client.sync()).records);
+  await outlastTolerance();
+  await official.edit(id, { notes: "the same" });
+  const before = await official.read(id);
+  const isIn = ({ notes }: VaultRecord) => notes === "the same";
+
+  const edited = edit(record, { note: "the same" });
+
+  expect(await client.saveRecord(edited, record, { isIn })).toEqual(before);
+  expect(await official.read(id)).toEqual(before);
 });

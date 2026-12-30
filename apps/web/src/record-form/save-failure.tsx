@@ -6,38 +6,46 @@ import { useText } from "../shell/preferences";
 
 interface SaveFailureAlertProps {
   id: string;
-  failure: SaveFailure | "not-opened";
+  failure: SaveFailure;
+  /** Whether it was the new version that did not load, and not the save that failed. */
+  isNotOpened: boolean;
   /** Whether the edited record is not there any more. */
   isGone: boolean;
+  /** What a question calls the record. */
+  name: string;
   isOpening: boolean;
   onOpenNewVersion: () => void;
 }
 
 /** Why the record was not saved. A newer version is opened only after a warning. */
 export function SaveFailureAlert(props: SaveFailureAlertProps) {
-  const { id, failure, isGone, isOpening, onOpenNewVersion } = props;
+  const { id, failure, isNotOpened, isGone, name, isOpening, onOpenNewVersion } = props;
   const { recordForm: text } = useText();
   const { newVersion, unsaved } = text;
   const [isAsking, setAsking] = useState(false);
-  const isConflict =
-    failure === "out-of-date" || failure === "record-gone" || failure === "not-opened";
+  const isConflict = failure === "out-of-date" || failure === "record-gone" || isNotOpened;
+  const reason = text.failures[failure];
   const label = isGone ? newVersion.refreshList : newVersion.open;
   return (
     <>
       <FailureAlert
         id={id}
-        text={failure === "not-opened" ? newVersion.failed : text.failures[failure]}
+        text={isNotOpened ? { ...reason, what: newVersion.failed } : reason}
         retry={!isConflict && failure !== "record-too-large" && text.saveAgain}
         action={
           isConflict
-            ? { label: isOpening ? newVersion.opening : label, onClick: () => setAsking(true) }
+            ? {
+                label: isOpening ? newVersion.opening : label,
+                isBusy: isOpening,
+                onClick: () => setAsking(true),
+              }
             : undefined
         }
       />
       {isAsking && (
         <ConfirmDialog
           title={isGone ? newVersion.titleGone : newVersion.title}
-          about={newVersion.about}
+          about={newVersion.about(name)}
           stay={unsaved.stay}
           go={isGone ? newVersion.confirmGone : newVersion.confirm}
           onStay={() => setAsking(false)}

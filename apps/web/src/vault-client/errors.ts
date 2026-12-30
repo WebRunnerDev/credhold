@@ -47,3 +47,5 @@ export class VaultClientError extends Error {
     super(message, options);
   }
 }
+
+export const locked = () => new VaultClientError("locked", "The vault is locked");

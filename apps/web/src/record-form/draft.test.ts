@@ -34,12 +34,12 @@ const login: VaultRecord = {
 /** The record after these values were entered in its form. */
 function edit(record: VaultRecord, change: (values: FormValues) => Partial<FormValues>) {
   const draft = draftOf(record);
-  return applyDraft({ ...draft, values: { ...draft.values, ...change(draft.values) } }, record);
+  return applyDraft({ ...draft, values: { ...draft.values, ...change(draft.values) } });
 }
 
 describe("an edited record", () => {
   it("is the same as before if nothing was changed", () => {
-    expect(applyDraft(draftOf(login), login)).toEqual(login);
+    expect(applyDraft(draftOf(login))).toEqual(login);
   });
 
   it("keeps all that the form does not show", () => {
@@ -102,14 +102,6 @@ describe("an edited record", () => {
     expect(others).toHaveLength(6);
     for (const type of others) expect(() => draftOf({ ...login, type })).toThrow("not edited here");
   });
-
-  it("keeps the folder it was moved to meanwhile, unless the form has another", () => {
-    const moved = { ...login, folderId: "home", favorite: false };
-    expect(applyDraft(draftOf(login), moved)).toMatchObject({ folderId: "home", favorite: false });
-    const draft = draftOf(login);
-    draft.values = { ...draft.values, folderId: "" };
-    expect(applyDraft(draft, moved).folderId).toBeUndefined();
-  });
 });
 
 describe("a new record", () => {
@@ -145,18 +137,20 @@ describe("the form", () => {
     expect(changed((all) => ({ fields: shown(all) }))).toBe(true);
   });
 
-  it("wants a name, and an address that can be one, but leaves the old ones alone", () => {
+  it("wants a name, and no spaces in an address, but leaves the old ones alone", () => {
     const faults = (record: VaultRecord, change: Partial<FormValues>) => {
       const draft = draftOf(record);
       return faultsOf({ ...draft, values: { ...draft.values, ...change } });
     };
-    const odd = { ...login, login: { uris: [{ uri: "localhost" }, { uri: "a b", match: 4 }] } };
+    const odd = { ...login, login: { uris: [{ uri: "my router" }, { uri: "a b", match: 4 }] } };
 
     expect(faults(login, { name: "  " })).toEqual({ name: true, addresses: [] });
     expect(faults(odd, {})).toEqual({ name: false, addresses: [] });
     const uris = [
-      "localhost",
+      "my router",
       "https://a b",
+      "localhost",
+      "nas/admin",
       " https://a.example ",
       "androidapp://a",
       "a.example",

@@ -58,7 +58,7 @@ export function DialogDescription({
   return (
     <DialogPrimitive.Description
       data-slot="dialog-description"
-      className={cn("text-muted-foreground", className)}
+      className={cn("wrap-anywhere text-muted-foreground", className)}
       {...props}
     />
   );

@@ -1,9 +1,10 @@
 import { createClientOnlyFn } from "@tanstack/react-start";
 import { useSyncExternalStore } from "react";
 import { VaultClientError } from "../vault-client/errors";
+import type { AccessState } from "./access-state";
 import { describeBrowser } from "./browser-name";
 import { BrowserStore, SESSION_KEY } from "./browser-store";
-import { type AccessState, VaultAccess } from "./vault-access";
+import { VaultAccess } from "./vault-access";
 
 const loadClient = createClientOnlyFn(async (store: BrowserStore) => {
   const { VaultClient } = await import("../vault-client/vault-client").catch((cause) => {
