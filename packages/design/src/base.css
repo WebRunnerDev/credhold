@@ -9,6 +9,8 @@
     var(--zsd-x-zsd-motion-easing-plate) backwards;
   --animate-plate-result: plate 400ms var(--zsd-x-zsd-motion-easing-plate);
   --animate-uncover-result: uncover 400ms var(--zsd-x-zsd-motion-easing-plate) backwards;
+  --animate-unlock: unlock var(--zsd-x-zsd-motion-duration-slow)
+    var(--zsd-x-zsd-motion-easing-standard) backwards;
 
   @keyframes open-from-center {
     from {
@@ -41,6 +43,16 @@
     }
     to {
       clip-path: inset(-20% -5% -20% 0);
+    }
+  }
+
+  /* The parts of the vault open downwards after a sign-in or an unlock. */
+  @keyframes unlock {
+    from {
+      clip-path: inset(0 0 100% 0);
+    }
+    to {
+      clip-path: inset(0);
     }
   }
 

@@ -25,6 +25,11 @@ type AccessRule =
    */
   | "own folder"
   /**
+   * Needs a session, and has the id of a device in the path. Another user's device gets the same
+   * answer as one that does not exist: test/devices.test.ts.
+   */
+  | "own device"
+  /**
    * Needs a session, and has the whole vault in the body, records and folders with their ids. One of
    * another user refuses the request, as in the lists above. Every one of the user's own must be there.
    */
@@ -53,6 +58,7 @@ export const ACCESS_RULES: Record<string, AccessRule> = {
   "GET /api/sync": "signed in",
   "GET /api/settings/domains": "signed in",
   "GET /api/devices": "signed in",
+  "DELETE /api/devices/:id": "own device",
   "GET /api/accounts/profile": "signed in",
   "PUT /api/accounts/profile": "signed in",
   "POST /api/accounts/profile": "signed in",

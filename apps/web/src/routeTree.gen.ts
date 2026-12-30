@@ -13,6 +13,8 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as DesignRouteImport } from './routes/design'
 import { Route as LicensesRouteImport } from './routes/licenses'
 import { Route as RegisterRouteImport } from './routes/register'
+import { Route as SignInRouteImport } from './routes/sign-in'
+import { Route as VaultRouteImport } from './routes/vault'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -34,18 +36,32 @@ const RegisterRoute = RegisterRouteImport.update({
   path: '/register',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SignInRoute = SignInRouteImport.update({
+  id: '/sign-in',
+  path: '/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VaultRoute = VaultRouteImport.update({
+  id: '/vault',
+  path: '/vault',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/design': typeof DesignRoute
   '/licenses': typeof LicensesRoute
   '/register': typeof RegisterRoute
+  '/sign-in': typeof SignInRoute
+  '/vault': typeof VaultRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/design': typeof DesignRoute
   '/licenses': typeof LicensesRoute
   '/register': typeof RegisterRoute
+  '/sign-in': typeof SignInRoute
+  '/vault': typeof VaultRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -53,13 +69,22 @@ export interface FileRoutesById {
   '/design': typeof DesignRoute
   '/licenses': typeof LicensesRoute
   '/register': typeof RegisterRoute
+  '/sign-in': typeof SignInRoute
+  '/vault': typeof VaultRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/design' | '/licenses' | '/register'
+  fullPaths: '/' | '/design' | '/licenses' | '/register' | '/sign-in' | '/vault'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/design' | '/licenses' | '/register'
-  id: '__root__' | '/' | '/design' | '/licenses' | '/register'
+  to: '/' | '/design' | '/licenses' | '/register' | '/sign-in' | '/vault'
+  id:
+    | '__root__'
+    | '/'
+    | '/design'
+    | '/licenses'
+    | '/register'
+    | '/sign-in'
+    | '/vault'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -67,6 +92,8 @@ export interface RootRouteChildren {
   DesignRoute: typeof DesignRoute
   LicensesRoute: typeof LicensesRoute
   RegisterRoute: typeof RegisterRoute
+  SignInRoute: typeof SignInRoute
+  VaultRoute: typeof VaultRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -99,6 +126,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RegisterRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sign-in': {
+      id: '/sign-in'
+      path: '/sign-in'
+      fullPath: '/sign-in'
+      preLoaderRoute: typeof SignInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/vault': {
+      id: '/vault'
+      path: '/vault'
+      fullPath: '/vault'
+      preLoaderRoute: typeof VaultRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -107,6 +148,8 @@ const rootRouteChildren: RootRouteChildren = {
   DesignRoute: DesignRoute,
   LicensesRoute: LicensesRoute,
   RegisterRoute: RegisterRoute,
+  SignInRoute: SignInRoute,
+  VaultRoute: VaultRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -9,7 +9,7 @@ import {
   Server,
   WRONG_CREDENTIALS,
 } from "./server";
-import { Session, type SessionStore } from "./session";
+import { type SavedSession, Session, type SessionStore } from "./session";
 
 export interface VaultClientOptions {
   /** The origin of the server, such as `https://vault.example.com`. */
@@ -132,21 +132,29 @@ export class VaultClient {
           ),
         );
       // Even after a lock: the server has ended the session that the device had.
-      this.#session = new Session(this.#server, this.#store, tokens);
+      this.#session = new Session(this.#server, this.#store, { email: address, ...tokens });
       await this.#session.save();
       return this.#openVault(masterPassword, period);
     });
   }
 
-  /** Takes up the saved session, if there is one. The vault stays locked. */
-  restore(): Promise<boolean> {
+  /**
+   * Takes up the saved session in place of the one there was, and leaves the vault locked. Returns
+   * false if nothing is saved: nobody is signed in then. Give it the session if the store does not
+   * have it any more.
+   */
+  restore(session?: SavedSession): Promise<boolean> {
     return this.#inTurn(async () => {
-      const tokens = await this.#store.load();
-      if (!tokens) return false;
+      const saved = session ?? (await this.#store.load());
       await this.#wipe();
-      this.#session = new Session(this.#server, this.#store, tokens);
-      return true;
+      this.#session = saved ? new Session(this.#server, this.#store, saved) : undefined;
+      return saved !== null;
     });
+  }
+
+  /** Whether the client has the session that the store has now. If not, call `restore`. */
+  async isCurrent(): Promise<boolean> {
+    return this.#session ? this.#session.isSaved() : (await this.#store.load()) === null;
   }
 
   /** Opens the vault of the session. The wrapped keys come from the server every time. */
@@ -164,6 +172,17 @@ export class VaultClient {
   async lock(): Promise<void> {
     this.#period = {};
     await this.#wipe();
+  }
+
+  /**
+   * Wipes the keys and the saved session at once, and then ends the session on the server. A failure
+   * is only of the second part: nobody is signed in here any more.
+   */
+  async signOut(): Promise<void> {
+    const session = this.#session;
+    this.#session = undefined;
+    await this.lock();
+    await session?.end(this.#device.identifier);
   }
 
   async #wipe(): Promise<void> {

@@ -5,6 +5,10 @@ export function PageTitle({ children }: { children: string }) {
   return <title>{`${children} · Credhold`}</title>;
 }
 
+/** The layout of a page with a form: the title and a text on the left, the form on the right. */
+export const FORM_PAGE_LAYOUT =
+  "grid gap-x-zsd-section gap-y-zsd-xl zsd-lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] zsd-lg:grid-rows-[auto_1fr]";
+
 interface PageProps {
   title: string;
   /** In place of the title of an ordinary page. */

@@ -88,7 +88,7 @@ x-zsd:
     record-form-max: 480px
     dialog-max: 480px
   background-field:
-    pages: { home: dominant, sign-up: sparse, others: none }
+    pages: { home: dominant, sign-up: sparse, sign-in: sparse, unlock: sparse, others: none }
     characters: { content: random and never user input, typography: data-lg, color: outline-variant, cell: xl }
     plates: { size: large, color: surface-muted }
     density: less near text
@@ -440,7 +440,7 @@ Follow the system mode until the user selects a mode.
 ## Typography
 
 - `headline-2xl`: Home headline from `x-zsd.breakpoints.lg`.
-- `headline-xl`: Sign-up title and, below `x-zsd.breakpoints.lg`, the home headline.
+- `headline-xl`: Sign-up, sign-in, and unlock titles; home headline below `x-zsd.breakpoints.lg`.
 - `headline-xl-narrow`: Both below `x-zsd.breakpoints.md`.
 - `headline-lg`: Other page titles.
 - `headline-md`: Section titles, dialog titles, and the record name in the record view.
@@ -507,7 +507,7 @@ Use `button-secondary` for other actions and `button-danger` for a destructive a
 - During loading, keep the width, show a progress label, and prevent a second submission.
 - Use `button-disabled` only when an action cannot run. State the reason beside it.
 - An icon-only action is a `control-height` square with no fill.
-- On home and sign-up, the main action uses `control-height-touch`.
+- Home, sign-up, sign-in, and unlock main actions use `control-height-touch`.
 
 ### Input
 

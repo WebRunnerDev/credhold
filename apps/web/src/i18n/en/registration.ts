@@ -15,6 +15,7 @@ export const registration = {
   confirmWarning:
     "I understand: if I forget the master password, no one can restore access to my records",
   create: "Create an account",
+  haveAccount: "Already have an account?",
   creating: "Creating the keys…",
   loading: "Loading the encryption…",
   retry: "Try again",
@@ -38,7 +39,7 @@ export const registration = {
     },
     "email-taken": {
       what: "There is already an account with this address.",
-      next: "If your last attempt broke off without an answer, it did create the account, with the master password you had entered then. You can sign in to it from a compatible client, or enter another address here.",
+      next: "If your last attempt broke off without an answer, it did create the account, with the master password you had entered then. Sign in to it, or enter another address here.",
     },
     network: {
       what: "The account was not created.",
@@ -70,7 +71,7 @@ export const registration = {
     details: (email: string) => `You can sign in as ${email} with your master password.`,
     howTo: "How to use it now",
     notHere:
-      "This site cannot open the vault yet. Until it can, use an app: Credhold is compatible with Bitwarden clients.",
+      "You can sign in on this site, but it does not show records yet. Until it does, use an app: Credhold is compatible with Bitwarden clients.",
     steps: {
       open: "Open the browser extension, the desktop app or the phone app.",
       server: "Before you sign in, choose a self-hosted server and enter this server URL:",

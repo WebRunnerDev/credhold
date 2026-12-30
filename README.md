@@ -8,9 +8,9 @@ English, and answers the server paths; a database; a log of the paths that clien
 server does not have; and the checks below. By the Bitwarden protocol the server does registration,
 sign-in with the master password or the API key, sessions, TOTP, sync, records (create, read,
 change, import, archive, trash, delete for good) and folders, and with the account: the profile, a
-change of the email, the master password or the KDF, a rotation of the keys, signing out on every
-device, showing and replacing the API key, and deletion. Of all this the web has a page for
-registration only.
+change of the email, the master password or the KDF, a rotation of the keys, signing out on one
+device or on all, showing and replacing the API key, and deletion. Of all this the web has
+registration, sign-in, unlock and lock, but does not show records yet.
 
 ## Layout
 

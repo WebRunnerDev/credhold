@@ -9,7 +9,7 @@ import { serverAddress } from "../shell/server-address";
 export const Route = createFileRoute("/")({ component: HomePage });
 
 function HomePage() {
-  const { pages, registration } = useText();
+  const { pages, registration, access } = useText();
   const { home } = pages;
   return (
     <Page
@@ -29,9 +29,15 @@ function HomePage() {
         >
           {home.about}
         </p>
-        <div data-quiet className="animate-appear [animation-delay:300ms]">
+        <div
+          data-quiet
+          className="flex animate-appear flex-wrap gap-zsd-sm [animation-delay:300ms]"
+        >
           <Button asChild className="min-h-zsd-control-height-touch px-zsd-xl">
             <Link to="/register">{registration.create}</Link>
+          </Button>
+          <Button asChild variant="secondary" className="min-h-zsd-control-height-touch px-zsd-xl">
+            <Link to="/sign-in">{access.signIn}</Link>
           </Button>
         </div>
       </div>

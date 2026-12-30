@@ -80,7 +80,7 @@ describe("the shell", () => {
     expect((await open({}, "/licenses")).status).toBe(200);
   });
 
-  it.each(["/", "/register", "/licenses", "/design", "/nope"])(
+  it.each(["/", "/register", "/sign-in", "/vault", "/licenses", "/design", "/nope"])(
     "has no menu before sign-in, and a way to the home page: %s",
     async (path) => {
       const { html } = await open({}, path);
@@ -104,10 +104,10 @@ describe("the shell", () => {
 });
 
 describe("the home page", () => {
-  it("says that the web vault is not ready and how to sign in to this server", async () => {
+  it("says what the web vault cannot do yet and how to sign in to this server", async () => {
     const { html } = await open({ "Accept-Language": "en" });
 
-    expect(html).toContain("The web vault is not ready yet");
+    expect(html).toContain("the web vault does not show records yet");
     expect(html).toMatch(/bw config server https?:\/\/[^<]+</);
   });
 

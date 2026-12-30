@@ -12,6 +12,8 @@ export type VaultClientErrorCode =
   | "email-taken"
   /** The last request of a registration got no answer: the account may exist or not. */
   | "registration-unconfirmed"
+  /** The password is right, and the server also wants a code, which this client cannot ask for yet. */
+  | "second-factor-required"
   /** Too many attempts came from this address of late. */
   | "too-many-attempts"
   /** Nobody is signed in, or not on this device any more. The saved tokens are of no use. */

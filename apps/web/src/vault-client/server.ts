@@ -35,7 +35,12 @@ export interface DeviceInfo {
   type: number;
 }
 
-const refusal = z.object({ message: z.string().catch(""), error: z.string().catch("") });
+const refusal = z.object({
+  message: z.string().catch(""),
+  error: z.string().catch(""),
+  /** The ways to give a second factor. Only a refusal that asks for one has them. */
+  TwoFactorProviders2: z.unknown().optional(),
+});
 
 const kdf = z.object({
   kdfType: z.union([z.literal(0), z.literal(1)]),
@@ -142,6 +147,15 @@ export class Server {
     });
   }
 
+  /** Signs a device of the user out. Goes on when the page is closed right after. */
+  async endSession(sessionToken: string, deviceIdentifier: string): Promise<void> {
+    await this.#send(`/api/devices/${encodeURIComponent(deviceIdentifier)}`, z.unknown(), {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${sessionToken}` },
+      keepalive: true,
+    });
+  }
+
   async #askForTokens(form: Record<string, string>): Promise<Tokens> {
     const answer = await this.#send("/identity/connect/token", tokensAnswer, {
       method: "POST",
@@ -170,7 +184,12 @@ export class Server {
     }
     const body = parseJson(text);
     if (!response.ok) {
-      const { message, error } = refusal.catch({ message: "", error: "" }).parse(body);
+      const { message, error, TwoFactorProviders2 } = refusal
+        .catch({ message: "", error: "", TwoFactorProviders2: undefined })
+        .parse(body);
+      if (TwoFactorProviders2) {
+        throw new VaultClientError("second-factor-required", "The server asks for a code");
+      }
       throw new Refusal(response.status, message, error);
     }
     const parsed = schema.safeParse(body);

@@ -62,3 +62,12 @@ export function FieldNote({ isError, ...props }: ComponentProps<"p"> & { isError
 /** The typeface of a secret in an input. */
 export const SECRET_INPUT =
   "font-zsd-data-lg text-zsd-data-lg zsd-md:font-zsd-data-md zsd-md:text-zsd-data-md";
+
+/** For an input whose secret may be revealed. */
+export const SECRET_FIELD = {
+  // A revealed secret is a text to the browser, and some send texts away to check the spelling.
+  spellCheck: false,
+  autoCapitalize: "none",
+  autoCorrect: "off",
+  className: SECRET_INPUT,
+};

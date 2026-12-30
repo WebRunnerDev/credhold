@@ -1,15 +1,25 @@
+import { useMatches } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { Footer } from "./footer";
-import { Header } from "./header";
+import { GuestFrame } from "./guest-frame";
 import { MAIN_ID } from "./main-content";
 import { PageAnnouncer } from "./page-announcer";
 import { useText } from "./preferences";
 import { useStoppableMotion } from "./wipe";
 
-/** What stays around every page before sign-in: the header and the footer. */
+declare module "@tanstack/react-router" {
+  interface StaticDataRouteOption {
+    /** The page brings what stands around it, with the main region, in every state it has. */
+    hasOwnFrame?: boolean;
+  }
+}
+
+/** What stays around every page. */
 export function Shell({ children }: { children: ReactNode }) {
   const { shell } = useText();
   useStoppableMotion();
+  const hasOwnFrame = useMatches({
+    select: (matches) => matches.some(({ staticData }) => staticData.hasOwnFrame),
+  });
   return (
     // The background of a page fills this box and stays under everything in it.
     <div className="relative isolate flex min-h-dvh flex-col">
@@ -19,15 +29,7 @@ export function Shell({ children }: { children: ReactNode }) {
       >
         {shell.skipToContent}
       </a>
-      <Header />
-      <main
-        id={MAIN_ID}
-        tabIndex={-1}
-        className="mx-auto flex w-full min-w-0 max-w-(--zsd-x-zsd-layout-guest-max) flex-1 flex-col px-zsd-lg py-zsd-xl outline-none zsd-md:p-zsd-section"
-      >
-        {children}
-      </main>
-      <Footer />
+      {hasOwnFrame ? children : <GuestFrame>{children}</GuestFrame>}
       <PageAnnouncer />
     </div>
   );
