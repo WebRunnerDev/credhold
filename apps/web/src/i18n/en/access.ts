@@ -18,6 +18,8 @@ export const access = {
     idle: "It locked itself after 15 minutes without activity.",
     unlock: "Unlock",
     unlocking: "Unlocking…",
+    draft:
+      "Your unsaved changes are encrypted and come back after you unlock. If you sign out or close this tab, they are lost.",
     otherAccount: "To use another account, sign out first.",
   },
   lock: "Lock",
@@ -32,6 +34,8 @@ export const access = {
       next: "The server did not answer, so it may list this device for up to 30 more days.",
     },
   },
+  draft:
+    "Your unsaved changes are encrypted and come back once you sign in to the same account in this tab.",
   faults: {
     email: "Enter the full address. Example: name@example.com",
     masterPassword: "Enter the master password.",

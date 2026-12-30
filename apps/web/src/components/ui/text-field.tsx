@@ -1,8 +1,8 @@
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "../../lib/class-names";
-import { Input } from "./input";
+import { INPUT, Input } from "./input";
 
-type TextFieldProps = Omit<ComponentProps<"input">, "id"> & {
+interface FieldProps {
   id: string;
   label: string;
   /** Gives way to the error, which has to say everything needed to correct the value. */
@@ -12,18 +12,16 @@ type TextFieldProps = Omit<ComponentProps<"input">, "id"> & {
   errorElsewhere?: string | false;
   /** Beside the input, such as a button that reveals the value. */
   action?: ReactNode;
-};
+}
 
-/** A labeled input. What is written below it is tied to it for assistive technology. */
-export function TextField({
-  id,
-  label,
-  help,
-  error,
-  errorElsewhere,
-  action,
+type InputProps = Pick<ComponentProps<"input">, "id" | "aria-invalid" | "aria-describedby">;
+
+/** A label and what is written below, tied to the input for assistive technology. */
+function Field({
+  children,
   ...props
-}: TextFieldProps) {
+}: FieldProps & { children: (inputProps: InputProps) => ReactNode }) {
+  const { id, label, help, error, errorElsewhere, action } = props;
   const note = error || help;
   const noteId = `${id}-note`;
   return (
@@ -32,12 +30,11 @@ export function TextField({
         {label}
       </label>
       <div className="flex gap-zsd-xs">
-        <Input
-          id={id}
-          aria-invalid={error || errorElsewhere ? true : undefined}
-          aria-describedby={cn(errorElsewhere, note && noteId) || undefined}
-          {...props}
-        />
+        {children({
+          id,
+          "aria-invalid": error || errorElsewhere ? true : undefined,
+          "aria-describedby": cn(errorElsewhere, note && noteId) || undefined,
+        })}
         {action}
       </div>
       {note && (
@@ -46,6 +43,55 @@ export function TextField({
         </FieldNote>
       )}
     </div>
+  );
+}
+
+type With<Tag extends "input" | "textarea" | "select"> = FieldProps &
+  Omit<ComponentProps<Tag>, "id">;
+
+/** Splits what is about the field from what goes to the input itself. */
+function split<Props extends FieldProps>({
+  id,
+  label,
+  help,
+  error,
+  errorElsewhere,
+  action,
+  ...input
+}: Props) {
+  return { field: { id, label, help, error, errorElsewhere, action }, input };
+}
+
+/** A labeled input of one line. */
+export function TextField(props: With<"input">) {
+  const { field, input } = split(props);
+  return <Field {...field}>{(own) => <Input {...own} {...input} />}</Field>;
+}
+
+/** A labeled input of several lines, which the user can make higher. */
+export function TextAreaField(props: With<"textarea">) {
+  const { field, input } = split(props);
+  const className = cn(INPUT, "resize-y py-zsd-sm", input.className);
+  return (
+    <Field {...field}>
+      {(own) => <textarea {...(own as object)} {...input} className={className} />}
+    </Field>
+  );
+}
+
+/** A labeled choice of one option. */
+export function SelectField(props: With<"select">) {
+  const { field, input } = split(props);
+  // To CSS every select is read-only, and this one is not.
+  const className = cn(
+    INPUT,
+    "cursor-pointer read-only:bg-background read-only:text-foreground",
+    input.className,
+  );
+  return (
+    <Field {...field}>
+      {(own) => <select {...(own as object)} {...input} className={className} />}
+    </Field>
   );
 }
 

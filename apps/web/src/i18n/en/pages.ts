@@ -3,7 +3,7 @@ export const pages = {
     title: "Home",
     headline: ["Passwords", "and secrets", "in one vault"],
     about:
-      "Credhold is a password manager compatible with Bitwarden clients. Here you can view your records, search them and copy from them. To create or change one, you need a compatible client for now.",
+      "Credhold is a password manager compatible with Bitwarden clients. Here you can search your records, copy from them, and create and edit logins and notes. To edit records of the other types, you need a compatible client.",
     terminal: "Sign in from the terminal",
   },
   licenses: {

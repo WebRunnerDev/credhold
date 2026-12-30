@@ -7,8 +7,14 @@ import { IconButton } from "../components/ui/icon-button";
 import { useText } from "../shell/preferences";
 import { VaultNavigation, Wordmark } from "./vault-navigation";
 
+interface VaultMenuProps {
+  email: string;
+  count: number;
+  onSignOut: () => void;
+}
+
 /** The bar with the navigation in a menu, below the lg breakpoint. */
-export function VaultMenu({ email, count }: { email: string; count: number }) {
+export function VaultMenu({ email, count, onSignOut }: VaultMenuProps) {
   const { vault } = useText();
   const [isOpen, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -43,6 +49,11 @@ export function VaultMenu({ email, count }: { email: string; count: number }) {
               count={count}
               className="w-full"
               onNavigate={() => setOpen(false)}
+              onSignOut={() => {
+                // It may ask something first, and that is not over the menu.
+                setOpen(false);
+                onSignOut();
+              }}
               action={
                 <Dialog.Close asChild>
                   <IconButton label={vault.closeMenu}>

@@ -23,6 +23,3 @@ export const TYPE_ICONS: Record<Type, LucideIcon> = {
   7: IdCard,
   8: BookUser,
 };
-
-/** The other types are edited only in the official apps. */
-export const isEditedHere = (type: Type) => type === 1 || type === 2;

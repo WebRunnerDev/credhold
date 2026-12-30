@@ -10,8 +10,8 @@ sign-in with the master password or the API key, sessions, TOTP, sync, records (
 change, import, archive, trash, delete for good) and folders, and with the account: the profile, a
 change of the email, the master password or the KDF, a rotation of the keys, signing out on one
 device or on all, showing and replacing the API key, and deletion. Of all this the web has
-registration, sign-in, unlock and lock, and the list of records with search and a view of each one; it
-does not create or change them yet.
+registration, sign-in, unlock and lock, the list of records with search and a view of each one, and a
+form that creates and edits logins and notes, with a password generator.
 
 ## Layout
 
@@ -22,7 +22,7 @@ does not create or change them yet.
 | `packages/server` | The server (Hono), its database schema and migrations; [where new code goes](AGENTS.md#server-code) |
 | `packages/design` | The values of `DESIGN.md` as a Tailwind theme, the fonts, and the check that code keeps to them |
 | `packages/api` | Schemas and types of the Credhold API |
-| `packages/crypto` | The only place allowed to use the vault encryption SDK; it creates and opens accounts, encrypts records and folders, and scores passwords |
+| `packages/crypto` | The only place allowed to use the vault encryption SDK; it creates and opens accounts, encrypts records and folders, and makes and scores passwords |
 | `packages/sdk-live-tests` | Runs the live tests of the Bitwarden SDK against a server by its address, see [below](#tests-of-the-bitwarden-sdk) |
 
 Domain terms are in [`CONTEXT.md`](CONTEXT.md), design decisions in [`docs/adr`](docs/adr) (both in

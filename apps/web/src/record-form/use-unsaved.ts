@@ -1,0 +1,85 @@
+import { useBlocker } from "@tanstack/react-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { getAccess } from "../session/access";
+import { isChanged, type RecordDraft } from "./draft";
+import type { OpenForm } from "./open-form";
+
+/**
+ * The open form and its unsaved changes. Whatever would close the form goes through `leave`, which
+ * asks first if there is something to lose. A lock does not ask: it takes the changes along.
+ */
+export function useUnsaved(restored: OpenForm | undefined) {
+  const [form, setForm] = useState(restored && { ...restored, key: 0 });
+  /** The next key. With the one before, React would go on with the form that the user has left. */
+  const nextKey = useRef(1);
+  /** As it is in the form now. */
+  const draft = useRef<RecordDraft | undefined>(restored?.draft);
+  const [isAsking, setAsking] = useState(false);
+  const answer = useRef<(isLeaving: boolean) => void>(undefined);
+
+  const isDirty = useCallback(() => draft.current !== undefined && isChanged(draft.current), []);
+  const open = useCallback((next: OpenForm) => {
+    draft.current = next.draft;
+    setForm({ ...next, key: nextKey.current++ });
+  }, []);
+  const close = useCallback(() => {
+    draft.current = undefined;
+    setForm(undefined);
+  }, []);
+  const write = useCallback((next: RecordDraft) => {
+    draft.current = next;
+  }, []);
+
+  const settle = useCallback((isLeaving: boolean) => {
+    setAsking(false);
+    answer.current?.(isLeaving);
+    answer.current = undefined;
+  }, []);
+  /** Closes the form, unless the user wants to keep it. */
+  const mayLeave = useCallback(async () => {
+    if (isDirty()) {
+      settle(false);
+      const isLeaving = await new Promise<boolean>((resolve) => {
+        answer.current = resolve;
+        setAsking(true);
+      });
+      if (!isLeaving) return false;
+    }
+    close();
+    return true;
+  }, [isDirty, settle, close]);
+
+  /**
+   * Closes the form and does the action: at once and with true, or with false after the user has
+   * agreed.
+   */
+  const leave = useCallback(
+    (action: () => void) => {
+      if (isDirty()) {
+        void mayLeave().then((isLeaving) => isLeaving && action());
+        return false;
+      }
+      close();
+      action();
+      return true;
+    },
+    [isDirty, mayLeave, close],
+  );
+
+  useEffect(() => {
+    const stop = getAccess().followDraft(() => (isDirty() ? draft.current : undefined));
+    return () => {
+      stop();
+      // The router may be waiting for the answer, and the page is where it was.
+      answer.current?.(false);
+    };
+  }, [isDirty]);
+
+  const shouldBlockFn = useCallback(
+    async () => isDirty() && !(await mayLeave()),
+    [isDirty, mayLeave],
+  );
+  useBlocker({ shouldBlockFn, enableBeforeUnload: isDirty });
+
+  return { form, open, close, write, leave, isAsking, settle };
+}

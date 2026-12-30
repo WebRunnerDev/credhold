@@ -19,6 +19,7 @@ function SignInPage() {
   }, [isSignedIn, navigate]);
 
   if (isSignedIn) return <OpeningPage />;
+  const hasDraft = state.status === "signed-out" && state.hasDraft;
   const notice = state.status === "signed-out" ? state.notice : undefined;
   return (
     <AccessPage
@@ -35,12 +36,15 @@ function SignInPage() {
         </p>
       }
     >
-      {notice && (
+      {(notice || hasDraft) && (
         <Alert variant="warning" role="alert" className="max-w-(--zsd-x-zsd-layout-form-max)">
-          <p>
-            <strong className="font-zsd-label-md">{text.notices[notice].what}</strong>{" "}
-            {text.notices[notice].next}
-          </p>
+          {notice && (
+            <p>
+              <strong className="font-zsd-label-md">{text.notices[notice].what}</strong>{" "}
+              {text.notices[notice].next}
+            </p>
+          )}
+          {hasDraft && <p>{text.draft}</p>}
         </Alert>
       )}
       <SignInForm email={state.status === "signed-out" ? state.email : undefined} />

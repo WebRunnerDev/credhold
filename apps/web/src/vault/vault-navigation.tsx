@@ -21,6 +21,7 @@ interface VaultNavigationProps {
   action?: ReactNode;
   /** The user has followed a link, which may lead to the page that is already there. */
   onNavigate?: () => void;
+  onSignOut: () => void;
   className?: string;
 }
 
@@ -29,6 +30,7 @@ export function VaultNavigation({
   count,
   action,
   onNavigate,
+  onSignOut,
   className,
 }: VaultNavigationProps) {
   const { vault, access: text } = useText();
@@ -61,7 +63,7 @@ export function VaultNavigation({
         <Action icon={Lock} onClick={() => getAccess().lock()}>
           {text.lock}
         </Action>
-        <Action icon={LogOut} onClick={() => getAccess().signOut()}>
+        <Action icon={LogOut} onClick={onSignOut}>
           {text.signOut}
         </Action>
         {/* They move to the settings once there are any. */}

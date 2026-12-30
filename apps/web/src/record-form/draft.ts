@@ -40,6 +40,8 @@ export interface RecordDraft {
   /** The record that is edited, and its revision that the edit began from. A new one has neither. */
   id?: string;
   revisionDate?: string;
+  /** Whether the owner of the record wants the master password asked again before it is shown. */
+  isProtected?: boolean;
   /** What was in the form at the beginning. */
   started: FormValues;
   values: FormValues;
@@ -68,7 +70,8 @@ export function draftOf(record: VaultRecord): RecordDraft {
   const { id, type, revisionDate } = record;
   if (!isEditedHere(type)) throw new TypeError("Records of this type are not edited here");
   const started = valuesOf(record);
-  return { type, id, revisionDate, started, values: started };
+  const isProtected = record.reprompt !== 0;
+  return { type, id, revisionDate, isProtected, started, values: started };
 }
 
 function valuesOf(record: VaultRecord): FormValues {

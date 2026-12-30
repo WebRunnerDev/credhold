@@ -5,21 +5,28 @@ interface FailureAlertProps {
   text: { what: string; next: string };
   /** The label of the button that submits the form again. None if the same request cannot succeed. */
   retry?: string | false;
+  /** Another way out, where submitting again does not help. */
+  action?: { label: string; onClick: () => void };
 }
 
+const ACTION =
+  "flex min-h-(--control-height) cursor-pointer items-center rounded-zsd-sm text-left font-zsd-label-md text-zsd-label-md underline underline-offset-4";
+
 /** Why a form was not accepted. Stands inside the form. */
-export function FailureAlert({ id, text, retry }: FailureAlertProps) {
+export function FailureAlert({ id, text, retry, action }: FailureAlertProps) {
   return (
     <Alert variant="error" role="alert" id={id}>
       <p>
         <strong className="font-zsd-label-md">{text.what}</strong> {text.next}
       </p>
       {retry && (
-        <button
-          type="submit"
-          className="flex min-h-(--control-height) cursor-pointer items-center rounded-zsd-sm font-zsd-label-md text-zsd-label-md underline underline-offset-4"
-        >
+        <button type="submit" className={ACTION}>
           {retry}
+        </button>
+      )}
+      {action && (
+        <button type="button" onClick={action.onClick} className={ACTION}>
+          {action.label}
         </button>
       )}
     </Alert>

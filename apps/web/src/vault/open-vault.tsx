@@ -1,11 +1,19 @@
-import { useEffect, useMemo, useState } from "react";
+import type { VaultRecord } from "@credhold/crypto";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Alert } from "../components/ui/alert";
+import { ConfirmDialog } from "../components/ui/confirm-dialog";
 import { cn } from "../lib/class-names";
+import { draftOf, type EditedType, newDraft } from "../record-form/draft";
+import { afterUnlock, type OpenForm } from "../record-form/open-form";
+import { RecordEditor } from "../record-form/record-editor";
+import { useUnsaved } from "../record-form/use-unsaved";
 import { getAccess } from "../session/access";
 import { focusMainContent, MAIN_ID } from "../shell/main-content";
 import { Page } from "../shell/page";
 import { usePreferences, useText } from "../shell/preferences";
 import type { Vault } from "../vault-client/vault-client";
 import { RecordList, type Selection } from "./record-list";
+import type { SavedRecord } from "./record-rows";
 import { RecordView } from "./record-view";
 import { listRecords, searchRecords } from "./records";
 import { usePanes } from "./use-panes";
@@ -18,36 +26,116 @@ interface OpenVaultProps {
 }
 
 /**
- * The open vault: the navigation, the list of records and the record view. What it keeps of the
- * records is their ids; the records themselves are in `vault`, which goes away at a lock.
+ * The open vault: the navigation, the list of records and the record view or the form. What it keeps
+ * of the records is their ids and what is in the form; the records themselves are in `vault`. All of
+ * it goes away at a lock, and the unsaved changes are encrypted first.
  */
 export function OpenVault({ email, vault }: OpenVaultProps) {
-  const { vault: text, records: recordsText } = useText();
+  const { vault: text, records: recordsText, recordForm: formText } = useText();
   const { language } = usePreferences();
+  const records = useMemo(() => listRecords(vault.records, language), [vault, language]);
   // Only after an unlock, and not each time that the user comes back from another page.
   const [isOpening] = useState(() => getAccess().isOpening);
-  useEffect(() => {
-    getAccess().isOpening = false;
-    // The form of the unlock is gone, and the keyboard goes on from here.
-    focusMainContent({ preventScroll: true });
-  }, []);
+  const [start] = useState(() => afterUnlock(getAccess().restored, records));
   const opening = (delay: string) => isOpening && cn("animate-unlock", delay);
 
   const [query, setQuery] = useState("");
-  const [selection, setSelection] = useState<Selection>();
+  const [selection, setSelection] = useState<Selection | undefined>(
+    start.selectedId ? { id: start.selectedId, isHeld: false } : undefined,
+  );
   const [isConfirmed, setConfirmed] = useState(false);
-  const records = useMemo(() => listRecords(vault.records, language), [vault, language]);
+  const [notice, setNotice] = useState<"lost" | "gone" | undefined>(
+    start.isLost ? "lost" : undefined,
+  );
+  const [saved, setSaved] = useState<SavedRecord & { isNew: boolean }>();
+  const { form, open, close, write, leave, isAsking, settle } = useUnsaved(start.form);
+  const { recordPane, isRecordOpen, showRecord, showList } = usePanes({
+    isRecordFirst: start.form !== undefined,
+    onList: close,
+  });
+
+  useEffect(() => {
+    getAccess().isOpening = false;
+    getAccess().forgetRestored();
+    // The form of the unlock is gone, and the keyboard goes on from here. A form that cannot be
+    // saved has taken the focus to the reason.
+    if (!start.form) focusMainContent({ preventScroll: true });
+    else if (!start.form.failure) recordPane.current?.focus({ preventScroll: true });
+  }, [start, recordPane]);
+
   const shown = useMemo(() => searchRecords(records, query), [records, query]);
   // A record that the search has left out is not open either: its password would be the wrong one.
+  // The form is another matter: it stays until the user leaves it.
   const record = selection && shown.find(({ id }) => id === selection.id);
-  const { recordPane, isRecordOpen, openRecord, closeRecord } = usePanes(setSelection);
+  const editedId = form?.draft.id;
+  const edited = editedId ? records.find(({ id }) => id === editedId) : undefined;
+  const isFilled = form !== undefined || record !== undefined;
+
+  const focusRecord = () => recordPane.current?.focus({ preventScroll: true });
+  const select = (next: Selection) => leave(() => setSelection(next));
+  const openRecord = useCallback(
+    (id: string) =>
+      leave(() => {
+        setSelection({ id, isHeld: false });
+        showRecord();
+      }),
+    [leave, showRecord],
+  );
+  const openForm = (next: OpenForm) => {
+    setNotice(undefined);
+    open(next);
+    showRecord();
+  };
+  const create = (type: EditedType) => leave(() => openForm({ draft: newDraft(type) }));
+  const cancel = () =>
+    leave(() => {
+      // From an edit back to the record, and from a new one to the list.
+      if (editedId) focusRecord();
+      else if (isRecordOpen) showList();
+      else focusRecord();
+    });
+  const signOut = () => leave(() => void getAccess().signOut());
+
+  /** Shows this record in place of the form. */
+  const replaceForm = (next: VaultRecord) => {
+    close();
+    setSelection({ id: next.id ?? "", isHeld: false });
+    if (searchRecords([next], query).length === 0) setQuery("");
+    focusRecord();
+  };
+  const onSaved = (next: VaultRecord) => {
+    replaceForm(next);
+    const isNew = !editedId;
+    setSaved((before) => ({ id: next.id ?? "", isNew, run: (before?.run ?? 0) + 1 }));
+    if (isNew) showList();
+  };
+  /** The vault has been read anew, and `vault` here is still the one before. */
+  const onRefreshed = () => {
+    const state = getAccess().getState();
+    const current = state.status === "unlocked" ? listRecords(state.vault.records, language) : [];
+    const next = current.find(({ id }) => id === editedId);
+    if (next) return replaceForm(next);
+    close();
+    setSelection(undefined);
+    setNotice("gone");
+    if (isRecordOpen) showList();
+    else focusRecord();
+  };
+
+  const lastFocus = useRef<HTMLElement>(null);
+  /** After the question: to the form, or to wherever the answer has led. */
+  const focusAfterQuestion = () => {
+    if (lastFocus.current?.isConnected) lastFocus.current.focus();
+    else if (document.activeElement === document.body) focusMainContent({ preventScroll: true });
+  };
 
   return (
     <div className="flex h-dvh flex-col zsd-lg:flex-row">
-      <VaultMenu email={email} count={records.length} />
+      <VaultMenu email={email} count={records.length} onSignOut={signOut} />
       <VaultNavigation
         email={email}
         count={records.length}
+        onSignOut={signOut}
         className={cn(
           "hidden w-(--zsd-x-zsd-layout-nav-width) shrink-0 border-border border-r zsd-lg:flex",
           opening(""),
@@ -62,12 +150,15 @@ export function OpenVault({ email, vault }: OpenVaultProps) {
             unreadableCount={vault.unreadableRecordIds.length}
             query={query}
             onQuery={setQuery}
-            selection={selection}
-            onSelect={setSelection}
+            selection={form && !editedId ? undefined : selection}
+            onSelect={select}
             onOpen={openRecord}
+            onCreate={create}
+            saved={saved}
+            notice={notice && <Notice of={notice} />}
             className={cn(
               "w-full border-border zsd-md:w-(--zsd-x-zsd-layout-list-width) zsd-md:shrink-0 zsd-md:border-r",
-              isRecordOpen && record && "max-zsd-md:hidden",
+              isRecordOpen && isFilled && "max-zsd-md:hidden",
               opening("[animation-delay:80ms]"),
             )}
           />
@@ -75,13 +166,34 @@ export function OpenVault({ email, vault }: OpenVaultProps) {
             ref={recordPane}
             aria-label={recordsText.record}
             tabIndex={-1}
+            onFocus={({ target, currentTarget }) => {
+              const isInForm = target !== currentTarget && currentTarget.contains(target);
+              if (isInForm) lastFocus.current = target;
+            }}
             className={cn(
               "min-w-0 flex-1 overflow-y-auto p-zsd-lg outline-none",
-              !(isRecordOpen && record) && "max-zsd-md:hidden",
+              !(isRecordOpen && isFilled) && "max-zsd-md:hidden",
               opening("[animation-delay:160ms]"),
             )}
           >
-            {record ? (
+            {form ? (
+              <RecordEditor
+                key={form.key}
+                form={form}
+                record={edited}
+                folders={vault.folders}
+                isConfirmed={isConfirmed}
+                onConfirmed={() => {
+                  setConfirmed(true);
+                  focusRecord();
+                }}
+                onChange={write}
+                onSaved={onSaved}
+                onRefreshed={onRefreshed}
+                onCancel={cancel}
+                onBack={() => leave(showList)}
+              />
+            ) : record ? (
               <RecordView
                 key={record.id}
                 record={record}
@@ -90,9 +202,13 @@ export function OpenVault({ email, vault }: OpenVaultProps) {
                 onConfirmed={() => {
                   setConfirmed(true);
                   // The form that had the focus gives way to the fields.
-                  recordPane.current?.focus({ preventScroll: true });
+                  focusRecord();
                 }}
-                onBack={closeRecord}
+                onBack={showList}
+                onEdit={() => {
+                  openForm({ draft: draftOf(record) });
+                  focusRecord();
+                }}
                 isStill={selection.isHeld}
               />
             ) : (
@@ -103,6 +219,39 @@ export function OpenVault({ email, vault }: OpenVaultProps) {
           </section>
         </Page>
       </main>
+      <p role="status" className="sr-only">
+        {saved && (
+          // Another element for every save, or the same words again would not be announced.
+          <span key={saved.run}>{saved.isNew ? formText.created : formText.saved}</span>
+        )}
+      </p>
+      {isAsking && (
+        <ConfirmDialog
+          title={formText.unsaved.title}
+          about={formText.unsaved.about}
+          stay={formText.unsaved.stay}
+          go={formText.unsaved.leave}
+          onStay={() => settle(false)}
+          onGo={() => settle(true)}
+          onClosed={focusAfterQuestion}
+        />
+      )}
     </div>
+  );
+}
+
+/** What has become of unsaved changes that are in no form any more. */
+function Notice({ of }: { of: "lost" | "gone" }) {
+  const { notRestored, newVersion } = useText().recordForm;
+  return (
+    <Alert variant="warning" role="alert">
+      {of === "gone" ? (
+        <p>{newVersion.gone}</p>
+      ) : (
+        <p>
+          <strong className="font-zsd-label-md">{notRestored.what}</strong> {notRestored.next}
+        </p>
+      )}
+    </Alert>
   );
 }
