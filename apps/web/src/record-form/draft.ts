@@ -151,6 +151,10 @@ function valuesOf(record: VaultRecord): FormValues {
 const valueIn = ({ type, value = "" }: CustomField) =>
   type === YesNo ? String(value === "true") : value;
 
+/** Whether the master password guards what is in the form. `record` is the edited one as it is now. */
+export const isProtected = ({ original, copied }: RecordDraft, record: VaultRecord | undefined) =>
+  [original, copied, record].some((one) => one?.reprompt);
+
 /** The key of a row to be added. */
 export const nextKey = (rows: Row[]) => Math.max(-1, ...rows.map(({ key }) => key)) + 1;
 

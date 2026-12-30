@@ -5,7 +5,13 @@ import { ConfirmDialog } from "../components/ui/confirm-dialog";
 import { cn } from "../lib/class-names";
 import { draftOf, type EditedType, isChanged, newDraft } from "../record-form/draft";
 import { nameOf } from "../record-form/draft-name";
-import { afterUnlock, type OpenForm, savedFrom } from "../record-form/open-form";
+import {
+  afterUnlock,
+  notDeleted,
+  type OpenForm,
+  recordOf,
+  savedFrom,
+} from "../record-form/open-form";
 import { RecordEditor } from "../record-form/record-editor";
 import { useUnsaved } from "../record-form/use-unsaved";
 import { getAccess } from "../session/access";
@@ -39,7 +45,7 @@ export function OpenVault({ email, vault, savingIds }: OpenVaultProps) {
   const records = useMemo(() => listRecords(vault.records, language), [vault, language]);
   // Only after an unlock, and not each time that the user comes back from another page.
   const [isOpening] = useState(() => getAccess().isOpening);
-  const [start] = useState(() => afterUnlock(getAccess().restored, records, getAccess()));
+  const [start] = useState(() => afterUnlock(getAccess().restored, vault.records, getAccess()));
   const opening = (delay: string) => isOpening && cn("animate-unlock", delay);
 
   const [query, setQuery] = useState("");
@@ -74,9 +80,11 @@ export function OpenVault({ email, vault, savingIds }: OpenVaultProps) {
   const shown = useMemo(() => searchRecords(records, query), [records, query]);
   // A record that the search has left out is not open either: its password would be the wrong one.
   // The form is another matter: it stays until the user leaves it.
-  const record = selection && shown.find(({ id }) => id === selection.id);
+  // One in the archive is in no list, and it is open only after an edit.
+  const selected = notDeleted(vault.records).filter(({ id }) => id === selection?.id);
+  const [record] = searchRecords(selected, query);
   const editedId = form?.draft.original?.id;
-  const edited = editedId ? records.find(({ id }) => id === editedId) : undefined;
+  const edited = editedId && notDeleted(vault.records).find(({ id }) => id === editedId);
   const isFilled = form !== undefined || record !== undefined;
 
   const focusRecord = () => recordPane.current?.focus({ preventScroll: true });
@@ -119,6 +127,7 @@ export function OpenVault({ email, vault, savingIds }: OpenVaultProps) {
     replaceForm(next);
     const now = { id: next.id ?? "", isNew, run: (saved?.run ?? 0) + 1 };
     setSaved(now);
+    if (next.archivedDate) return;
     // Of an edit on a narrow window the list shows nothing, now or when the user goes back to it.
     if (isNew || list.current?.getClientRects().length) setUnseen(now);
     if (isNew) showList();
@@ -130,13 +139,12 @@ export function OpenVault({ email, vault, savingIds }: OpenVaultProps) {
     const next = savedFrom(draft, current, getAccess());
     if (next) onSaved(next);
   });
-  useEffect(() => onLateAnswer(records), [records]);
+  useEffect(() => onLateAnswer(vault.records), [vault.records]);
   /** The vault has been read anew, and `vault` here is still the one before. */
   const onRefreshed = () => {
     const state = getAccess().getState();
-    const current = state.status === "unlocked" ? listRecords(state.vault.records, language) : [];
-    const id = editedId ?? (form && getAccess().createdFrom(form.draft.form));
-    const next = current.find((one) => one.id === id);
+    const current = state.status === "unlocked" ? state.vault.records : [];
+    const next = form && recordOf(form.draft, current, getAccess());
     if (next) return replaceForm(next);
     close();
     setSelection(undefined);
@@ -214,7 +222,7 @@ export function OpenVault({ email, vault, savingIds }: OpenVaultProps) {
               <RecordEditor
                 key={form.key}
                 form={form}
-                record={edited}
+                record={edited || undefined}
                 folders={vault.folders}
                 isConfirmed={isConfirmed}
                 onConfirmed={() => {
@@ -245,7 +253,7 @@ export function OpenVault({ email, vault, savingIds }: OpenVaultProps) {
                   focusRecord();
                 }}
                 isSaving={savingIds.includes(record.id ?? "")}
-                isStill={selection.isHeld}
+                isStill={selection?.isHeld ?? false}
               />
             ) : (
               <p className="text-muted-foreground">

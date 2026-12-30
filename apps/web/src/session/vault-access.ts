@@ -154,8 +154,8 @@ export class VaultAccess {
   /** The id of the record that this form has created, if the server is known to have it. */
   createdFrom = (form: string) => this.#client?.createdFrom(form);
 
-  /** Whether all that has happened to a record between two revisions are saves of this tab. */
-  isOwnChange = (id: string, from: string, to: string) =>
+  /** See `VaultClient`. */
+  isOwnChange = (id: string, from: string | undefined, to: string) =>
     this.#client?.isOwnChange(id, from, to) ?? false;
 
   async generatePassword(options: PasswordOptions): Promise<GeneratedPassword> {

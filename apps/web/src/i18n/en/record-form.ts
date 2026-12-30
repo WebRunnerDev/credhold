@@ -50,7 +50,7 @@ export const recordForm = {
     },
     "record-gone": {
       what: "The record was not saved: it is not in the list any more.",
-      next: "It was deleted or archived on another device. What you entered is still in the form. Save it as a new record, or copy what you need before you close the form.",
+      next: "It was deleted on another device. What you entered is still in the form. Save it as a new record, or copy what you need before you close the form.",
     },
     "record-too-large": {
       what: "The record was not saved: it is too large.",
@@ -84,13 +84,13 @@ export const recordForm = {
     confirmGone: "Close and lose my changes",
     /** The reason follows, the same as of a save that failed. */
     failed: "The new version did not load.",
-    gone: "This record is not in the list any more: it was deleted or archived on another device.",
+    gone: "This record is not in the list any more: it was deleted on another device.",
   },
   asNew: {
     save: "Save as a new record",
     leftOut: (parts: string) => `The new record will not have: ${parts}.`,
     parts: { passkey: "the passkey", earlierPasswords: "earlier passwords" },
-    about: "This will be saved as a new record: the old one was deleted or archived.",
+    about: "This will be saved as a new record: the old one was deleted.",
   },
   unsaved: {
     title: "Close the form without saving?",

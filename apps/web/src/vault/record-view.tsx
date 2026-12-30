@@ -2,6 +2,7 @@ import type { Folder, VaultRecord } from "@credhold/crypto";
 import ArrowLeft from "lucide-react/icons/arrow-left";
 import Pencil from "lucide-react/icons/pencil";
 import { useRef } from "react";
+import { Alert } from "../components/ui/alert";
 import { Button } from "../components/ui/button";
 import { Icon } from "../components/ui/icon";
 import { formatTime } from "../lib/format-time";
@@ -68,6 +69,11 @@ export function RecordView({ record, onBack, onEdit, isSaving, ...props }: Recor
           <p id={SAVING_ID} className="text-muted-foreground">
             {recordForm.stillSaving}
           </p>
+        )}
+        {record.archivedDate && (
+          <Alert variant="warning" role="alert">
+            <p>{text.inArchive}</p>
+          </Alert>
         )}
       </header>
       {isLocked ? (

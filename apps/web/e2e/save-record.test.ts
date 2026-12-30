@@ -46,12 +46,22 @@ async function twoClients(email: string, password: string) {
       call("POST", "/api/ciphers", token, encrypted),
     save: async (record: VaultRecord, more: object = {}) =>
       official.send({ ...(await account.encryptRecord(record)), ...more }),
+    list: async (): Promise<EncryptedRecord[]> => (await call("GET", "/api/ciphers", token)).data,
     raw: (id: unknown) => call("GET", `/api/ciphers/${id}`, token) as Promise<EncryptedRecord>,
     read: async (id: unknown) => account.decryptRecord(await official.raw(id)),
     edit: async (id: unknown, change: Partial<VaultRecord>) => {
       const encrypted = await account.encryptRecord({ ...(await official.read(id)), ...change });
       return call("PUT", `/api/ciphers/${id}`, token, encrypted);
     },
+    /** As the apps did before bitwarden/sdk-internal 445d815d5: the wrapped key goes back as it came. */
+    editKeepingKey: async (id: unknown, change: Partial<VaultRecord>) => {
+      const { key } = await official.raw(id);
+      const encrypted = await account.encryptRecord({ ...(await official.read(id)), ...change });
+      return call("PUT", `/api/ciphers/${id}`, token, { ...encrypted, key });
+    },
+    /** With the key of another record in place of its own. */
+    readWith: (record: EncryptedRecord, key: unknown) => account.decryptRecord({ ...record, key }),
+    archive: (id: unknown) => call("PUT", `/api/ciphers/${id}/archive`, token),
     addFolder: async (name: string) =>
       call("POST", "/api/folders", token, await account.encryptFolder({ name })),
     remove: (id: unknown) => call("DELETE", `/api/ciphers/${id}`, token),
@@ -251,6 +261,8 @@ describe("an edit in the form", () => {
         ...{ key: expect.any(String), revisionDate: expect.any(String) },
       });
       expect((await official.raw(id)).login).toMatchObject({ unknownToUs: "in the login" });
+      const { revisionDate = "" } = await official.read(id);
+      expect(client.isOwnChange(String(id), before.revisionDate, revisionDate)).toBe(true);
     }
   });
 });
@@ -274,6 +286,57 @@ describe("a new record", () => {
     });
     expect((await client.sync()).records).toEqual([saved]);
   });
+});
+
+describe("two saves", () => {
+  it("of one record go one after the other, and the last one stays", async () => {
+    const { client, official } = await newAccount();
+    const { id } = await official.save(login);
+    const record = only((await client.sync()).records);
+    const read = holdNext(`/api/ciphers/${id}`, "answer");
+    const first = client.saveRecord(edit(record, { password: "first" }), record);
+    await read.reached;
+    const second = client.saveRecord(edit(record, { password: "second" }), record);
+    // Long enough for the second one to overtake, if nothing holds it.
+    await Promise.race([second, new Promise((resolve) => setTimeout(resolve, 1000))]);
+    read.release();
+    await Promise.all([first, second]);
+
+    const { login: now, passwordHistory = [] } = await official.read(id);
+    expect(now?.password).toBe("second");
+    expect(passwordHistory.map(({ password }) => password)).toEqual([
+      ...["first", "hunter2", "hunter1"],
+    ]);
+  });
+
+  it("do not hide a change of another device that the first went over and the second does not know", async () => {
+    const { client, official } = await newAccount();
+    const { id } = await official.save(login);
+    const old = only((await client.sync()).records);
+    await outlastTolerance();
+    await official.edit(id, { notes: "from the phone" });
+    const now = only((await client.sync()).records);
+    await client.saveRecord(edit(now, { username: "bob" }), now);
+
+    await expect(client.saveRecord(edit(old, { username: "carl" }), old)).rejects.toMatchObject({
+      code: "out-of-date",
+    });
+    expect((await official.read(id)).notes).toBe("from the phone");
+  });
+});
+
+it("saves into the archive, and the record stays there", async () => {
+  const { client, official } = await newAccount();
+  const { id } = await official.save(login);
+  const record = only((await client.sync()).records);
+  await outlastTolerance();
+  await official.archive(id);
+
+  const saved = await client.saveRecord(edit(record, { password: "hunter3" }), record);
+
+  expect(saved?.archivedDate).toEqual(expect.any(String));
+  expect(await official.read(id)).toEqual(saved);
+  expect(saved?.login?.password).toBe("hunter3");
 });
 
 describe("a save that is refused", () => {
@@ -376,6 +439,59 @@ describe("a save whose answer was lost", () => {
     ).rejects.toMatchObject({ code: "out-of-date" });
   });
 
+  it.each(["edit", "editKeepingKey"] as const)(
+    "does not go over what another device has changed since: %s",
+    async (editElsewhere) => {
+      const { client, official } = await newAccount();
+      const { id } = await official.save(login);
+      const record = only((await client.sync()).records);
+      await outlastTolerance();
+      const save = () => client.saveRecord(edit(record, { password: "hunter3" }), record);
+      loseNextAnswer();
+      await expect(save()).rejects.toMatchObject({ code: "network" });
+      await outlastTolerance();
+      await official[editElsewhere](id, { notes: "from the phone" });
+      const theirs = await official.read(id);
+
+      await expect(save()).rejects.toMatchObject({ code: "out-of-date" });
+      await client.lock();
+      const now = only((await client.unlock(masterPassword)).records);
+      const { revisionDate: from = "" } = record;
+
+      expect(client.isOwnChange(String(id), from, now.revisionDate ?? "")).toBe(false);
+      await expect(save()).rejects.toMatchObject({ code: "out-of-date" });
+      expect(await official.read(id)).toEqual(theirs);
+    },
+  );
+
+  it.each(["edit", "editKeepingKey"] as const)(
+    "of a new record that another device has changed since is a conflict, and no second record: %s",
+    async (editElsewhere) => {
+      const { client, official } = await newAccount();
+      const before = await official.save(login);
+      const draft = newDraft(2);
+      const save = () => {
+        const record = applyDraft({ ...draft, values: { ...draft.values, name: "Note" } });
+        return client.saveRecord(record, undefined, { form: draft.form, isIn: () => false });
+      };
+      loseNextAnswer();
+      await expect(save()).rejects.toMatchObject({ code: "network" });
+      await outlastTolerance();
+      // Our client has not seen the record yet.
+      const created = (await official.list()).find(({ id }) => id !== before.id);
+      await official[editElsewhere](created?.id, { notes: "from the phone" });
+      await client.lock();
+      await client.unlock(masterPassword);
+
+      await expect(save()).rejects.toMatchObject({ code: "out-of-date" });
+      await expect(save()).rejects.toMatchObject({ code: "out-of-date" });
+
+      expect(client.createdFrom(draft.form)).toBe(created?.id);
+      expect((await client.sync()).records).toHaveLength(2);
+      expect((await official.read(created?.id)).notes).toBe("from the phone");
+    },
+  );
+
   it("makes no second record when the user saves again", async () => {
     const { client } = await newAccount();
     const draft = newDraft(2);
@@ -432,7 +548,10 @@ describe("a new record in place of one that is gone", () => {
     expect(read.folderId ?? undefined).toBeUndefined();
     expect(read.deletedDate).toBeUndefined();
     expect((await official.raw(saved?.id)).newField).toEqual({ from: "a newer client" });
-    expect((await official.raw(saved?.id)).key).not.toBe(encrypted.key);
+    // Every save wraps the key anew, so only this tells that it is another key.
+    const copied = await official.raw(saved?.id);
+    expect((await official.readWith(copied, copied.key)).name).toBe("Work mail");
+    await expect(official.readWith(copied, encrypted.key)).rejects.toThrow();
   });
 });
 

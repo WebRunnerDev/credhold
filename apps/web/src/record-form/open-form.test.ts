@@ -33,6 +33,16 @@ describe("the form after an unlock", () => {
     expect(afterUnlock({ draft: edited }, [], NO_SAVES).form?.failure).toBe("record-gone");
   });
 
+  it("says that a record in the trash is gone, and opens as usual for one in the archive", () => {
+    const deleted = { ...record, deletedDate: "2026-12-03T10:00:00.000Z" };
+    const archived = { ...record, archivedDate: "2026-12-03T10:00:00.000Z" };
+
+    expect(afterUnlock({ draft: edited }, [deleted], NO_SAVES).form?.failure).toBe("record-gone");
+    expect(afterUnlock({ draft: edited }, [archived], NO_SAVES)).toEqual({
+      ...{ form: { draft: edited, isRestored: true }, selectedId: "1" },
+    });
+  });
+
   it("stays closed if the record already has the changes", () => {
     const saved = { ...later, name: "Work mail" };
 
@@ -50,12 +60,18 @@ describe("the form after an unlock", () => {
   it("stays closed if the server has taken the new record", () => {
     const created = withName(draftOf(record), "Mail");
     const draft = { ...created, original: undefined };
-    const saves = { ...NO_SAVES, createdFrom: (form: string) => (form === draft.form ? "1" : "") };
+    const createdFrom = (form: string) => (form === draft.form ? "1" : "");
+    const saves = { createdFrom, isOwnChange: () => true };
+    const renamed = withName(draft, "Mail 2");
 
     expect(afterUnlock({ draft }, [record], saves)).toEqual({ selectedId: "1" });
-    expect(afterUnlock({ draft: withName(draft, "Mail 2") }, [record], saves).form).toEqual({
-      ...{ draft: withName(draft, "Mail 2"), isRestored: true },
+    expect(afterUnlock({ draft: renamed }, [record], saves).form).toEqual({
+      ...{ draft: renamed, isRestored: true },
     });
+    const isEditedElsewhere = { createdFrom, isOwnChange: () => false };
+    expect(afterUnlock({ draft: renamed }, [record], isEditedElsewhere).form?.failure).toBe(
+      "out-of-date",
+    );
   });
 
   it("goes on with a new record in place of one that is gone", () => {
@@ -68,7 +84,7 @@ describe("the form after an unlock", () => {
   });
 
   it("does not take the user's own save for a change on another device", () => {
-    const isOwnChange = (id: string, from: string, to: string) =>
+    const isOwnChange = (id: string, from: string | undefined, to: string) =>
       id === "1" && from === record.revisionDate && to === later.revisionDate;
 
     const { form } = afterUnlock({ draft: edited }, [later], { ...NO_SAVES, isOwnChange });

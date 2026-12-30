@@ -15,26 +15,35 @@ export interface OpenForm {
 interface Saves {
   /** The id of the record that a form has created. */
   createdFrom: (form: string) => string | undefined;
-  /** Whether all that has happened to a record between two revisions are saves of this tab. */
-  isOwnChange: (id: string, from: string, to: string) => boolean;
+  /** Whether what has happened to a record since a revision, or since its creation, are such saves. */
+  isOwnChange: (id: string, from: string | undefined, to: string) => boolean;
 }
+
+/** The record that the draft is about: the edited one, or the one that its form has created. */
+export function recordOf(draft: RecordDraft, records: VaultRecord[], saves: Saves) {
+  const wanted = draft.original?.id ?? saves.createdFrom(draft.form);
+  return wanted ? notDeleted(records).find(({ id }) => id === wanted) : undefined;
+}
+
+/** The records that can be edited. Those in the archive are among them, and in no list. */
+export const notDeleted = (records: VaultRecord[]) =>
+  records.filter(({ deletedDate }) => !deletedDate);
 
 /** The record that has all of the draft in it: the draft has been saved, here or elsewhere. */
 export function savedFrom(draft: RecordDraft, records: VaultRecord[], saves: Saves) {
-  const savedId = draft.original?.id ?? saves.createdFrom(draft.form);
-  const record = savedId ? records.find(({ id }) => id === savedId) : undefined;
+  const record = recordOf(draft, records, saves);
   return record && isInRecord(draft, record) ? record : undefined;
 }
 
 /** Why the draft cannot go over the record that the vault has now, as far as it is known. */
 function conflictOf(
-  original: VaultRecord,
+  original: VaultRecord | undefined,
   record: VaultRecord | undefined,
   saves: Saves,
 ): SaveFailure | undefined {
-  if (!record) return "record-gone";
-  const { id = "", revisionDate: from = "" } = original;
-  const { revisionDate: to = "" } = record;
+  if (!record) return original && "record-gone";
+  const from = original?.revisionDate;
+  const { id = "", revisionDate: to = "" } = record;
   return from === to || saves.isOwnChange(id, from, to) ? undefined : "out-of-date";
 }
 
@@ -59,8 +68,7 @@ export function afterUnlock(
   // A save whose answer the lock has cut off, or the same edit on another device.
   const saved = savedFrom(draft, records, saves);
   if (saved) return { selectedId: saved.id };
-  const { original } = draft;
-  const record = original && records.find(({ id }) => id === original.id);
-  const failure = original && conflictOf(original, record, saves);
+  const record = recordOf(draft, records, saves);
+  const failure = conflictOf(draft.original, record, saves);
   return { form: { draft, failure, isRestored: true }, selectedId: record?.id };
 }

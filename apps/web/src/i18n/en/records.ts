@@ -55,6 +55,8 @@ export const records = {
     7: "Driver’s license",
     8: "Passport",
   },
+  inArchive:
+    "This record is in the archive. It is not in the list: after you leave it, find it in an official app.",
   unnamedField: "Field without a name",
   yes: "Yes",
   no: "No",

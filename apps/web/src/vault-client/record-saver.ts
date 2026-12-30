@@ -12,8 +12,8 @@ export interface SaveOptions {
 }
 
 interface Requests {
-  /** Has `own` see all the records of the vault. */
-  sync: () => Promise<unknown>;
+  /** All the records of the vault, which `own` has seen. */
+  sync: () => Promise<EncryptedRecord[]>;
   read: (id: string) => Promise<EncryptedRecord>;
   save: (record: EncryptedRecord) => Promise<EncryptedRecord>;
 }
@@ -67,7 +67,7 @@ export class RecordSaver {
       return done;
     };
 
-    const current = await whileOpen(() => this.#read(original, form));
+    const current = await whileOpen(() => this.#read(account, original, form));
     let saving = record;
     let over: string[] = [];
     if (current) {
@@ -100,14 +100,23 @@ export class RecordSaver {
   }
 
   /** The record that a save goes over, as the server has it now, or nothing for a new one. */
-  async #read(original: VaultRecord | undefined, form: string | undefined) {
-    if (!original && this.own.isUnanswered(form)) await this.#requests.sync();
+  async #read(account: OpenAccount, original: VaultRecord | undefined, form?: string) {
+    if (!original && form) await this.#findCreated(account, form);
     const id = original?.id ?? this.own.createdFrom(form);
     if (!id) return undefined;
     const current = await this.#requests.read(id).catch(renameMissing);
     this.own.see(current);
     if (current.deletedDate) throw new VaultClientError("record-gone", "It is in the trash");
     return current;
+  }
+
+  /** Looks for the record that a save of this form without an answer may have created. */
+  async #findCreated(account: OpenAccount, form: string) {
+    if (this.own.unanswered(form).length === 0) return;
+    const records = await this.#requests.sync();
+    // Nothing is left if the sync has shown the record as it was sent. An edit wraps its key anew.
+    const created = await account.findByKey(records, this.own.unanswered(form));
+    if (created) this.own.setCreated(form, created);
   }
 
   /** Two saves of a record at once would take each other for a change of another device. */

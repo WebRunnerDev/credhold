@@ -3,6 +3,7 @@ import { Button } from "../components/ui/button";
 import { Icon } from "../components/ui/icon";
 import { useText } from "../shell/preferences";
 import { ConfirmForm } from "../vault/confirm-form";
+import { isProtected } from "./draft";
 import { RecordForm, type RecordFormProps } from "./record-form";
 
 interface RecordEditorProps extends RecordFormProps {
@@ -17,7 +18,7 @@ interface RecordEditorProps extends RecordFormProps {
 export function RecordEditor({ isConfirmed, onConfirmed, onBack, ...props }: RecordEditorProps) {
   const { records, recordForm: text } = useText();
   const { type, original } = props.form.draft;
-  const isLocked = Boolean(original?.reprompt || props.record?.reprompt) && !isConfirmed;
+  const isLocked = isProtected(props.form.draft, props.record) && !isConfirmed;
   return (
     <article className="grid max-w-(--zsd-x-zsd-layout-record-form-max) gap-zsd-xl">
       <Button variant="secondary" onClick={onBack} className="justify-self-start zsd-md:hidden">

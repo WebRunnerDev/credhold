@@ -8,6 +8,7 @@ import {
   faultsOf,
   isChanged,
   isInRecord,
+  isProtected,
   leftOutOf,
   newDraft,
 } from "./draft";
@@ -171,6 +172,20 @@ describe("a new record", () => {
       ...{ type: 2, name: "New", notes: "text", favorite: false, reprompt: 0 },
       secureNote: { type: 0 },
     });
+  });
+});
+
+describe("the master password", () => {
+  it("is asked for if the record wants it, also for a new one in its place", () => {
+    const { reprompt } = login;
+    expect(reprompt).toBe(1);
+    const open = { ...login, reprompt: 0 };
+
+    expect(isProtected(draftOf(login), undefined)).toBe(true);
+    expect(isProtected(draftOf(open), login)).toBe(true);
+    expect(isProtected(asNew(draftOf(login)), undefined)).toBe(true);
+    expect(isProtected(asNew(draftOf(open)), undefined)).toBe(false);
+    expect(isProtected(newDraft(1), undefined)).toBe(false);
   });
 });
 

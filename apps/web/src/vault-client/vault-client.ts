@@ -68,7 +68,7 @@ export class VaultClient {
   /** Changes at every lock, so that work begun before it does not bring the keys back. */
   #period = {};
   readonly #saver = new RecordSaver({
-    sync: () => this.#sync(),
+    sync: async () => (await this.#sync()).ciphers,
     read: (id) => this.#request((session) => session.readRecord(id)),
     save: (record) => this.#request((session) => session.saveRecord(record)),
   });
@@ -203,9 +203,13 @@ export class VaultClient {
     return this.#saver.own.createdFrom(form);
   }
 
-  /** Whether all that has happened to a record between two revisions are saves of this client. */
-  isOwnChange(id: string, from: string, to: string): boolean {
-    return this.#saver.own.replacedBy(id, to)?.includes(from) ?? false;
+  /**
+   * Whether all that has happened to a record between two revisions are saves of this client. Without
+   * the first one, whether the second is such a save.
+   */
+  isOwnChange(id: string, from: string | undefined, to: string): boolean {
+    const replaced = this.#saver.own.replacedBy(id, to);
+    return replaced !== undefined && (from === undefined || replaced.includes(from));
   }
 
   /** Makes a random password. Nobody has to be signed in. */
