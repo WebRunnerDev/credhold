@@ -6,16 +6,16 @@ const CHARACTERS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#
 const anyCharacter = () => CHARACTERS[Math.floor(Math.random() * CHARACTERS.length)] ?? "";
 
 /**
- * The characters run and stop from left to right at the text. That happens when `run` changes. A
- * change of the text alone shows it at once.
+ * The characters run and stop from left to right at the text. That happens once for every `run`, with
+ * the first text that comes with it. Another text of the same run shows at once.
  */
-export function useRunningText(text: string, run: number): string {
+export function useRunningText(text: string, run: number | undefined): string {
   const [shown, setShown] = useState(text);
   const lastRun = useRef<number>(undefined);
   useEffect(() => {
-    const hasMotion = lastRun.current !== run && !isStill();
-    lastRun.current = run;
-    if (!text || !hasMotion) {
+    const isNewRun = text !== "" && lastRun.current !== run;
+    if (isNewRun) lastRun.current = run;
+    if (!isNewRun || isStill()) {
       setShown(text);
       return;
     }

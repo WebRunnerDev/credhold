@@ -41,8 +41,8 @@ export function PasswordGenerator({ onUse, onClose }: PasswordGeneratorProps) {
   const [options, setOptions] = useState(START);
   /** Another one for every password that the user asks for without a change of the options. */
   const [attempt, setAttempt] = useState(0);
-  const { generated, hasFailed } = useGenerated(options, attempt);
-  const shown = useRunningText(generated?.password ?? "", attempt);
+  const { generated, hasFailed, attempt: made } = useGenerated(options, attempt);
+  const shown = useRunningText(generated?.password ?? "", made);
   const isEmpty = !SET_NAMES.some((name) => options[name]);
   const change = (part: Partial<PasswordOptions>) => setOptions({ ...options, ...part });
 
@@ -71,7 +71,13 @@ export function PasswordGenerator({ onUse, onClose }: PasswordGeneratorProps) {
         <p className="min-h-[calc(3lh+2*var(--zsd-spacing-sm)+2px)] break-all rounded-zsd-sm border border-input bg-muted px-zsd-md py-zsd-sm font-zsd-data-md text-zsd-data-md">
           {isEmpty ? <span className="text-muted-foreground">{text.nothing}</span> : shown}
         </p>
-        <FieldNote id={NOTE_ID} isError={isEmpty || hasFailed} role={isEmpty ? "alert" : undefined}>
+        <FieldNote
+          // Another element for every failure, or the same words again would not be announced.
+          key={hasFailed ? `failed-${made}` : "note"}
+          id={NOTE_ID}
+          isError={isEmpty || hasFailed}
+          role={isEmpty || hasFailed ? "alert" : undefined}
+        >
           {isEmpty ? text.noSets : hasFailed ? text.failed : text.strength(generated?.bits ?? 0)}
         </FieldNote>
       </div>
@@ -112,15 +118,20 @@ export function PasswordGenerator({ onUse, onClose }: PasswordGeneratorProps) {
   );
 }
 
+interface Generated {
+  generated?: GeneratedPassword;
+  hasFailed: boolean;
+  /** The attempt that it came from, while the next one may be under way. */
+  attempt?: number;
+}
+
 /** The password for these options, made anew at every change of them and at every attempt. */
 function useGenerated(options: PasswordOptions, attempt: number) {
-  const [result, setResult] = useState<{ generated?: GeneratedPassword; hasFailed: boolean }>({
-    hasFailed: false,
-  });
+  const [result, setResult] = useState<Generated>({ hasFailed: false });
   useEffect(() => {
     let isLate = false;
     const show = (generated?: GeneratedPassword, hasFailed = false) => {
-      if (!isLate) setResult({ generated, hasFailed });
+      if (!isLate) setResult({ generated, hasFailed, attempt });
     };
     if (SET_NAMES.some((name) => options[name])) {
       getAccess()
