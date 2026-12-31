@@ -3,7 +3,7 @@
 import { appendFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { type Crypto, loadCrypto } from "@credhold/crypto";
-import { importRequest, leftOut, registrationFor } from "./account";
+import { emailFor, importRequest, leftOut, registrationFor } from "./account";
 import { parseServerAddress } from "./address";
 import { CLIENT_VERSION, importVault, isWeakKdfRefusal, oneLine, register } from "./server";
 import { pinnedSdk, prepareSuite, runLiveTests } from "./suite";
@@ -50,7 +50,7 @@ async function main() {
   const sdkCrypto = await loadCrypto();
   const outcomes: Outcome[] = [];
   for (const vector of readVectors(join(checkout, "test-vectors/users"))) {
-    const email = `sdk-tests-${tag}-${vector.name}@example.com`;
+    const email = emailFor(tag, vector.name);
     console.log(`\n=== ${vector.name}`);
     const start = performance.now();
     const outcome = await testAccount(sdkCrypto, { suite, server, email }, vector).catch(

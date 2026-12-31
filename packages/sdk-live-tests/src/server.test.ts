@@ -4,18 +4,19 @@ import { KdfType, type Registration } from "@credhold/crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import { importVault, isWeakKdfRefusal, register } from "./server";
 
-type Answers = Record<string, { status?: number; body: unknown }>;
+type Answer = { status?: number; body: unknown };
+/** A list is given out one by one, and its last answer from then on. */
+type Answers = Record<string, Answer | Answer[]>;
 
 let stop = () => {};
 afterEach(() => stop());
 
-/** A server with fixed answers by path. */
+/** A server with set answers by path. */
 async function serve(answers: Answers): Promise<string> {
   const server = createServer((request, response) => {
-    const { status = 200, body } = answers[String(request.url).split("?")[0] ?? ""] ?? {
-      status: 404,
-      body: {},
-    };
+    const set = answers[String(request.url).split("?")[0] ?? ""];
+    const answer = Array.isArray(set) ? (set.length > 1 ? set.shift() : set[0]) : set;
+    const { status = 200, body } = answer ?? { status: 404, body: {} };
     response.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(body));
   });
   await new Promise<void>((listening) => server.listen(0, "127.0.0.1", listening));
@@ -63,6 +64,34 @@ describe("a registration that the server refuses", () => {
 
   it("is a failure when the KDF is strong enough", async () => {
     expect(await isExpected(600_000, 400, credhold)).toBe(false);
+  });
+});
+
+describe("a registration over the limit on attempts", () => {
+  const start = "/identity/accounts/register/send-verification-email";
+  const finish = "/identity/accounts/register/finish";
+  const refusal = (message: string) => ({ status: 400, body: { errorModel: { message } } });
+  const tooMany = refusal("Too many attempts. Try again in 1 seconds.");
+
+  it("waits as long as the server says, at either step, and goes on", async () => {
+    const server = await serve({
+      [start]: [tooMany, { body: "token" }],
+      [finish]: [tooMany, { body: {} }],
+    });
+    const began = performance.now();
+    await expect(register(server, registration(600_000))).resolves.toBeUndefined();
+    expect(performance.now() - began).toBeGreaterThanOrEqual(1900);
+  });
+
+  it("does not try again after any other refusal", async () => {
+    const server = await serve({ [start]: [refusal("Not allowed"), { body: "token" }] });
+    await expect(register(server, registration(600_000))).rejects.toThrow("Not allowed");
+  });
+
+  it("gives up on a server that never lets it in", async () => {
+    const never = refusal("Too many attempts. Try again in 0 seconds.");
+    const server = await serve({ [start]: never });
+    await expect(register(server, registration(600_000))).rejects.toThrow("Too many attempts");
   });
 });
 

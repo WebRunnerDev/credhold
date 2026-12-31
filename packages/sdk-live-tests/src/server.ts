@@ -1,5 +1,6 @@
 import { type Kdf, KdfType, type Registration } from "@credhold/crypto";
 import type { importRequest } from "./account";
+import { waitOutLimit } from "./attempt-limit";
 
 /** The first version of the official clients that servers let into a v2 account. */
 export const CLIENT_VERSION = "2026.10.1";
@@ -86,14 +87,16 @@ const postJson = (url: string, body: unknown, token?: string) =>
 export async function register(server: string, registration: Registration): Promise<void> {
   const accounts = `${server}/identity/accounts/register`;
   const { email, accountKeys, ...rest } = registration;
-  const answer = await postJson(`${accounts}/send-verification-email`, {
-    email,
-    name: "SDK live tests",
-    receiveMarketingEmails: false,
-  });
+  const answer = await waitOutLimit(() =>
+    postJson(`${accounts}/send-verification-email`, {
+      email,
+      name: "SDK live tests",
+      receiveMarketingEmails: false,
+    }),
+  );
   if (!answer) throw new RefusedError("The server confirms registration by mail");
   const { wrappedPrivateKey, publicKey } = accountKeys.publicKeyEncryptionKeyPair;
-  await postJson(`${accounts}/finish`, {
+  const request = {
     ...rest,
     email,
     emailVerificationToken: JSON.parse(answer),
@@ -107,7 +110,8 @@ export async function register(server: string, registration: Registration): Prom
           },
         }
       : { userAsymmetricKeys: { encryptedPrivateKey: wrappedPrivateKey, publicKey } }),
-  });
+  };
+  await waitOutLimit(() => postJson(`${accounts}/finish`, request));
 }
 
 /**
