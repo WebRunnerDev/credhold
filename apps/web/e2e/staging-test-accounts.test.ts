@@ -1,7 +1,7 @@
 import { RecordType } from "@credhold/crypto";
 import { expect, it } from "vitest";
 import { emailFor } from "../../../packages/sdk-live-tests/src/account";
-import { allowSql, bwEmail, removeSql } from "../staging-checks/test-accounts";
+import { allowSql, bwEmail, removeSql, webEmail } from "../staging-checks/test-accounts";
 import { newClient, startServer } from "./server";
 
 const server = startServer();
@@ -36,27 +36,30 @@ it("lets the test accounts of a run in, then removes them with all that is their
   }
   const before = await server.countRows();
   // Left by a run that was cancelled.
-  const [leftover, ...current] = [
-    bwEmail("staging-7-1"),
+  const leftovers = [bwEmail("staging-7-1"), webEmail("staging-7-1")];
+  const current = [
     bwEmail("staging-8-2"),
+    webEmail("staging-8-2"),
     emailFor("staging-8-2", "v2-argon2id-blob"),
   ];
-  await server.runSql(allowSql([leftover]));
-  await fillAccount(leftover);
+  await server.runSql(allowSql(leftovers));
+  for (const email of leftovers) await fillAccount(email);
 
   await server.runSql(allowSql(current));
-  expect(await canSignIn(leftover)).toBe(false);
+  for (const email of leftovers) expect(await canSignIn(email)).toBe(false);
   for (const email of current) await fillAccount(email);
   const { attempts: _, ...filled } = await server.countRows();
-  expect(filled).toMatchObject({ users: 4, devices: 4, records: 4, folders: 4 });
-  expect(filled).toMatchObject({ record_preferences: 4, email_allowlist: 4 });
+  expect(filled).toMatchObject({ users: 5, devices: 5, records: 5, folders: 5 });
+  expect(filled).toMatchObject({ record_preferences: 5, email_allowlist: 5 });
 
   await server.runSql(removeSql());
   // Counted attempts name nobody, and the nightly job deletes them.
   expect({ ...(await server.countRows()), attempts: 0 }).toEqual({ ...before, attempts: 0 });
   for (const email of others) expect(await canSignIn(email)).toBe(true);
-  const again = newClient(server.url()).register({ email: leftover, masterPassword });
-  await expect(again).rejects.toMatchObject({ code: "email-not-allowed" });
+  for (const email of leftovers) {
+    const again = newClient(server.url()).register({ email, masterPassword });
+    await expect(again).rejects.toMatchObject({ code: "email-not-allowed" });
+  }
 });
 
 it("puts nothing on the allowlist that the removal would not find", () => {

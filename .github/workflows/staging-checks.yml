@@ -24,7 +24,7 @@ env:
   ACCOUNT_TAG: staging-${{ github.run_id }}-${{ github.run_attempt }}
 
 # The Cloudflare token is only in the steps that run Wrangler, and those are in jobs of their own:
-# `bw` and the tests of the SDK never share a machine with it.
+# `bw`, the browser and the tests of the SDK never share a machine with it.
 jobs:
   allow-accounts:
     runs-on: ubuntu-24.04
@@ -98,8 +98,34 @@ jobs:
         env:
           SERVER_URL: ${{ inputs.server_url }}
 
+  web-browser:
+    needs: allow-accounts
+    runs-on: ubuntu-24.04
+    # Up to 10 of them go on waiting for the server's limit on attempts.
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      # The version of playwright-core, which package.json pins, decides the version of the browser.
+      - name: Install Chromium
+        working-directory: apps/web
+        run: bun run playwright-core install --with-deps --no-shell chromium
+      # It keeps no trace, video or screenshot: they would hold the master password and the tokens.
+      - name: Take the web through its main path
+        run: bun apps/web/staging-checks/web-browser.ts
+        env:
+          SERVER_URL: ${{ inputs.server_url }}
+
   remove-accounts:
-    needs: [allow-accounts, sdk-live-tests, bw-cli]
+    needs: [allow-accounts, sdk-live-tests, bw-cli, web-browser]
     # Also after a failure or a cancellation. What is left even so, the next run removes.
     if: always()
     runs-on: ubuntu-24.04
