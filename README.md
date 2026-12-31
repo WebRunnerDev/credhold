@@ -227,10 +227,10 @@ it from outside, as a part of the same run of `Deploy`. A failed check fails tha
 its job says what went wrong. The new version stays deployed. The next deployment waits for the checks
 to end.
 
-- **`bw-cli`**: our vault client registers an account, and the official `bw` CLI signs in, syncs, creates
-  a folder and a record, edits the record, deletes both and signs out. After each write our client looks
-  at whether the server really has it. The version of `bw` and the digest of its release are in the
-  workflow.
+- **`bw-cli`**: the Credhold client registers an account, and the official `bw` CLI signs in, syncs,
+  creates a folder and a record, edits the record, deletes both and signs out. After each write the
+  Credhold client looks at whether the server really has it. The version of `bw` and the digest of its
+  release are in the workflow.
 - **`sdk-live-tests`**: the [tests of the Bitwarden SDK](#tests-of-the-bitwarden-sdk).
 
 The emails of the test accounts are `<check>-staging-<run id>-<attempt>-<name>@example.com`. The

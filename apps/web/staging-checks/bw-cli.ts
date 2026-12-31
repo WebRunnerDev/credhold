@@ -1,6 +1,6 @@
-// Takes the official `bw` CLI through the life of an account on the server at SERVER_URL. Our vault
-// client registers the account, and afterwards looks at whether what `bw` wrote is really there. How
-// to use it: "Checks of staging" in the README.
+// Takes the official `bw` CLI through the life of an account on the server at SERVER_URL. The
+// Credhold client registers the account, and afterwards looks at whether what `bw` wrote is really
+// there. How to use it: "Checks of staging" in the README.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -58,9 +58,13 @@ function newBw(program: string, dataFolder: string) {
       // As `bw encode` does. Not an argument, which every process on the machine could read.
       input: input && Buffer.from(JSON.stringify(input)).toString("base64"),
     });
-    if (error) throw error;
-    if (status !== 0) {
-      throw new Error(`bw ${args.join(" ")} ended with ${status ?? signal}: ${stderr || stdout}`);
+    if (error || status !== 0) {
+      // What `bw login` prints to stdout is the session key, which is not among the secrets yet.
+      const printed = args[0] === "login" ? [stderr] : [stderr, stdout];
+      // After a timeout there is an error and output, for a missing program an error alone.
+      const said = printed.filter(Boolean).join("\n") || "it printed nothing to show";
+      const end = error?.message ?? status ?? signal;
+      throw new Error(`bw ${args.join(" ")} ended with ${end}: ${said}`);
     }
     return stdout.trim();
   };

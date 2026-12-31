@@ -1,6 +1,9 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
-/** Enough for a few refusals in a row, few enough to fail well before a job times out. */
+/**
+ * Enough for a few refusals in a row. It bounds one call, not a run: a run makes many calls and goes on
+ * after one that failed, so if the server never lets it in, its job can time out first.
+ */
 const MAX_WAITS = 5;
 
 /**
