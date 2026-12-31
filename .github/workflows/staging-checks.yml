@@ -1,0 +1,131 @@
+name: Staging checks
+
+# Checks a new deployment to staging from outside, as the official clients see it. Only for staging:
+# the accounts go into the database of apps/web/environments/staging.json, whatever the address is.
+on:
+  workflow_call:
+    inputs:
+      server_url:
+        description: "Address of staging"
+        type: string
+        required: true
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        required: true
+      CLOUDFLARE_ACCOUNT_ID:
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  # Part of every test email, and new for every attempt. The jobs below repeat it where `env` is not
+  # available. apps/web/staging-checks/test-accounts.ts knows its form.
+  ACCOUNT_TAG: staging-${{ github.run_id }}-${{ github.run_attempt }}
+
+# The Cloudflare token is only in the steps that run Wrangler, and those are in jobs of their own:
+# `bw` and the tests of the SDK never share a machine with it.
+jobs:
+  allow-accounts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: Find the commit of the pinned SDK
+        id: sdk
+        run: echo "commit=$(cat packages/crypto/node_modules/@bitwarden/sdk-internal/VERSION)" >> "$GITHUB_OUTPUT"
+      # Only for the names of the test vectors, which are in the emails.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: bitwarden/sdk-internal
+          ref: ${{ steps.sdk.outputs.commit }}
+          path: sdk-internal
+          persist-credentials: false
+          sparse-checkout: test-vectors/users
+      - name: Write the SQL
+        run: |
+          bun apps/web/staging-checks/test-accounts.ts allow "$ACCOUNT_TAG" \
+            sdk-internal/test-vectors/users > "$RUNNER_TEMP/accounts.sql"
+      - name: Let the test accounts register
+        working-directory: apps/web
+        run: |
+          bun run wrangler d1 execute DB --remote --yes --config environments/staging.json \
+            --command "$(cat "$RUNNER_TEMP/accounts.sql")"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  sdk-live-tests:
+    needs: allow-accounts
+    uses: ./.github/workflows/sdk-live-tests.yml
+    with:
+      server_url: ${{ inputs.server_url }}
+      account_tag: staging-${{ github.run_id }}-${{ github.run_attempt }}
+
+  bw-cli:
+    needs: allow-accounts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      # The official build. To update it, change both values; the release page shows the digest.
+      - name: Install bw
+        run: |
+          curl --silent --show-error --fail --location --retry 3 --output "$RUNNER_TEMP/bw.zip" \
+            "https://github.com/bitwarden/clients/releases/download/cli-v$VERSION/bw-bit-linux-$VERSION.zip"
+          echo "$SHA256  $RUNNER_TEMP/bw.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/bw.zip" bw -d "$RUNNER_TEMP"
+        env:
+          VERSION: 2026.11.2
+          SHA256: 977bd4e52e0164285cd0567fc1767d5ce768eb325ca3cf6fde07ae0782f480c1
+      - name: Take bw through the life of an account
+        run: BW="$RUNNER_TEMP/bw" bun apps/web/staging-checks/bw-cli.ts
+        env:
+          SERVER_URL: ${{ inputs.server_url }}
+
+  remove-accounts:
+    needs: [allow-accounts, sdk-live-tests, bw-cli]
+    # Also after a failure or a cancellation. What is left even so, the next run removes.
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: Write the SQL
+        run: bun apps/web/staging-checks/test-accounts.ts remove > "$RUNNER_TEMP/accounts.sql"
+      - name: Remove the test accounts
+        working-directory: apps/web
+        run: |
+          bun run wrangler d1 execute DB --remote --yes --config environments/staging.json \
+            --command "$(cat "$RUNNER_TEMP/accounts.sql")"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Say how to run the checks again
+        if: contains(needs.*.result, 'failure')
+        run: |
+          echo "::notice::To repeat the checks, re-run all jobs. The failed ones alone cannot register: their test accounts are off the allowlist."

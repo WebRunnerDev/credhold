@@ -1,6 +1,9 @@
 import type { AccountToOpen, Crypto, Registration } from "@credhold/crypto";
 import type { Vector } from "./vectors";
 
+/** The email of a test account. The accounts of one run share a tag. */
+export const emailFor = (tag: string, vector: string) => `sdk-tests-${tag}-${vector}@example.com`;
+
 /**
  * The registration of a test account under another email. The email is the salt of the password hash
  * and of the wrapped user key, so both are made anew; the keys and the encrypted vault stay.
