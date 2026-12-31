@@ -6,10 +6,13 @@ import { readVectors } from "../../../packages/sdk-live-tests/src/vectors";
 // This file only prints the SQL: Wrangler runs it, in a step that runs nothing else.
 
 /** What the emails begin with, one for each check. A new check needs its own here. */
-const CHECKS = ["sdk-tests", "bw-tests"];
+const CHECKS = ["sdk-tests", "bw-tests", "web-tests"];
 
 /** The email that the scenario of the `bw` CLI registers. The accounts of one run share a tag. */
 export const bwEmail = (tag: string) => `bw-tests-${tag}-cli@example.com`;
+
+/** The email that the scenario of the web registers. */
+export const webEmail = (tag: string) => `web-tests-${tag}-browser@example.com`;
 
 const IS_TEST_EMAIL = new RegExp(
   `^(${CHECKS.join("|")})-staging-[0-9]+-[0-9]+-[a-z0-9-]+@example\\.com$`,
@@ -44,7 +47,7 @@ if (import.meta.main) {
     console.log(removeSql());
   } else if (command === "allow" && tag && vectors) {
     const sdkEmails = readVectors(vectors).map(({ name }) => emailFor(tag, name));
-    console.log(allowSql([...sdkEmails, bwEmail(tag)]));
+    console.log(allowSql([...sdkEmails, bwEmail(tag), webEmail(tag)]));
   } else {
     throw new Error(
       "Usage: test-accounts.ts remove | allow <tag> <folder of the SDK test vectors>",

@@ -3,7 +3,7 @@
 // there. How to use it: "Checks of staging" in the README.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,19 +12,10 @@ import { parseServerAddress } from "../../../packages/sdk-live-tests/src/address
 import { waitOutLimit } from "../../../packages/sdk-live-tests/src/attempt-limit";
 import type { SavedSession } from "../src/vault-client/session";
 import { VaultClient } from "../src/vault-client/vault-client";
+import { keepSecret, newSecret, runCheck, step } from "./check";
 import { bwEmail } from "./test-accounts";
 
 const UNKNOWN_BROWSER = 14;
-
-/** Never printed, whatever fails. */
-const secrets: string[] = [];
-const newSecret = () => {
-  const secret = randomBytes(24).toString("base64url");
-  secrets.push(secret);
-  return secret;
-};
-const withoutSecrets = (text: string) =>
-  secrets.reduce((clean, secret) => clean.replaceAll(secret, "***"), text);
 
 function newVaultClient(serverUrl: string): VaultClient {
   let saved: SavedSession | null = null;
@@ -77,22 +68,10 @@ function newBw(program: string, dataFolder: string) {
       const session = run(["login", email, "--passwordenv", "BW_PASSWORD", "--raw"]);
       delete env.BW_PASSWORD;
       assert.ok(session, "bw login gave no session key");
-      secrets.push(session);
+      keepSecret(session);
       env.BW_SESSION = session;
     },
   };
-}
-
-async function step<Result>(name: string, work: () => Result | Promise<Result>): Promise<Result> {
-  const start = performance.now();
-  try {
-    const result = await work();
-    console.log(`ok      ${name} (${((performance.now() - start) / 1000).toFixed(1)} s)`);
-    return result;
-  } catch (error) {
-    console.log(`FAILED  ${name}`);
-    throw error;
-  }
 }
 
 async function scenario(server: string, email: string, bw: ReturnType<typeof newBw>) {
@@ -179,7 +158,7 @@ async function scenario(server: string, email: string, bw: ReturnType<typeof new
 }
 
 const dataFolder = mkdtempSync(join(tmpdir(), "bw-cli-"));
-try {
+await runCheck(async () => {
   const server = parseServerAddress(process.env.SERVER_URL);
   const { BW, ACCOUNT_TAG } = process.env;
   if (!BW || !ACCOUNT_TAG)
@@ -187,12 +166,5 @@ try {
   const bw = newBw(BW, dataFolder);
   console.log(`bw ${bw.run(["--version"])} against ${server}`);
   await scenario(server, bwEmail(ACCOUNT_TAG), bw);
-} catch (error) {
-  // Not the error itself, whose fields would be printed as they are.
-  console.error(
-    withoutSecrets(error instanceof Error ? (error.stack ?? error.message) : `${error}`),
-  );
-  process.exitCode = 1;
-} finally {
-  rmSync(dataFolder, { recursive: true, force: true });
-}
+});
+rmSync(dataFolder, { recursive: true, force: true });

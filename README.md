@@ -231,6 +231,11 @@ to end.
   creates a folder and a record, edits the record, deletes both and signs out. After each write the
   Credhold client looks at whether the server really has it. The version of `bw` and the digest of its
   release are in the workflow.
+- **`web-browser`**: a real Chromium takes our web through its main path. A visitor registers, signs in,
+  locks and unlocks the vault and creates a login, which has to be there after a reload and an unlock.
+  The check also fails if the home page or the licenses page requests the WASM of the encryption, signed
+  out or signed in, or if the vault page does not. It keeps no trace, video or screenshot, which would
+  hold the master password. `playwright-core` in `apps/web/package.json` decides the version of Chromium.
 - **`sdk-live-tests`**: the [tests of the Bitwarden SDK](#tests-of-the-bitwarden-sdk).
 
 The emails of the test accounts are `<check>-staging-<run id>-<attempt>-<name>@example.com`. The
@@ -253,6 +258,14 @@ stays there:
 ```sh
 SERVER_URL=https://vault.example.com BW=/path/to/bw ACCOUNT_TAG=mine \
   bun apps/web/staging-checks/bw-cli.ts
+```
+
+The browser check takes any address, and the email `web-tests-<tag>-browser@example.com`. It needs its
+Chromium once: `bun run playwright-core install --no-shell chromium` in `apps/web`.
+
+```sh
+SERVER_URL=https://vault.example.com ACCOUNT_TAG=mine \
+  bun apps/web/staging-checks/web-browser.ts
 ```
 
 ## Deployment
