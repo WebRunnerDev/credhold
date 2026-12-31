@@ -44,6 +44,9 @@ jobs:
         environment: [staging]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    outputs:
+      # One output per environment that is checked: legs of a matrix overwrite an output they share.
+      staging_url: ${{ steps.address.outputs.staging_url }}
     environment:
       name: ${{ matrix.environment }}
       url: ${{ steps.deploy.outputs.url }}
@@ -100,3 +103,19 @@ jobs:
         env:
           URL: ${{ steps.deploy.outputs.url }}
           VERSION: ${{ steps.deploy.outputs.version }}
+      - name: Pass the address on
+        id: address
+        run: echo "${ENVIRONMENT}_url=$URL" >> "$GITHUB_OUTPUT"
+        env:
+          ENVIRONMENT: ${{ matrix.environment }}
+          URL: ${{ steps.deploy.outputs.url }}
+
+  # Only staging: they register test accounts, whose passwords are partly public.
+  check-staging:
+    needs: deploy
+    uses: ./.github/workflows/staging-checks.yml
+    with:
+      server_url: ${{ needs.deploy.outputs.staging_url }}
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
