@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { vector, vectors } from "../test/vectors";
 import {
   KdfType,
@@ -163,4 +163,31 @@ it("reads and writes folders, keeps their unknown fields and reports a damaged n
       await expect(opened.decryptFolder(damaged)).rejects.toBeInstanceOf(UnreadableDataError);
     }
   }
+});
+
+describe("a text sealed for the time of a lock", () => {
+  const text = JSON.stringify({ password: "hunter2", note: "a|\u{1f511}\n".repeat(20_000) });
+
+  it("is encrypted at once, and opens after the account is opened again", async () => {
+    for (const { account } of vectors) {
+      const before = await crypto.openAccount(account);
+      const sealed = before.sealText(text);
+      await before.lock();
+
+      expect(typeof sealed).toBe("string");
+      expect(sealed).not.toContain("hunter2");
+      expect(() => before.openText(sealed)).toThrow("locked");
+      const after = await crypto.openAccount(account);
+      expect(after.openText(sealed)).toBe(text);
+    }
+  });
+
+  it("does not open with the keys of another account, or damaged", async () => {
+    const own = await crypto.openAccount(vector("v2-argon2id-blob").account);
+    const other = await crypto.openAccount(vector("v1-argon2id-password").account);
+    const sealed = own.sealText(text);
+
+    expect(() => other.openText(sealed)).toThrow(UnreadableDataError);
+    expect(() => own.openText(`${sealed.slice(0, -8)}AAAAAAA=`)).toThrow(UnreadableDataError);
+  });
 });

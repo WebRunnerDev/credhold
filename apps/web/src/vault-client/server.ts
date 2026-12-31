@@ -1,6 +1,6 @@
 import type { AccountKeys, EncryptedFolder, EncryptedRecord, Registration } from "@credhold/crypto";
 import { z } from "zod";
-import { VaultClientError } from "./errors";
+import { VaultClientError, type VaultClientErrorCode } from "./errors";
 
 // The requests of the Bitwarden protocol that the vault client makes (ADR 0006), as the official
 // clients make them.
@@ -17,15 +17,28 @@ export class Refusal extends VaultClientError {
     /** The code that clients act on, such as "invalid_grant". */
     readonly reasonCode: string,
   ) {
-    const code = reasonCode === TOO_MANY_ATTEMPTS ? "too-many-attempts" : "server";
+    // Without the code it comes from something in front of the server.
+    const isTooMany = reasonCode === TOO_MANY_ATTEMPTS || status === 429;
+    const code = isTooMany ? "too-many-attempts" : "server";
     super(code, `The server answered ${status}${reason && `: ${reason}`}`);
   }
 }
 
-// The protocol has no codes for these two, only texts: auth/passwords.ts and
+// The protocol has no codes for these, only texts: auth/passwords.ts and
 // accounts/registration.ts in packages/server/src.
 export const WRONG_CREDENTIALS = "Username or password is incorrect. Try again";
 export const NOT_ALLOWED = "Registration not allowed or user already exists";
+// Nor for these: vault/records.ts and vault/content.ts.
+export const OUT_OF_DATE =
+  "The client copy of this cipher is out of date. Resync the client and try again.";
+export const TOO_LARGE = "The record is too large to be stored";
+
+/** Turns the refusal with this text into the error that it means here. */
+export const rename =
+  (reason: string, code: VaultClientErrorCode, message: string) => (error: unknown) => {
+    if (!(error instanceof Refusal) || error.reason !== reason) throw error;
+    throw new VaultClientError(code, message, { cause: error });
+  };
 
 /** The device as the user sees it in the list of devices. One identifier has one session. */
 export interface DeviceInfo {
@@ -145,6 +158,28 @@ export class Server {
     return this.#send("/api/sync?excludeDomains=true", syncAnswer, {
       headers: { Authorization: `Bearer ${sessionToken}` },
     });
+  }
+
+  readRecord(sessionToken: string, id: string): Promise<EncryptedRecord> {
+    return this.#send(
+      `/api/ciphers/${encodeURIComponent(id)}`,
+      z.custom<EncryptedRecord>(isObject),
+      { headers: { Authorization: `Bearer ${sessionToken}` } },
+    );
+  }
+
+  /** Creates a record, or replaces the one with its id. Returns it as the server has it now. */
+  saveRecord(sessionToken: string, record: EncryptedRecord): Promise<EncryptedRecord> {
+    const { id, revisionDate } = record;
+    return this.#send(
+      id ? `/api/ciphers/${encodeURIComponent(String(id))}` : "/api/ciphers",
+      z.custom<EncryptedRecord>(isObject),
+      {
+        method: id ? "PUT" : "POST",
+        headers: { Authorization: `Bearer ${sessionToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ ...record, lastKnownRevisionDate: revisionDate }),
+      },
+    );
   }
 
   /** Signs a device of the user out. Goes on when the page is closed right after. */

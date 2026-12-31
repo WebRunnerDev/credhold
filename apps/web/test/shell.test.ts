@@ -107,7 +107,7 @@ describe("the home page", () => {
   it("says what the web vault cannot do yet and how to sign in to this server", async () => {
     const { html } = await open({ "Accept-Language": "en" });
 
-    expect(html).toContain("To create or change one, you need a compatible client for now");
+    expect(html).toContain("To edit records of the other types, you need a compatible client");
     expect(html).toMatch(/bw config server https?:\/\/[^<]+</);
   });
 

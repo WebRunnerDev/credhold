@@ -1,16 +1,18 @@
 import type { Folder, VaultRecord } from "@credhold/crypto";
 import ArrowLeft from "lucide-react/icons/arrow-left";
-import { type RefObject, useLayoutEffect, useRef } from "react";
+import Pencil from "lucide-react/icons/pencil";
+import { useRef } from "react";
+import { Alert } from "../components/ui/alert";
 import { Button } from "../components/ui/button";
 import { Icon } from "../components/ui/icon";
 import { formatTime } from "../lib/format-time";
-import { animate } from "../lib/motion";
+import { isEditedHere } from "../record-form/draft";
 import { usePreferences, useText } from "../shell/preferences";
 import { ConfirmForm } from "./confirm-form";
 import { FieldRow } from "./record-field";
 import { fieldsOf } from "./record-fields";
-import { isEditedHere } from "./record-types";
 import { useCopy } from "./use-copy";
+import { useSequence } from "./use-sequence";
 
 interface RecordViewProps {
   record: VaultRecord;
@@ -20,32 +22,61 @@ interface RecordViewProps {
   onConfirmed: () => void;
   /** Leads back to the list where only one of the two is on the screen. */
   onBack: () => void;
+  onEdit: () => void;
+  /** Whether an edit that the user has closed is still being saved. */
+  isSaving: boolean;
   /** Without motion, while the user runs through the list. */
   isStill: boolean;
 }
+
+const SAVING_ID = "record-still-saving";
 
 /** The name of a field, as in the rows above. */
 const TERM = "font-zsd-label-md text-muted-foreground text-zsd-label-md";
 
 /** One record. Give it a key: what is revealed in one must not stay revealed in the next. */
-export function RecordView({ record, onBack, ...props }: RecordViewProps) {
-  const { records: text } = useText();
+export function RecordView({ record, onBack, onEdit, isSaving, ...props }: RecordViewProps) {
+  const { records: text, recordForm } = useText();
   const { isConfirmed, onConfirmed } = props;
+  const isLocked = record.reprompt !== 0 && !isConfirmed;
   return (
     <article className="grid max-w-(--zsd-x-zsd-layout-record-form-max) gap-zsd-xl">
       <Button variant="secondary" onClick={onBack} className="justify-self-start zsd-md:hidden">
         <Icon of={ArrowLeft} />
         {text.back}
       </Button>
-      <header className="grid justify-items-start gap-zsd-sm">
-        <p className="border border-border bg-muted p-zsd-xs font-zsd-label-mono text-muted-foreground text-zsd-label-mono uppercase">
+      <header className="grid gap-zsd-sm">
+        <p className="justify-self-start border border-border bg-muted p-zsd-xs font-zsd-label-mono text-muted-foreground text-zsd-label-mono uppercase">
           {text.types[record.type]}
         </p>
-        <h2 className="wrap-anywhere min-w-0 font-zsd-headline-md text-zsd-headline-md">
-          {record.name || text.unnamed}
-        </h2>
+        <div className="flex items-start gap-zsd-sm">
+          <h2 className="wrap-anywhere min-w-0 flex-1 font-zsd-headline-md text-zsd-headline-md">
+            {record.name || text.unnamed}
+          </h2>
+          {isEditedHere(record.type) && !isLocked && (
+            <Button
+              variant="secondary"
+              disabled={isSaving}
+              aria-describedby={isSaving ? SAVING_ID : undefined}
+              onClick={onEdit}
+            >
+              <Icon of={Pencil} />
+              {recordForm.edit}
+            </Button>
+          )}
+        </div>
+        {isSaving && (
+          <p id={SAVING_ID} className="text-muted-foreground">
+            {recordForm.stillSaving}
+          </p>
+        )}
+        {record.archivedDate && (
+          <Alert variant="warning" role="alert">
+            <p>{text.inArchive}</p>
+          </Alert>
+        )}
       </header>
-      {record.reprompt && !isConfirmed ? (
+      {isLocked ? (
         <ConfirmForm onConfirmed={onConfirmed} />
       ) : (
         <Content record={record} {...props} />
@@ -114,16 +145,4 @@ function Content({
       </p>
     </div>
   );
-}
-
-/** The parts of a record appear one after another, those that are on the screen. */
-function useSequence(element: RefObject<HTMLElement | null>, isStill: boolean) {
-  useLayoutEffect(() => {
-    if (isStill) return;
-    const parts = [...(element.current?.querySelectorAll("[data-step]") ?? [])];
-    const inView = parts.filter((part) => part.getBoundingClientRect().top < innerHeight);
-    for (const [step, part] of inView.entries()) {
-      animate(part, [{ transform: "translateX(12px)", opacity: 0 }, {}], "base", step);
-    }
-  }, []);
 }

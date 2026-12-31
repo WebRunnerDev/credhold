@@ -7,9 +7,17 @@ import { RecordRow } from "./record-row";
 /** So many are drawn or skipped together. */
 const PART = 50;
 
+/** The record that has just been saved, for its motion. */
+export interface SavedRecord {
+  id: string;
+  /** Another number for every save. */
+  run: number;
+}
+
 interface RecordRowsProps {
   records: VaultRecord[];
   selectedId: string | undefined;
+  saved: SavedRecord | undefined;
   /** The same function every time, or the whole list is drawn anew at every step. */
   onOpen: (id: string) => void;
 }
@@ -20,7 +28,7 @@ interface RecordRowsProps {
  * key held down on a slow computer.
  */
 export const RecordRows = memo(function RecordRows(props: RecordRowsProps) {
-  const { records, selectedId, onOpen } = props;
+  const { records, selectedId, saved, onOpen } = props;
   const starts = [];
   for (let start = 0; start < records.length; start += PART) starts.push(start);
   const selected = selectedId ? records.findIndex(({ id }) => id === selectedId) : -1;
@@ -37,6 +45,7 @@ export const RecordRows = memo(function RecordRows(props: RecordRowsProps) {
             records={records}
             start={start}
             selected={isHere(selected) ? selected : undefined}
+            saved={saved}
             tabStop={isHere(tabStop) ? tabStop : undefined}
             onOpen={onOpen}
           />
@@ -46,14 +55,14 @@ export const RecordRows = memo(function RecordRows(props: RecordRowsProps) {
   );
 });
 
-interface PartProps extends Pick<RecordRowsProps, "records" | "onOpen"> {
+interface PartProps extends Pick<RecordRowsProps, "records" | "saved" | "onOpen"> {
   start: number;
   /** Positions in the whole list, if they are in this part. */
   selected: number | undefined;
   tabStop: number | undefined;
 }
 
-const Part = memo(function Part({ records, start, selected, tabStop, onOpen }: PartProps) {
+const Part = memo(function Part({ records, start, selected, tabStop, saved, onOpen }: PartProps) {
   const { records: text } = useText();
   const rows = records.slice(start, start + PART);
   const height = `calc(${rows.length} * max(var(--zsd-spacing-row-height), var(--control-height)))`;
@@ -72,6 +81,7 @@ const Part = memo(function Part({ records, start, selected, tabStop, onOpen }: P
           details={detailsOf(record, text)}
           isSelected={start + index === selected}
           isTabStop={start + index === tabStop}
+          savedRun={saved && saved.id === record.id ? saved.run : undefined}
           onOpen={onOpen}
         />
       ))}

@@ -13,9 +13,17 @@ import type {
 } from "@bitwarden/sdk-internal";
 import { captureRequest, madeUpServer } from "./captured-request";
 import { UnreadableDataError, WrongMasterPasswordError } from "./errors";
-import { decryptFolder, decryptRecord, encryptFolder, encryptRecord } from "./record";
+import {
+  decryptFolder,
+  decryptRecord,
+  type EncryptOptions,
+  encryptFolder,
+  encryptRecord,
+  findByKey,
+} from "./record";
 import type { EncryptedFolder, EncryptedRecord, Folder, VaultRecord } from "./record-shape";
 import type { Client, Sdk } from "./sdk";
+import { openText, sealText } from "./sealed-text";
 
 export const KdfType = { Pbkdf2: 0, Argon2id: 1 } as const;
 
@@ -287,8 +295,13 @@ class OpenedAccount {
   }
 
   /** Encrypts a new or edited record of the personal vault, in the format of the account's version. */
-  encryptRecord(record: VaultRecord): Promise<EncryptedRecord> {
-    return encryptRecord(this.#openSdk(), record);
+  encryptRecord(record: VaultRecord, options?: EncryptOptions): Promise<EncryptedRecord> {
+    return encryptRecord(this.#openSdk(), record, options);
+  }
+
+  /** Finds a record that was encrypted with one of these wrapped keys, also if it was edited since. */
+  findByKey(records: EncryptedRecord[], wrappedKeys: string[]) {
+    return findByKey(this.#openSdk(), records, wrappedKeys);
   }
 
   async decryptFolder(folder: EncryptedFolder): Promise<Folder> {
@@ -297,6 +310,19 @@ class OpenedAccount {
 
   async encryptFolder(folder: Folder): Promise<EncryptedFolder> {
     return encryptFolder(this.#openSdk(), folder);
+  }
+
+  /**
+   * Encrypts a text that is not empty with the user key, and does it before it returns: a page that is
+   * being locked can keep what the user was writing. For the memory of the page, not for the server.
+   */
+  sealText(text: string): string {
+    return sealText(this.#unlocked(), text);
+  }
+
+  /** The reverse of `sealText`. Throws `UnreadableDataError` if another key has sealed the text. */
+  openText(sealed: string): string {
+    return openText(this.#unlocked(), sealed);
   }
 
   /**

@@ -204,8 +204,8 @@ export const SECTIONS = {
 /**
  * Fields of this object that the package does not read, such as those of a newer official client, as
  * the server sent them. They go back to the server **not encrypted**, so nothing else may be put here.
- * The one change on the way back: when a v1 record had no key of its own, what was encrypted in them
- * is encrypted again with the key the record gets.
+ * The one change on the way back: when a v1 record gets a new key, for it had none of its own or it is
+ * a copy, what was encrypted in them is encrypted again with that key.
  *
  * Unknown fields inside the sealed content of a v2 record are not here: the SDK drops them, and they
  * are lost when the record is saved.

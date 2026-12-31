@@ -1,12 +1,21 @@
 import type { VaultRecord } from "@credhold/crypto";
-import { type KeyboardEvent, type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import { Alert } from "../components/ui/alert";
 import { Button } from "../components/ui/button";
 import { TextField } from "../components/ui/text-field";
 import { cn } from "../lib/class-names";
 import { animate } from "../lib/motion";
+import { CreateMenu } from "../record-form/create-menu";
+import type { EditedType } from "../record-form/draft";
 import { useText } from "../shell/preferences";
-import { RecordRows } from "./record-rows";
+import { RecordRows, type SavedRecord } from "./record-rows";
 
 /** Which record is open, and whether the user got to it by holding an arrow key down. */
 export interface Selection {
@@ -25,9 +34,18 @@ interface RecordListProps {
   query: string;
   onQuery: (query: string) => void;
   selection: Selection | undefined;
-  onSelect: (selection: Selection) => void;
+  /** False if the record does not open now, because the user is asked something first. */
+  onSelect: (selection: Selection) => boolean;
   /** The user has pressed a row. The same function every time. */
-  onOpen: (id: string) => void;
+  onOpen: (id: string) => boolean;
+  onCreate: (type: EditedType) => void;
+  saved: SavedRecord | undefined;
+  /** The save whose motion has not run yet. */
+  unseen: SavedRecord | undefined;
+  onSeen: () => void;
+  ref: Ref<HTMLElement>;
+  /** News that do not belong to one record. */
+  notice?: ReactNode;
   className?: string;
 }
 
@@ -35,10 +53,18 @@ const SEARCH_ID = "record-search";
 
 export function RecordList(props: RecordListProps) {
   const { count, shown, hasOthers, unreadableCount, query, onQuery, selection, onSelect } = props;
-  const { vault, records: text } = useText();
+  const { vault, records: text, recordForm } = useText();
+  const isEmpty = count === 0 && !hasOthers && unreadableCount === 0;
   const scroller = useRef<HTMLDivElement>(null);
   useMovingMarker(scroller, selection);
   useScrollToResult(scroller, query.trim(), selection?.id);
+  // Another object for every save, also of the same record.
+  const { saved } = props;
+  useLayoutEffect(() => {
+    if (saved && scroller.current) {
+      rowOf(scroller.current, saved.id)?.scrollIntoView({ block: "nearest" });
+    }
+  }, [saved]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -59,8 +85,7 @@ export function RecordList(props: RecordListProps) {
     if (!id) return;
     event.preventDefault();
     // The same as a press on the row, which on a narrow window leads to the record.
-    if (isEnter) props.onOpen(id);
-    else onSelect({ id, isHeld: event.repeat });
+    if (!(isEnter ? props.onOpen(id) : onSelect({ id, isHeld: event.repeat }))) return;
     const row = scroller.current && rowOf(scroller.current, id);
     row?.focus({ preventScroll: true });
     row?.scrollIntoView({ block: "nearest" });
@@ -68,12 +93,19 @@ export function RecordList(props: RecordListProps) {
 
   return (
     <section
+      ref={props.ref}
       aria-label={text.list}
+      onAnimationEnd={props.onSeen}
       onKeyDown={onKeyDown}
       className={cn("isolate flex min-h-0 flex-col", props.className)}
     >
       <div className="grid gap-zsd-lg border-border border-b p-zsd-lg">
-        <h1 className="font-zsd-headline-lg text-zsd-headline-lg">{vault.allRecords}</h1>
+        <div className="flex min-h-(--control-height) items-center justify-between gap-zsd-sm">
+          <h1 className="wrap-anywhere min-w-0 font-zsd-headline-lg text-zsd-headline-lg">
+            {vault.allRecords}
+          </h1>
+          {!isEmpty && <CreateMenu label={recordForm.create} onCreate={props.onCreate} />}
+        </div>
         {count > 0 && (
           <TextField
             id={SEARCH_ID}
@@ -90,9 +122,14 @@ export function RecordList(props: RecordListProps) {
         </p>
       </div>
       <div ref={scroller} className="relative min-h-0 flex-1 overflow-y-auto">
+        {props.notice}
         {unreadableCount > 0 && <Unreadable count={unreadableCount} isAlone={count === 0} />}
         {count === 0 && hasOthers && <Message {...text.elsewhere} />}
-        {count === 0 && !hasOthers && unreadableCount === 0 && <Message {...vault.empty} />}
+        {isEmpty && (
+          <Message {...vault.empty}>
+            <CreateMenu label={recordForm.createFirst} onCreate={props.onCreate} />
+          </Message>
+        )}
         {count > 0 && shown.length === 0 && (
           <Message title={text.noMatch.title(query.trim())} next={text.noMatch.next}>
             <Button
@@ -106,7 +143,12 @@ export function RecordList(props: RecordListProps) {
             </Button>
           </Message>
         )}
-        <RecordRows records={shown} selectedId={selection?.id} onOpen={props.onOpen} />
+        <RecordRows
+          records={shown}
+          selectedId={selection?.id}
+          saved={props.unseen}
+          onOpen={props.onOpen}
+        />
       </div>
     </section>
   );

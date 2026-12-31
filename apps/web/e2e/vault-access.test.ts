@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BrowserStore, SESSION_KEY } from "../src/session/browser-store";
 import { VaultAccess } from "../src/session/vault-access";
 import { VaultClient } from "../src/vault-client/vault-client";
+import { Browser, hold, type LoadingStep } from "./browser";
 import { newClient, startServer } from "./server";
 import { holdNext } from "./slow-network";
 
@@ -25,82 +26,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** What an attempt waits for before its first request, in this order. */
-type LoadingStep = "client" | "encryption" | "session";
-
-/** Holds back one step of the loading until `release`. */
-function hold(step: LoadingStep) {
-  const reached = Promise.withResolvers<void>();
-  const released = Promise.withResolvers<void>();
-  return {
-    reached: reached.promise,
-    release: released.resolve,
-    before:
-      <T>(ownStep: LoadingStep, work: () => Promise<T>) =>
-      async () => {
-        if (ownStep === step) {
-          reached.resolve();
-          await released.promise;
-        }
-        return work();
-      },
-  };
-}
-
-/** The storage of a browser, which tells the other tabs of a change, and the tabs over it. */
-class Browser {
-  readonly content = new Map<string, string>();
-  readonly #tabs: { access: VaultAccess; channel: EventTarget }[] = [];
-
-  open({
-    serverUrl = server.url(),
-    loading,
-  }: {
-    serverUrl?: string;
-    loading?: ReturnType<typeof hold>;
-  } = {}): VaultAccess {
-    const others = () => this.#tabs.filter(({ channel }) => channel !== own);
-    const changed = (key: string) => {
-      if (key === SESSION_KEY) for (const { access } of others()) void access.followStore();
-    };
-    const storage = {
-      getItem: (key: string) => this.content.get(key) ?? null,
-      setItem: (key: string, value: string) => {
-        this.content.set(key, value);
-        changed(key);
-      },
-      removeItem: (key: string) => {
-        this.content.delete(key);
-        changed(key);
-      },
-    };
-    const own = new EventTarget();
-    const store = new BrowserStore(() => storage);
-    const makeClient = async () => {
-      const client = newClient(serverUrl, { store, deviceId: store.deviceIdentifier() });
-      if (loading) {
-        client.prepare = loading.before("encryption", client.prepare.bind(client));
-        store.load = loading.before("session", store.load.bind(store));
-      }
-      return client;
-    };
-    const access = new VaultAccess({
-      store,
-      tabs: {
-        addEventListener: own.addEventListener.bind(own),
-        postMessage: (data: unknown) => {
-          for (const { channel } of others()) {
-            channel.dispatchEvent(new MessageEvent("message", { data }));
-          }
-        },
-      },
-      loadClient: loading ? loading.before("client", makeClient) : makeClient,
-    });
-    this.#tabs.push({ access, channel: own });
-    return access;
-  }
-}
-
 /** Every status that the page would show from now on. */
 function statusesOf(access: VaultAccess) {
   const statuses: string[] = [];
@@ -110,7 +35,7 @@ function statusesOf(access: VaultAccess) {
 
 const statusOf = (access: VaultAccess) => access.getState().status;
 
-async function signedInTab(browser = new Browser()) {
+async function signedInTab(browser = new Browser(server.url())) {
   const tab = browser.open();
   expect(await tab.signIn({ email, masterPassword })).toBeUndefined();
   expect(tab.getState()).toMatchObject({ status: "unlocked", email, vault: { records: [] } });
@@ -182,7 +107,7 @@ describe("the storage of the browser", () => {
 
   it("that has something else in it begins with a sign-in", () => {
     for (const saved of ["nonsense", "null", '{"email":"alice@example.com"}']) {
-      const browser = new Browser();
+      const browser = new Browser(server.url());
       browser.content.set(SESSION_KEY, saved);
       expect(browser.open().getState(), saved).toEqual({ status: "signed-out" });
     }
@@ -382,7 +307,7 @@ describe("a tab that is still loading", () => {
   );
 
   it("does not go on with a sign-in after another tab has signed in and locked", async () => {
-    const browser = new Browser();
+    const browser = new Browser(server.url());
     const loading = hold("encryption");
     const tab = browser.open({ loading });
     const statuses = statusesOf(tab);
@@ -508,7 +433,7 @@ describe("a session that is not there any more", () => {
 
 describe("a failure", () => {
   it("of the sign-in is told, and nobody is signed in", async () => {
-    const browser = new Browser();
+    const browser = new Browser(server.url());
     const offline = browser.open({ serverUrl: "http://127.0.0.1:9" });
 
     expect(await offline.signIn({ email, masterPassword })).toBe("network");
@@ -526,7 +451,7 @@ describe("a failure", () => {
         ? Promise.reject(new TypeError("Failed to fetch"))
         : send(url, init),
     );
-    const tab = new Browser().open();
+    const tab = new Browser(server.url()).open();
 
     expect(await tab.signIn({ email, masterPassword })).toBeUndefined();
 
