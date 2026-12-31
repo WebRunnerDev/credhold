@@ -2,9 +2,11 @@
 // unlock, a new login, and the same login after a reload. It also looks at which pages request the
 // WASM of the encryption. How to use it: "Checks of staging" in the README.
 import assert from "node:assert/strict";
+import { RecordType } from "@credhold/crypto";
 import {
   type BrowserContext,
   chromium,
+  errors,
   type Locator,
   type Page,
   type Response,
@@ -17,29 +19,49 @@ import { webEmail } from "./test-accounts";
 
 /** The pages that anyone may read without an account. They must not cost a visitor 9 MB. */
 const SHELL_PAGES = ["/", "/licenses"];
-const LOGIN = 1;
 const RECORD = { name: "Mail", username: "alice" };
 
-/** Loads a page and returns the WASM files that it requested before the network fell silent. */
-type LoadPage = (load: (page: Page) => Promise<unknown>) => Promise<string[]>;
+/**
+ * How long a page of the shell is watched after its network has fallen silent. Silence alone proves
+ * little: it is half a second without requests, and a page may ask for the WASM later than that.
+ */
+const WATCH_AFTER_SILENCE_MS = 2000;
 
-async function watchWasm(context: BrowserContext, page: Page): Promise<LoadPage> {
+const hasWasmName = (url: string) => new URL(url).pathname.endsWith(".wasm");
+const isWasm = (response: Response) =>
+  hasWasmName(response.url()) || Boolean(response.headers()["content-type"]?.includes("wasm"));
+
+/** Opens an address and returns the WASM files that the page there requested. */
+type WasmRequestedBy = (url: string) => Promise<string[]>;
+
+function watchWasm(context: BrowserContext, page: Page): WasmRequestedBy {
   const requested = new Set<string>();
   // Of the context, which also sees the requests of a service worker.
   context.on("request", (request) => {
-    if (new URL(request.url()).pathname.endsWith(".wasm")) requested.add(request.url());
+    if (hasWasmName(request.url())) requested.add(request.url());
   });
   context.on("response", (response) => {
-    if (response.headers()["content-type"]?.includes("wasm")) requested.add(response.url());
+    if (isWasm(response)) requested.add(response.url());
   });
-  // Every page asks the network itself, whatever the pages before it have loaded.
-  const session = await context.newCDPSession(page);
-  await session.send("Network.setCacheDisabled", { cacheDisabled: true });
-  return async (load) => {
+  return async (url) => {
     requested.clear();
-    await load(page);
+    await page.goto(url, { waitUntil: "networkidle" });
+    await page.waitForTimeout(WATCH_AFTER_SILENCE_MS);
     return [...requested];
   };
+}
+
+/** Reloads the vault page and waits for its WASM, however long after the load it asks for it. */
+async function reloadVault(page: Page) {
+  // It never rejects: if the reload fails, nobody waits for it any more.
+  const failure = page.waitForResponse(isWasm).then(
+    () => null,
+    (error: unknown) => error,
+  );
+  await page.reload();
+  const error = await failure;
+  if (error instanceof errors.TimeoutError) throw new Error("The vault page requested no WASM");
+  if (error) throw error;
 }
 
 /** Waits for what the page shows after a success. Fails at once if it shows a failure instead. */
@@ -82,7 +104,10 @@ async function scenario(server: string, email: string, context: BrowserContext) 
   const masterPassword = newSecret();
   const password = newSecret();
   const page = await context.newPage();
-  const loadPage = await watchWasm(context, page);
+  // Every page asks the network itself, whatever the pages before it have loaded.
+  const session = await context.newCDPSession(page);
+  await session.send("Network.setCacheDisabled", { cacheDisabled: true });
+  const wasmRequestedBy = watchWasm(context, page);
   const vaultIsOpen = page.getByRole("heading", { name: vault.allRecords });
   const vaultIsLocked = page.getByRole("heading", { name: access.locked.title });
   const row = page.getByRole("listitem").filter({ hasText: RECORD.name });
@@ -93,13 +118,17 @@ async function scenario(server: string, email: string, context: BrowserContext) 
     await shown(page, vaultIsOpen);
   };
 
-  // The home page is the last, and the next step begins on it.
-  for (const path of SHELL_PAGES.toReversed()) {
-    await step(`the page ${path} requests no WASM`, async () => {
-      const wasm = await loadPage((page) => page.goto(server + path, { waitUntil: "networkidle" }));
-      assert.deepEqual(wasm, [], `The page ${path} of the shell requested WASM`);
-    });
-  }
+  const checkShell = async (visitor: string) => {
+    // The home page is the last, and the registration begins on it.
+    for (const path of SHELL_PAGES.toReversed()) {
+      await step(`the page ${path} requests no WASM, ${visitor}`, async () => {
+        const wasm = await wasmRequestedBy(server + path);
+        assert.deepEqual(wasm, [], `The page ${path} of the shell requested WASM, ${visitor}`);
+      });
+    }
+  };
+
+  await checkShell("signed out");
   await step("a visitor registers", async () => {
     await page.getByRole("link", { name: text.registration.create, exact: true }).click();
     await register(page, email, masterPassword);
@@ -118,7 +147,7 @@ async function scenario(server: string, email: string, context: BrowserContext) 
   });
   await step("the user creates a login", async () => {
     await page.getByRole("button", { name: recordForm.createFirst }).click();
-    await page.getByRole("menuitem", { name: records.types[LOGIN] }).click();
+    await page.getByRole("menuitem", { name: records.types[RecordType.Login] }).click();
     await page.getByLabel(recordForm.name, { exact: true }).fill(RECORD.name);
     await page.getByLabel(records.fields.username, { exact: true }).fill(RECORD.username);
     await page.getByLabel(records.fields.password, { exact: true }).fill(password);
@@ -128,9 +157,8 @@ async function scenario(server: string, email: string, context: BrowserContext) 
     await shown(page, row);
   });
   await step("the vault page requests the WASM after a reload", async () => {
-    const wasm = await loadPage((page) => page.reload({ waitUntil: "networkidle" }));
+    await reloadVault(page);
     assert.equal(new URL(page.url()).pathname, "/vault");
-    assert.notDeepEqual(wasm, [], "The vault page requested no WASM");
     await shown(page, vaultIsLocked);
   });
   await step("the login is there after the unlock", async () => {
@@ -143,6 +171,7 @@ async function scenario(server: string, email: string, context: BrowserContext) 
     await view.getByText(RECORD.username, { exact: true }).waitFor();
     await view.getByText(password, { exact: true }).waitFor();
   });
+  await checkShell("signed in");
 }
 
 await runCheck(async () => {
